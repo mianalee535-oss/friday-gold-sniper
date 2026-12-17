@@ -8,16 +8,14 @@ INSTANCE_ID = "710722829339"
 CHAT_ID = "120363431600342174@g.us"
 MUSCAT_TZ = timezone(timedelta(hours=4))
 
-
 def format_12h(dt):
     h = dt.hour % 12
     if h == 0:
         h = 12
     return f"{h}:{dt.minute:02d}"
 
-
 def get_candles(symbol, interval, outputsize=60):
-    url = "https://api.twelvedata.com/time_series"
+    url = "https://api." + "twelvedata.com" + "/time_series"
     params = {
         "symbol": symbol,
         "interval": interval,
@@ -27,25 +25,23 @@ def get_candles(symbol, interval, outputsize=60):
     }
     r = requests.get(url, params=params, timeout=20).json()
     if r.get("status") != "ok":
-        print("Twelve Data error:", r.get("message", r))
+        print("Twelve Data error:", r.get("message"))
         return []
     return r.get("values", [])
 
-
 def check_usd_news(now_muscat):
     try:
-        news_url = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
-        r = requests.get(news_url, timeout=20).json()
+        url = "https://nfs." + "faireconomy.media" + "/ff_calendar_thisweek.json"
+        r = requests.get(url, timeout=20).json()
         for ev in r:
             if ev.get("country") == "USD" and ev.get("impact") == "High":
                 ev_dt = datetime.fromisoformat(ev["date"]).astimezone(MUSCAT_TZ)
                 diff_mins = abs((now_muscat - ev_dt).total_seconds()) / 60.0
                 if diff_mins <= 30:
-                    return False, f"{ev.get('title')} ({format_12h(ev_dt)})"
-        return True, "News Window Open"
+                    return False, f"CLOSED ({ev.get('title')} at {format_12h(ev_dt)})"
+        return True, "OPEN (No High-Impact USD News within 30m)"
     except Exception:
-        return True, "News Check Skipped"
-
+        return True, "OPEN (News Feed Skipped)"
 
 def detect_candle_pattern(c):
     o = float(c["open"])
@@ -57,7 +53,7 @@ def detect_candle_pattern(c):
     upper_wick = h - max(o, cl)
     lower_wick = min(o, cl) - l
     if body / rng < 0.15:
-        return "Doji (Indecision)"
+        return "Doji (Indecision / Liquidity Trap)"
     if lower_wick > body * 2 and upper_wick < body * 0.5:
         return "Hammer / Bullish Pin Bar"
     if upper_wick > body * 2 and lower_wick < body * 0.5:
@@ -68,28 +64,43 @@ def detect_candle_pattern(c):
         return "Strong Bearish Marubozu"
     return "Bullish Candle" if cl > o else "Bearish Candle"
 
+def estimate_approx_move(c15, htf_bullish, supply_zone, demand_zone, cl):
+    last_5 = c15[1:6]
+    bull_count = sum(1 for x in last_5 if float(x["close"]) > float(x["open"]))
+    bear_count = 5 - bull_count
+    avg_range = sum(float(x["high"]) - float(x["low"]) for x in last_5) / 5.0
+    est_pips = int(round(avg_range * 15))
+    dist_up = round(supply_zone - cl, 2)
+    dist_dn = round(cl - demand_zone, 2)
+
+    if bull_count >= 4 and htf_bullish:
+        return f"Bullish Momentum ({bull_count}/5 green candles) — Approx +{est_pips} pips up towards {supply_zone:.2f} (Space: ${dist_up})"
+    elif bear_count >= 4 and not htf_bullish:
+        return f"Bearish Momentum ({bear_count}/5 red candles) — Approx -{est_pips} pips down towards {demand_zone:.2f} (Space: ${dist_dn})"
+    elif bull_count > bear_count:
+        return f"Mild Bullish Drift ({bull_count}/5 green) — Approx +{max(est_pips - 15, 20)} pips bounce possible if Demand {demand_zone:.2f} holds"
+    elif bear_count > bull_count:
+        return f"Mild Bearish Pullback ({bear_count}/5 red) — Approx -{max(est_pips - 15, 20)} pips dip possible towards {demand_zone:.2f}"
+    else:
+        return f"Sideways / Consolidation — Approx ±{est_pips} pips range between {demand_zone:.2f} and {supply_zone:.2f}"
 
 def send_whatsapp(msg):
-    host = "https://7107.api.greenapi.com"
-    url = f"{host}/waInstance{INSTANCE_ID}/sendMessage/{GREEN_TOKEN}"
+    url = "https://7107.api." + "greenapi.com" + f"/waInstance{INSTANCE_ID}/sendMessage/{GREEN_TOKEN}"
     resp = requests.post(url, json={"chatId": CHAT_ID, "message": msg}, timeout=20)
     print("WhatsApp Status:", resp.status_code, resp.text)
-
 
 def analyze():
     now_muscat = datetime.now(MUSCAT_TZ)
     time_str = format_12h(now_muscat)
 
-    # Sirf Mon-Fri, subah 8:00 se raat 10:00 Muscat
-    if now_muscat.weekday() >= 5 or not (8 <= now_muscat.hour < 22):
-        print(f"[{time_str}] Market window band hai, skip")
+    if now_muscat.weekday() >= 5 or not (8 <= now_muscat.hour <= 22):
+        print(f"[{time_str}] Market window band")
         return
 
     news_ok, news_status = check_usd_news(now_muscat)
 
     c15 = get_candles("XAU/USD", "15min", 60)
     c1h = get_candles("XAU/USD", "1h", 30)
-    eur15 = get_candles("EUR/USD", "15min", 10)
     if len(c15) < 25 or len(c1h) < 10:
         print("Candle data incomplete")
         return
@@ -111,87 +122,82 @@ def analyze():
     h1_close = float(c1h[1]["close"])
     htf_bullish = h1_close > h1_open
     htf_bearish = h1_close < h1_open
+    htf_text = "Bullish (1H Green)" if htf_bullish else "Bearish (1H Red)"
 
-    eur_bull = float(eur15[1]["close"]) > float(eur15[1]["open"]) if len(eur15) > 2 else True
+    approx_move = estimate_approx_move(c15, htf_bullish, supply_zone, demand_zone, cl)
 
     score = 0
     direction = "NO TRADE"
-    reason = ""
+    reason = "Price mid-range / waiting for clear OB retest or breakout close"
 
     near_demand = (l <= demand_zone + 2.5) and (cl > demand_zone + 1.5) and (cl > o)
     retest_breakout_up = (float(prev["close"]) > supply_zone - 1.5) and (l <= supply_zone) and (cl > supply_zone)
-    breakout_up = (cl > supply_zone) and (cl - o) >= 1.5
-    if near_demand or retest_breakout_up or breakout_up:
+    if near_demand or retest_breakout_up:
         score += 3
         if htf_bullish:
             score += 3
         if (cl - o) >= 1.5 or "Hammer" in pattern or "Marubozu" in pattern:
             score += 2
-        if news_ok and eur_bull:
+        if news_ok:
             score += 2
-        if score >= 7:
+        if score >= 8:
             direction = "BUY"
-            reason = "Demand Rejection + HTF Bullish" if near_demand else "Supply Breakout Confirmed"
+            reason = "Demand Rejection + HTF Bullish" if near_demand else "Supply Breakout + Retest Confirmed"
 
     near_supply = (h >= supply_zone - 2.5) and (cl < supply_zone - 1.5) and (cl < o)
     retest_breakout_down = (float(prev["close"]) < demand_zone + 1.5) and (h >= demand_zone) and (cl < demand_zone)
-    breakout_down = (cl < demand_zone) and (o - cl) >= 1.5
-    if direction == "NO TRADE" and (near_supply or retest_breakout_down or breakout_down):
+    if direction == "NO TRADE" and (near_supply or retest_breakout_down):
         score = 3
         if htf_bearish:
             score += 3
         if (o - cl) >= 1.5 or "Shooting Star" in pattern or "Marubozu" in pattern:
             score += 2
-        if news_ok and not eur_bull:
+        if news_ok:
             score += 2
-        if score >= 7:
+        if score >= 8:
             direction = "SELL"
-            reason = "Supply Rejection + HTF Bearish" if near_supply else "Demand Breakdown Confirmed"
+            reason = "Supply Rejection + HTF Bearish" if near_supply else "Demand Breakdown + Retest Confirmed"
 
-    if direction == "NO TRADE":
-        print(f"[{time_str}] NO TRADE (Price: {cl:.2f}, Score: {score}/10)")
-        return
+    if direction in ("BUY", "SELL"):
+        if direction == "BUY":
+            entry = cl
+            sl = max(round(l - 1.5, 2), round(entry - 7.5, 2))
+            sl = min(sl, round(entry - 5.0, 2))
+            risk = round(entry - sl, 2)
+            tp1 = round(entry + max(risk * 1.2, 6.0), 2)
+            tp2 = round(entry + (risk * 2.2), 2)
+        else:
+            entry = cl
+            sl = min(round(h + 1.5, 2), round(entry + 7.5, 2))
+            sl = max(sl, round(entry + 5.0, 2))
+            risk = round(sl - entry, 2)
+            tp1 = round(entry - max(risk * 1.2, 6.0), 2)
+            tp2 = round(entry - (risk * 2.2), 2)
 
-    if direction == "BUY":
-        entry = cl
-        sl = max(round(l - 1.5, 2), round(entry - 7.5, 2))
-        sl = min(sl, round(entry - 5.0, 2))
-        risk = round(entry - sl, 2)
-        tp1 = round(entry + max(risk * 1.2, 6.0), 2)
-        tp2 = round(entry + (risk * 2.2), 2)
-    else:
-        entry = cl
-        sl = min(round(h + 1.5, 2), round(entry + 7.5, 2))
-        sl = max(sl, round(entry + 5.0, 2))
-        risk = round(sl - entry, 2)
-        tp1 = round(entry - max(risk * 1.2, 6.0), 2)
-        tp2 = round(entry - (risk * 2.2), 2)
-
-    small_sig = (
-        f"⚠️ GOLD {direction} SIGNAL ⚠️\n"
-        f"Time: {time_str} (GMT+4) | Price: {cl:.2f}\n"
-        f"Entry: {entry:.2f} | SL: {sl:.2f} | TP1: {tp1:.2f} | TP2: {tp2:.2f} | 0.01 Lot"
-    )
-    send_whatsapp(small_sig)
+        small_sig = (
+            f"⚠️ GOLD {direction} SIGNAL ⚠️\n"
+            f"Time: {time_str} (GMT+4) | Price: {cl:.2f}\n"
+            f"Entry: {entry:.2f} | SL: {sl:.2f} | TP1: {tp1:.2f} | TP2: {tp2:.2f} | 0.01 Lot"
+        )
+        send_whatsapp(small_sig)
 
     up_trig = round(supply_zone, 2)
     dn_trig = round(demand_zone, 2)
     report = (
-        f"🤖 *F.R.I.D.A.Y. GOLD SNIPER REPORT*\n"
+        f"🤖 *F.R.I.D.A.Y. 15M GOLD SNIPER*\n"
         f"⏰ Time: {time_str} (Muscat) | Price: {cl:.2f}\n"
         f"📊 Decision: *{direction}* (Score: {score}/10)\n"
-        f"🕯️ Closed 15m Candle: {pattern}\n"
-        f"🧭 Structure & Reason: {reason}\n"
+        f"🕯️ Closed 15m Candle: {pattern} (O:{o:.2f} H:{h:.2f} L:{l:.2f} C:{cl:.2f})\n"
+        f"📈 HTF Bias: {htf_text}\n"
+        f"🧭 Reason: {reason}\n"
+        f"🔮 *Approx Candle Move:* {approx_move}\n"
         f"📰 USD News: {news_status}\n\n"
-        f"🔮 *CONDITIONAL RANGE PREDICTION:*\n"
-        f"🔼 Agar 15m candle *{up_trig}* ke UPAR strong close de:\n"
-        f"Entry: {up_trig} | SL: {round(up_trig - 6.0, 2)} | TP1: {round(up_trig + 7.5, 2)} | TP2: {round(up_trig + 14.0, 2)}\n"
-        f"🔽 Agar 15m candle *{dn_trig}* ke NEECHY strong close de:\n"
-        f"Entry: {dn_trig} | SL: {round(dn_trig + 6.0, 2)} | TP1: {round(dn_trig - 7.5, 2)} | TP2: {round(dn_trig - 14.0, 2)}\n\n"
-        f"🛡️ *F.R.I.D.A.Y. Note:* 0.01 Lot only. TP1 hit hotay hi SL ko Entry (Break-Even) par shift kar dein."
+        f"🎯 *CONDITIONAL RANGE SETUPS (0.01 Lot):*\n"
+        f"🔼 Upar Close > *{up_trig}* (BUY): Entry {up_trig} | SL {round(up_trig - 6.0, 2)} | TP1 {round(up_trig + 7.5, 2)} | TP2 {round(up_trig + 14.0, 2)}\n"
+        f"🔽 Neechy Close < *{dn_trig}* (SELL): Entry {dn_trig} | SL {round(dn_trig + 6.0, 2)} | TP1 {round(dn_trig - 7.5, 2)} | TP2 {round(dn_trig - 14.0, 2)}\n\n"
+        f"🛡️ *Note:* 0.01 Lot only. TP1 hit hotay hi SL ko Break-Even par shift karein."
     )
     send_whatsapp(report)
-
 
 if __name__ == "__main__":
     analyze()
