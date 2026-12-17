@@ -140,7 +140,7 @@ def analyze():
             score += 2
         if news_ok:
             score += 2
-        if score >= 8:
+        if score >= 7:
             direction = "BUY"
             reason = "Demand Rejection + HTF Bullish" if near_demand else "Supply Breakout + Retest Confirmed"
 
@@ -154,7 +154,7 @@ def analyze():
             score += 2
         if news_ok:
             score += 2
-        if score >= 8:
+        if score >= 7:
             direction = "SELL"
             reason = "Supply Rejection + HTF Bearish" if near_supply else "Demand Breakdown + Retest Confirmed"
 
