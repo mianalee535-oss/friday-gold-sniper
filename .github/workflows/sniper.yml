@@ -1,8 +1,8 @@
 name: F.R.I.D.A.Y. Gold Sniper
 
 on:
-  schedule:
-    - cron: '*/15 4-18 * * 1-5'
+  
+    
   workflow_dispatch:
 
 jobs:
