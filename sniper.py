@@ -29,6 +29,16 @@ def get_candles(symbol, interval, outputsize=60):
         return []
     return r.get("values", [])
 
+def calc_ema(candles, period=20):
+    closes = [float(x["close"]) for x in reversed(candles[1:period+15])]
+    if len(closes) < period:
+        return closes[-1]
+    k = 2 / (period + 1)
+    ema = sum(closes[:period]) / period
+    for price in closes[period:]:
+        ema = (price * k) + (ema * (1 - k))
+    return ema
+
 def check_usd_news(now_muscat):
     try:
         url = "https://nfs." + "faireconomy.media" + "/ff_calendar_thisweek.json"
@@ -64,7 +74,7 @@ def detect_candle_pattern(c):
         return "Strong Bearish Marubozu"
     return "Bullish Candle" if cl > o else "Bearish Candle"
 
-def estimate_approx_move(c15, htf_bullish, supply_zone, demand_zone, cl):
+def estimate_approx_move(c15, htf_bullish, htf_bearish, supply_zone, demand_zone, cl):
     last_5 = c15[1:6]
     bull_count = sum(1 for x in last_5 if float(x["close"]) > float(x["open"]))
     bear_count = 5 - bull_count
@@ -74,13 +84,13 @@ def estimate_approx_move(c15, htf_bullish, supply_zone, demand_zone, cl):
     dist_dn = round(cl - demand_zone, 2)
 
     if bull_count >= 4 and htf_bullish:
-        return f"Bullish Momentum ({bull_count}/5 green candles) — Approx +{est_pips} pips up towards {supply_zone:.2f} (Space: ${dist_up})"
-    elif bear_count >= 4 and not htf_bullish:
-        return f"Bearish Momentum ({bear_count}/5 red candles) — Approx -{est_pips} pips down towards {demand_zone:.2f} (Space: ${dist_dn})"
+        return f"Bullish Momentum ({bull_count}/5 green) — Approx +{est_pips} pips up towards {supply_zone:.2f} (Space: ${dist_up})"
+    elif bear_count >= 4 and htf_bearish:
+        return f"Bearish Momentum ({bear_count}/5 red) — Approx -{est_pips} pips down towards {demand_zone:.2f} (Space: ${dist_dn})"
     elif bull_count > bear_count:
-        return f"Mild Bullish Drift ({bull_count}/5 green) — Approx +{max(est_pips - 15, 20)} pips bounce possible if Demand {demand_zone:.2f} holds"
+        return f"Counter/Mild Bounce ({bull_count}/5 green) — Approx +{max(est_pips - 15, 20)} pips test towards {supply_zone:.2f}"
     elif bear_count > bull_count:
-        return f"Mild Bearish Pullback ({bear_count}/5 red) — Approx -{max(est_pips - 15, 20)} pips dip possible towards {demand_zone:.2f}"
+        return f"Bearish Pressure ({bear_count}/5 red) — Approx -{max(est_pips - 15, 20)} pips dip towards {demand_zone:.2f}"
     else:
         return f"Sideways / Consolidation — Approx ±{est_pips} pips range between {demand_zone:.2f} and {supply_zone:.2f}"
 
@@ -100,8 +110,9 @@ def analyze():
     news_ok, news_status = check_usd_news(now_muscat)
 
     c15 = get_candles("XAU/USD", "15min", 60)
-    c1h = get_candles("XAU/USD", "1h", 30)
-    if len(c15) < 25 or len(c1h) < 10:
+    c1h = get_candles("XAU/USD", "1h", 40)
+    c4h = get_candles("XAU/USD", "4h", 40)
+    if len(c15) < 25 or len(c1h) < 25 or len(c4h) < 25:
         print("Candle data incomplete")
         return
 
@@ -118,45 +129,52 @@ def analyze():
     supply_zone = max(recent_highs)
     demand_zone = min(recent_lows)
 
-    h1_open = float(c1h[1]["open"])
-    h1_close = float(c1h[1]["close"])
-    htf_bullish = h1_close > h1_open
-    htf_bearish = h1_close < h1_open
-    htf_text = "Bullish (1H Green)" if htf_bullish else "Bearish (1H Red)"
+    ema20_1h = calc_ema(c1h, 20)
+    ema20_4h = calc_ema(c4h, 20)
+    h1_bull = float(c1h[1]["close"]) > ema20_1h and float(c1h[1]["close"]) >= float(c1h[1]["open"])
+    h1_bear = float(c1h[1]["close"]) < ema20_1h and float(c1h[1]["close"]) <= float(c1h[1]["open"])
+    h4_bull = float(c4h[1]["close"]) > ema20_4h
+    h4_bear = float(c4h[1]["close"]) < ema20_4h
 
-    approx_move = estimate_approx_move(c15, htf_bullish, supply_zone, demand_zone, cl)
+    htf_bullish = h1_bull and h4_bull
+    htf_bearish = h1_bear and h4_bear
+
+    if htf_bullish:
+        htf_text = "Strong Bullish (1H + 4H Above EMA20)"
+    elif htf_bearish:
+        htf_text = "Strong Bearish (1H + 4H Below EMA20)"
+    else:
+        htf_text = "Mixed / Transition (1H & 4H Not Aligned)"
+
+    approx_move = estimate_approx_move(c15, htf_bullish, htf_bearish, supply_zone, demand_zone, cl)
 
     score = 0
     direction = "NO TRADE"
-    reason = "Price mid-range / waiting for clear OB retest or breakout close"
+    reason = "Waiting for 1H + 4H alignment & clean SMC confirmation"
 
     near_demand = (l <= demand_zone + 2.5) and (cl > demand_zone + 1.5) and (cl > o)
     retest_breakout_up = (float(prev["close"]) > supply_zone - 1.5) and (l <= supply_zone) and (cl > supply_zone)
-    if near_demand or retest_breakout_up:
-        score += 3
-        if htf_bullish:
-            score += 3
+    if htf_bullish and (near_demand or retest_breakout_up):
+        score = 6
         if (cl - o) >= 1.5 or "Hammer" in pattern or "Marubozu" in pattern:
             score += 2
         if news_ok:
             score += 2
-        if score >= 7:
+        if score >= 8:
             direction = "BUY"
-            reason = "Demand Rejection + HTF Bullish" if near_demand else "Supply Breakout + Retest Confirmed"
+            reason = "1H+4H Bullish Trend + Demand Rejection" if near_demand else "1H+4H Bullish Trend + Supply Breakout Retest"
 
     near_supply = (h >= supply_zone - 2.5) and (cl < supply_zone - 1.5) and (cl < o)
     retest_breakout_down = (float(prev["close"]) < demand_zone + 1.5) and (h >= demand_zone) and (cl < demand_zone)
-    if direction == "NO TRADE" and (near_supply or retest_breakout_down):
-        score = 3
-        if htf_bearish:
-            score += 3
+    if direction == "NO TRADE" and htf_bearish and (near_supply or retest_breakout_down):
+        score = 6
         if (o - cl) >= 1.5 or "Shooting Star" in pattern or "Marubozu" in pattern:
             score += 2
         if news_ok:
             score += 2
-        if score >= 7:
+        if score >= 8:
             direction = "SELL"
-            reason = "Supply Rejection + HTF Bearish" if near_supply else "Demand Breakdown + Retest Confirmed"
+            reason = "1H+4H Bearish Trend + Supply Rejection" if near_supply else "1H+4H Bearish Trend + Demand Breakdown Retest"
 
     if direction in ("BUY", "SELL"):
         if direction == "BUY":
