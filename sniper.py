@@ -148,7 +148,8 @@ def structure_read(cs, swing_highs, swing_lows):
         else:
             bos_dn = True
     return trend, bos_up, bos_dn, choch_up, choch_dn
-    
+
+
 def find_order_blocks(cs):
     """Displacement candle se pehle wali mukhalif candle = Order Block.
     Sab se taza bullish aur bearish OB zone (low, high) wapas karo."""
@@ -382,6 +383,14 @@ def detect_multi_pattern(cs):
         return "Bearish breakout candle"
     return "No multi-candle pattern"
 
+def atr(cs, period=14):
+    if len(cs) < period + 1:
+        return 0
+    vals = []
+    for i in range(-period, 0):
+        vals.append(max(cs[i]["h"] - cs[i]["l"], abs(cs[i]["h"] - cs[i-1]["c"]), abs(cs[i]["l"] - cs[i-1]["c"])))
+    return sum(vals) / len(vals)
+
 def analyze():
     now_muscat = datetime.now(MUSCAT_TZ)
     time_str = format_12h(now_muscat)
@@ -405,6 +414,7 @@ def analyze():
     cs = parse_candles(c15)
     closed, prev = cs[-1], cs[-2]
     o, h, l, cl = closed["o"], closed["h"], closed["l"], closed["c"]
+    volatility = atr(cs)
     pattern = detect_candle_pattern(closed) + " | " + detect_multi_pattern(cs)
 
     recent = cs[-21:-1]
@@ -447,7 +457,7 @@ def analyze():
         month_high = max(c["h"] for c in month)
         month_low = min(c["l"] for c in month)
     bull_htf_count = int(h1_bull) + int(h4_bull) + int(d1_bull)
-        bear_htf_count = int(h1_bear) + int(h4_bear) + int(d1_bear)
+    bear_htf_count = int(h1_bear) + int(h4_bear) + int(d1_bear)
 
     if bull_htf_count >= 2:
         htf_text = "Strong Bullish (1H + 4H Above EMA20)"
@@ -597,7 +607,7 @@ def analyze():
                 struct_sl = min(struct_sl, bull_ob[0] - 0.5)
             dist = min(max(entry - struct_sl, 5.0), 9.0)  # 50-90 pips
             sl = round(entry - dist, 2)
-                risk = entry - sl
+            risk = entry - sl
             tp1 = entry + max(risk * 1.2, 6.0)
             # TP1 samne wale zone se pehle, agar munasib jagah ho
             blockers = [supply_zone]
