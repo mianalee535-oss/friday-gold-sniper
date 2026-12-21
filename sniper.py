@@ -297,7 +297,7 @@ def send_whatsapp(msg):
 
 def make_chart(cs, supply, demand, bull_ob, bear_ob, bull_fvg, bear_fvg, title):
     """PIL se saada candle chart + zones. Fail ho to None."""
-        try:
+    try:
         from PIL import Image, ImageDraw
     except Exception:
         return None
