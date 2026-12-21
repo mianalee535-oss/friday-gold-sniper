@@ -148,8 +148,7 @@ def structure_read(cs, swing_highs, swing_lows):
         else:
             bos_dn = True
     return trend, bos_up, bos_dn, choch_up, choch_dn
-
-
+    
 def find_order_blocks(cs):
     """Displacement candle se pehle wali mukhalif candle = Order Block.
     Sab se taza bullish aur bearish OB zone (low, high) wapas karo."""
@@ -298,7 +297,7 @@ def send_whatsapp(msg):
 
 def make_chart(cs, supply, demand, bull_ob, bear_ob, bull_fvg, bear_fvg, title):
     """PIL se saada candle chart + zones. Fail ho to None."""
-    try:
+        try:
         from PIL import Image, ImageDraw
     except Exception:
         return None
@@ -365,6 +364,24 @@ def send_chart(path, caption):
 
 # ---------- Main ----------
 
+def detect_multi_pattern(cs):
+    if len(cs) < 3:
+        return "Single candle reading"
+    a, b, c = cs[-3], cs[-2], cs[-1]
+    if b["c"] < b["o"] and c["c"] > c["o"] and c["c"] >= b["o"] and c["o"] <= b["c"]:
+        return "Bullish Engulfing"
+    if b["c"] > b["o"] and c["c"] < c["o"] and c["c"] <= b["o"] and c["o"] >= b["c"]:
+        return "Bearish Engulfing"
+    if a["c"] < a["o"] and abs(b["c"] - b["o"]) < abs(a["c"] - a["o"]) * 0.4 and c["c"] > c["o"] and c["c"] > (a["o"] + a["c"]) / 2:
+        return "Morning Star (reversal up)"
+    if a["c"] > a["o"] and abs(b["c"] - b["o"]) < abs(a["c"] - a["o"]) * 0.4 and c["c"] < c["o"] and c["c"] < (a["o"] + a["c"]) / 2:
+        return "Evening Star (reversal down)"
+    if c["c"] > b["h"] and c["c"] > c["o"]:
+        return "Bullish breakout candle"
+    if c["c"] < b["l"] and c["c"] < c["o"]:
+        return "Bearish breakout candle"
+    return "No multi-candle pattern"
+
 def analyze():
     now_muscat = datetime.now(MUSCAT_TZ)
     time_str = format_12h(now_muscat)
@@ -376,9 +393,10 @@ def analyze():
 
     news_ok, news_status = check_usd_news(now_muscat)
 
-    c15 = get_candles("XAU/USD", "15min", 80)
-    c1h = get_candles("XAU/USD", "1h", 40)
-    c4h = get_candles("XAU/USD", "4h", 40)
+    c15 = get_candles("XAU/USD", "15min", 200)
+    c1h = get_candles("XAU/USD", "1h", 120)
+    c4h = get_candles("XAU/USD", "4h", 120)
+    c1d = get_candles("XAU/USD", "1day", 60)
     eur15 = get_candles("EUR/USD", "15min", 30)
     if len(c15) < 30 or len(c1h) < 25 or len(c4h) < 25:
         print("Candle data incomplete")
@@ -387,7 +405,7 @@ def analyze():
     cs = parse_candles(c15)
     closed, prev = cs[-1], cs[-2]
     o, h, l, cl = closed["o"], closed["h"], closed["l"], closed["c"]
-    pattern = detect_candle_pattern(closed)
+    pattern = detect_candle_pattern(closed) + " | " + detect_multi_pattern(cs)
 
     recent = cs[-21:-1]
     supply_zone = max(c["h"] for c in recent)
@@ -419,12 +437,21 @@ def analyze():
     h1_bear = float(c1h[1]["close"]) < ema20_1h and float(c1h[1]["close"]) <= float(c1h[1]["open"])
     h4_bull = float(c4h[1]["close"]) > ema20_4h
     h4_bear = float(c4h[1]["close"]) < ema20_4h
-    bull_htf_count = int(h1_bull) + int(h4_bull)
-    bear_htf_count = int(h1_bear) + int(h4_bear)
+    d1_bull = d1_bear = False
+    month_high = month_low = None
+    if len(c1d) > 22:
+        ema20_1d = calc_ema(c1d, 20)
+        d1_bull = float(c1d[1]["close"]) > ema20_1d
+        d1_bear = float(c1d[1]["close"]) < ema20_1d
+        month = parse_candles(c1d[:31])
+        month_high = max(c["h"] for c in month)
+        month_low = min(c["l"] for c in month)
+    bull_htf_count = int(h1_bull) + int(h4_bull) + int(d1_bull)
+        bear_htf_count = int(h1_bear) + int(h4_bear) + int(d1_bear)
 
-    if bull_htf_count == 2:
+    if bull_htf_count >= 2:
         htf_text = "Strong Bullish (1H + 4H Above EMA20)"
-    elif bear_htf_count == 2:
+    elif bear_htf_count >= 2:
         htf_text = "Strong Bearish (1H + 4H Below EMA20)"
     elif bull_htf_count == 1:
         htf_text = "Bullish (ek HTF EMA20 ke upar)"
@@ -434,7 +461,7 @@ def analyze():
         htf_text = "Mixed / Transition (1H & 4H Not Aligned)"
 
     approx_move = estimate_approx_move(
-        cs, bull_htf_count == 2, bear_htf_count == 2,
+        cs, bull_htf_count >= 2, bear_htf_count >= 2,
         supply_zone, demand_zone, cl,
     )
 
@@ -545,6 +572,16 @@ def analyze():
     if not news_ok and direction == "NO TRADE" and score >= 7:
         reason = "Setup bana tha lekin high-impact USD news window CLOSED hai, signal roka gaya"
 
+    # VETO: countertrend premium BUY / discount SELL bina CHoCH/BOS ke nahi
+    if direction == "BUY" and in_premium and bull_htf_count == 0 and not (choch_up or bos_up):
+        direction = "NO TRADE"; score = min(score, 6); reason = "VETO: Premium me countertrend BUY, HTF khilaf, CHoCH/BOS nahi"
+    if direction == "SELL" and in_discount and bear_htf_count == 0 and not (choch_dn or bos_dn):
+        direction = "NO TRADE"; score = min(score, 6); reason = "VETO: Discount me countertrend SELL, HTF khilaf, CHoCH/BOS nahi"
+    if direction == "BUY" and in_premium and not (choch_up or bos_up or sweep_demand_break):
+        direction = "NO TRADE"; score = min(score, 6); reason = "VETO: Premium BUY bina structure break ke nahi"
+    if direction == "SELL" and in_discount and not (choch_dn or bos_dn or sweep_supply_break):
+        direction = "NO TRADE"; score = min(score, 6); reason = "VETO: Discount SELL bina structure break ke nahi"
+
     # Duplicate guard (state maujood ho tab hi kaam karega)
     state = load_state()
     if direction in ("BUY", "SELL") and duplicate_block(state, direction, cl, now_muscat):
@@ -560,7 +597,7 @@ def analyze():
                 struct_sl = min(struct_sl, bull_ob[0] - 0.5)
             dist = min(max(entry - struct_sl, 5.0), 9.0)  # 50-90 pips
             sl = round(entry - dist, 2)
-            risk = entry - sl
+                risk = entry - sl
             tp1 = entry + max(risk * 1.2, 6.0)
             # TP1 samne wale zone se pehle, agar munasib jagah ho
             blockers = [supply_zone]
@@ -603,7 +640,7 @@ def analyze():
         )
         send_whatsapp(small_sig)
 
-        # Chart image (optional, fail ho to signal/report phir bhi jayega)
+        # Chart image (optional, fail ho to signal/report phir bhi jayegi)
         chart = make_chart(cs, supply_zone, demand_zone, bull_ob, bear_ob,
                            bull_fvg, bear_fvg,
                            f"XAUUSD 15m | {direction} | {cl:.2f} | {time_str} Muscat")
