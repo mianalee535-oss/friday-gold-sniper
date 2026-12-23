@@ -52,10 +52,56 @@ def parse_candles(raw):
             out.append({
                 "o": float(x["open"]), "h": float(x["high"]),
                 "l": float(x["low"]), "c": float(x["close"]),
+                "t": x.get("datetime"),
             })
         except Exception as e:
             print("Candle parse skip:", e)
     return out
+
+
+def stale_entry_reason(direction, entry_close, latest_price=None,
+                       closed_candle_age_minutes=None):
+    """STALE-ENTRY GUARD (2026-12-23 live fail): band candle ke close par
+    bana signal tab hi jayega jab latest price (forming candle close / live
+    tick) entry se 20 pips (2.0) ke andar ho. Price trade ki direction me
+    pehle hi 20+ pips chal chuka ho to entry purani hai, chase hoga.
+    Band candle ka start 31 minute se purana ho (ek poori candle miss)
+    to bhi signal stale hai. Wapas: wajah ya None."""
+    if closed_candle_age_minutes is not None and closed_candle_age_minutes > 31:
+        return (f"VETO STALE: Band candle {closed_candle_age_minutes:.0f} minute "
+                f"purani hai, taza candle ka data nahi mila - purani entry "
+                f"par signal nahi")
+    if latest_price is None or direction not in ("BUY", "SELL"):
+        return None
+    travelled = (latest_price - entry_close) if direction == "BUY" \
+        else (entry_close - latest_price)
+    if travelled > 2.0:
+        return (f"VETO STALE: Entry {entry_close:.2f} purani ho gayi hai, "
+                f"latest price {latest_price:.2f} trade ki direction me "
+                f"pehle hi {travelled * 10:.0f} pips chal chuka hai - "
+                f"chase entry nahi")
+    if travelled < -2.0:
+        return (f"VETO STALE: Entry {entry_close:.2f} se latest price "
+                f"{latest_price:.2f} {abs(travelled) * 10:.0f} pips ulta "
+                f"ja chuka hai, setup ka close ab valid nahi - signal nahi")
+    return None
+
+
+def htf_wording(align_bull, align_bear, htf_strong_bull=False,
+                htf_strong_bear=False):
+    """HTF Bias aur Alignment ek hi counts se bante hain, kabhi aapas me
+    takrayenge nahi. Barabar hon to Mixed/Neutral, majority ho to wahi
+    direction dono jagah. Wapas: (bias_text, alignment_text)."""
+    if align_bull > align_bear:
+        bias = "Strong Bullish (1H + 4H EMA20 ke upar)" if htf_strong_bull \
+            else "Bullish jhukao"
+        return bias, f"{align_bull}/4 bullish"
+    if align_bear > align_bull:
+        bias = "Strong Bearish (1H + 4H EMA20 ke neeche)" if htf_strong_bear \
+            else "Bearish jhukao"
+        return bias, f"{align_bear}/4 bearish"
+    return ("Mixed / Neutral",
+            f"{align_bull}/4 mixed (bullish {align_bull}, bearish {align_bear})")
 
 
 def calc_ema(candles, period=20):
@@ -525,7 +571,8 @@ def hard_veto(direction, bull_htf_count, bear_htf_count,
               bear_fvg=None, bear_ob=None, supply_zone=None,
               bull_fvg=None, bull_ob=None, demand_zone=None,
               momentum_up=False, momentum_down=False,
-              momentum_aligned_entry=False):
+              momentum_aligned_entry=False,
+              eqh=None, eql=None, trend=None):
     """F.R.I.D.A.Y. HARD VETO (2026-12-22 fix).
     Countertrend signal score kitna bhi ho, nahi jayega:
     - HTF Strong Bearish (1H+4H EMA20 neeche) + bullish CHoCH/BOS nahi => BUY band.
@@ -537,6 +584,16 @@ def hard_veto(direction, bull_htf_count, bear_htf_count,
     Momentum-aligned pullback/breakout entry par saamne wali zone TP1 hai,
     automatic veto nahi: blocker rok 40 se 25 pips ho jati hai, yani
     zone 25 pips se qareeb ho tab hi veto lagega. Non-momentum par 40 hi hai.
+    BLOCKER GEOMETRY (2026-12-23 live fail): mukhalif OB/FVG zone entry
+    price ko contain/overlap kare to distance 0 hai aur veto lagega, jab
+    tak price zone ke far edge ke paar confirm close na de de (SELL ke liye
+    bullish zone ke low ke neeche, BUY ke liye bearish zone ke high ke
+    upar - tab zone peechy reh jata hai, blocker nahi). SELL entry ke
+    neeche 40 pips (momentum-aligned 25) ke andar Demand/EQL aur BUY ke
+    upar EQH/Supply bhi veto hai, chahe range-low demand_zone door ho.
+    COUNTER-STRUCTURE: Bullish (HH+HL) structure me bina bearish
+    CHoCH/BOS ke SELL band, Bearish (LH+LL) me bina bullish CHoCH/BOS ke
+    BUY band - zone rejection akeli kaafi nahi.
     Wapas: veto ki wajah (str) ya None."""
     blocker_limit = 2.5 if momentum_aligned_entry else 4.0
     if direction == "SELL" and momentum_up:
@@ -545,20 +602,50 @@ def hard_veto(direction, bull_htf_count, bear_htf_count,
     if direction == "BUY" and momentum_down:
         return ("VETO MOMENTUM: Bearish momentum chal raha hai (2 big-body "
                 "candles + structure break), countertrend BUY band")
+    if direction == "SELL" and trend == "Bullish (HH + HL)" \
+            and not (choch_dn or bos_dn):
+        return ("VETO STRUCTURE: Structure Bullish (HH + HL) hai aur "
+                "bearish CHoCH/BOS nahi mila - zone rejection akeli "
+                "counter-structure SELL ke liye kaafi nahi")
+    if direction == "BUY" and trend == "Bearish (LH + LL)" \
+            and not (choch_up or bos_up):
+        return ("VETO STRUCTURE: Structure Bearish (LH + LL) hai aur "
+                "bullish CHoCH/BOS nahi mila - zone rejection akeli "
+                "counter-structure BUY ke liye kaafi nahi")
+
+    def zone_blocker(name, zone, for_buy):
+        """Mukhalif zone ka blocker distance. Zone price ko contain kare
+        to 0, saamne ho to qareebi edge tak distance, peechy (far edge ke
+        paar close ho chuka) ho to None."""
+        if not zone:
+            return None
+        lo, hi = zone
+        if lo <= price <= hi:
+            return (f"VETO HARD: {'BUY' if for_buy else 'SELL'} entry "
+                    f"{price:.2f} mukhalif {name} {lo:.2f}-{hi:.2f} ke "
+                    f"andar hai, zone ke paar confirmation close nahi "
+                    f"aaya - trade nahi")
+        if for_buy and lo > price and lo - price <= blocker_limit:
+            return (f"VETO HARD: BUY ke samne {name} {lo:.2f} sirf "
+                    f"{(lo - price) * 10:.0f} pips upar hai, TP1 se pehle "
+                    f"mukhalif zone - chase nahi")
+        if not for_buy and hi < price and price - hi <= blocker_limit:
+            return (f"VETO HARD: SELL ke samne {name} {hi:.2f} sirf "
+                    f"{(price - hi) * 10:.0f} pips neeche hai, TP1 se pehle "
+                    f"mukhalif zone - chase nahi")
+        return None
     if direction == "BUY":
         if (htf_strong_bear or (bear_htf_count >= 2 and bull_htf_count == 0)) \
                 and not (choch_up or bos_up):
             return ("VETO HARD: HTF Strong Bearish hai aur bullish CHoCH/BOS "
                     "nahi mila - countertrend BUY band, score jo bhi ho")
-        blockers = []
-        if bear_fvg:
-            blockers.append(("Bearish FVG", bear_fvg[0]))
-        if bear_ob:
-            blockers.append(("Bearish OB", bear_ob[0]))
-        if supply_zone:
-            blockers.append(("Supply", supply_zone))
-        for name, lvl in blockers:
-            if 0 < lvl - price <= blocker_limit:
+        for name, zone in (("Bearish FVG", bear_fvg),
+                           ("Bearish OB", bear_ob)):
+            blocked = zone_blocker(name, zone, True)
+            if blocked:
+                return blocked
+        for name, lvl in (("Supply", supply_zone), ("EQH", eqh)):
+            if lvl and 0 <= lvl - price <= blocker_limit:
                 return (f"VETO HARD: BUY ke samne {name} {lvl:.2f} sirf "
                         f"{(lvl - price) * 10:.0f} pips upar hai, TP1 se pehle "
                         f"mukhalif zone - chase nahi")
@@ -567,15 +654,13 @@ def hard_veto(direction, bull_htf_count, bear_htf_count,
                 and not (choch_dn or bos_dn):
             return ("VETO HARD: HTF Strong Bullish hai aur bearish CHoCH/BOS "
                     "nahi mila - countertrend SELL band, score jo bhi ho")
-        blockers = []
-        if bull_fvg:
-            blockers.append(("Bullish FVG", bull_fvg[1]))
-        if bull_ob:
-            blockers.append(("Bullish OB", bull_ob[1]))
-        if demand_zone:
-            blockers.append(("Demand", demand_zone))
-        for name, lvl in blockers:
-            if 0 < price - lvl <= blocker_limit:
+        for name, zone in (("Bullish FVG", bull_fvg),
+                           ("Bullish OB", bull_ob)):
+            blocked = zone_blocker(name, zone, False)
+            if blocked:
+                return blocked
+        for name, lvl in (("Demand", demand_zone), ("EQL", eql)):
+            if lvl and 0 <= price - lvl <= blocker_limit:
                 return (f"VETO HARD: SELL ke samne {name} {lvl:.2f} sirf "
                         f"{(price - lvl) * 10:.0f} pips neeche hai, TP1 se pehle "
                         f"mukhalif zone - chase nahi")
@@ -789,7 +874,8 @@ def expected_move(direction, cl, tp1, up_trig, dn_trig):
 def evaluate_setup(cs, bull_htf_count, bear_htf_count,
                    htf_strong_bull, htf_strong_bear,
                    news_ok=True, killzone=False,
-                   eur_bull=False, eur_bear=False):
+                   eur_bull=False, eur_bear=False,
+                   latest_price=None, closed_candle_age_minutes=None):
     """F.R.I.D.A.Y. ki tarah poora faisla. Signal sirf confirmed trigger par."""
     closed, prev = cs[-1], cs[-2]
     o, h, l, cl = closed["o"], closed["h"], closed["l"], closed["c"]
@@ -890,7 +976,12 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
 
     def score_for(direction, reasons):
         zone = 3 if reasons else 0
-        htf = min(bull_htf_count if direction == "BUY" else bear_htf_count, 2)
+        # HTF honesty: full marks sirf jab alignment saaf ek taraf ho.
+        # Split/opposing counts par component ghatega (2-1=1, 1-1=0),
+        # taake split HTF par 10/10 kabhi na bane.
+        aligned = bull_htf_count if direction == "BUY" else bear_htf_count
+        opposing = bear_htf_count if direction == "BUY" else bull_htf_count
+        htf = max(0, min(aligned - opposing, 2))
         conf = 2 if (strong_up if direction == "BUY" else strong_dn) and reasons else 0
         confluence = 0
         if direction == "BUY" and in_discount:
@@ -958,7 +1049,8 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
                      bear_fvg=bear_fvg, bear_ob=bear_ob, supply_zone=supply_zone,
                      bull_fvg=bull_fvg, bull_ob=bull_ob, demand_zone=demand_zone,
                      momentum_up=momentum_up, momentum_down=momentum_down,
-                     momentum_aligned_entry=momentum_aligned_entry)
+                     momentum_aligned_entry=momentum_aligned_entry,
+                     eqh=eqh, eql=eql, trend=trend)
     if veto:
         direction, score, reason = "NO TRADE", min(score, 6), veto
     if direction == "BUY" and in_premium and not momentum_aligned_entry and not (choch_up or bos_up or sweep_low_break or breakout_up):
@@ -973,6 +1065,13 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
     if direction != "NO TRADE" and volatility > 7.0:
         direction, score = "NO TRADE", min(score, 6)
         reason = f"VETO: Volatility bohat zyada hai (ATR {volatility:.2f}), SL hadd se bahar jayega"
+
+    # Stale-entry guard sab se aakhir me: setup kitna bhi saaf ho, latest
+    # price entry se 20+ pips door ja chuka ho to small signal nahi jayega.
+    stale = stale_entry_reason(direction, cl, latest_price,
+                               closed_candle_age_minutes)
+    if stale and direction in ("BUY", "SELL"):
+        direction, score, reason = "NO TRADE", min(score, 6), stale
 
     entry = sl = tp1 = tp2 = None
     if direction in ("BUY", "SELL"):
@@ -1035,6 +1134,7 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
         "equilibrium": equilibrium, "in_discount": in_discount,
         "in_premium": in_premium, "patterns": patterns,
         "candle_pattern": cp_name, "volatility": volatility,
+        "latest_price": latest_price, "stale_reason": stale,
         "swing_highs": swing_highs, "swing_lows": swing_lows,
     }
 
@@ -1060,6 +1160,21 @@ def analyze():
     cs = parse_candles(c15)
     closed = cs[-1]
     o, h, l, cl = closed["o"], closed["h"], closed["l"], closed["c"]
+    # Latest price = forming candle (raw[0]) ka close, stale-entry guard
+    # ke liye. Band candle raw[1] hai, us ke timestamp se age nikalo.
+    latest_price = None
+    closed_age_minutes = None
+    try:
+        latest_price = float(c15[0]["close"])
+    except Exception as e:
+        print("Latest price parse fail (stale guard price skip):", e)
+    try:
+        closed_start = datetime.fromisoformat(str(c15[1]["datetime"]))
+        if closed_start.tzinfo is None:
+            closed_start = closed_start.replace(tzinfo=MUSCAT_TZ)
+        closed_age_minutes = (now_muscat - closed_start).total_seconds() / 60.0
+    except Exception as e:
+        print("Closed candle timestamp parse fail (age skip):", e)
     session_text, killzone = session_read(now_muscat)
 
     # HTF: 1h/4h derived, 1D fetched. EMA20 + aakhri band candle.
@@ -1084,16 +1199,8 @@ def analyze():
     bear_htf_count = int(h1_bear) + int(h4_bear) + int(d1_bear)
     htf_strong_bull = bool(h1_bull and h4_bull)
     htf_strong_bear = bool(h1_bear and h4_bear)
-    if htf_strong_bull:
-        htf_text = "Strong Bullish (1H + 4H EMA20 ke upar)"
-    elif htf_strong_bear:
-        htf_text = "Strong Bearish (1H + 4H EMA20 ke neeche)"
-    elif bull_htf_count > bear_htf_count:
-        htf_text = "Bullish jhukao"
-    elif bear_htf_count > bull_htf_count:
-        htf_text = "Bearish jhukao"
-    else:
-        htf_text = "Mixed / Transition"
+    # htf_text neechy alignment counts ke saath ek hi jagah banta hai
+    # (htf_wording), taake Bias aur Alignment kabhi takrayen nahi.
 
     eur_bull = eur_bear = False
     eur_text = "Data nahi mila (neutral)"
@@ -1106,13 +1213,16 @@ def analyze():
     r = evaluate_setup(cs, bull_htf_count, bear_htf_count,
                        htf_strong_bull, htf_strong_bear,
                        news_ok=news_ok, killzone=killzone,
-                       eur_bull=eur_bull, eur_bear=eur_bear)
+                       eur_bull=eur_bull, eur_bear=eur_bear,
+                       latest_price=latest_price,
+                       closed_candle_age_minutes=closed_age_minutes)
     direction, score, reason = r["direction"], r["score"], r["reason"]
     entry, sl, tp1, tp2 = r["entry"], r["sl"], r["tp1"], r["tp2"]
     supply_zone, demand_zone = r["supply"], r["demand"]
 
     state = load_state()
-    if direction in ("BUY", "SELL") and duplicate_block(state, direction, cl, now_muscat):
+    if direction in ("BUY", "SELL") and duplicate_block(
+            state, direction, latest_price if latest_price else cl, now_muscat):
         reason = f"Duplicate roka gaya: pehle wala {direction} signal abhi khula hai (TP1/SL nahi hua)"
         direction = "NO TRADE"
         score = min(score, 6)  # raw breakdown report me alag dikhega
@@ -1151,7 +1261,8 @@ def analyze():
     m15_bear = r["trend"].startswith("Bearish")
     align_bull = int(m15_bull) + bull_htf_count
     align_bear = int(m15_bear) + bear_htf_count
-    align_text = f"{max(align_bull, align_bear)}/4 " + ("bullish" if align_bull >= align_bear else "bearish")
+    htf_text, align_text = htf_wording(align_bull, align_bear,
+                                       htf_strong_bull, htf_strong_bear)
 
     bos_text = ("Bullish BOS" if r["bos_up"] else "Bearish BOS" if r["bos_dn"] else
                 "Bullish CHoCH" if r["choch_up"] else "Bearish CHoCH" if r["choch_dn"] else
@@ -1197,7 +1308,7 @@ def analyze():
     dn_trig = round(demand_zone, 2)
     report = (
         f"🤖 *F.R.I.D.A.Y. 15M GOLD SNIPER*\n"
-        f"⏰ Time: {time_str} (Muscat) | Price: {cl:.2f}\n"
+        f"⏰ Time: {time_str} (Muscat) | Price: {(latest_price if latest_price else cl):.2f}\n"
         f"📊 Decision: *{direction}* (Score: {score}/10)\n"
         f"🧮 Score breakdown: {score_text}\n"
         f"🕯️ Closed 15m Candle: {detect_candle_pattern(closed)} | {r['candle_pattern']} "
