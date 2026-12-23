@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S. // F.R.I.D.A.Y. GOLD HUD</title>
+<style>
+  :root {
+    --bg: #030914;
+    --panel: rgba(8, 22, 46, 0.85);
+    --cyan: #00f3ff;
+    --cyan-dim: rgba(0, 243, 255, 0.25);
+    --gold: #ffcc33;
+    --green: #00ff88;
+    --red: #ff3b5c;
+    --text: #d8f3ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, monospace; }
+  body {
+    background: radial-gradient(circle at 50% 0%, #0a1f44 0%, var(--bg) 70%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 14px;
+    background-image: linear-gradient(rgba(0, 243, 255, 0.04) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(0, 243, 255, 0.04) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  .hud-header {
+    border: 1px solid var(--cyan);
+    box-shadow: 0 0 18px var(--cyan-dim), inset 0 0 12px var(--cyan-dim);
+    border-radius: 12px;
+    padding: 14px;
+    background: var(--panel);
+    margin-bottom: 14px;
+  }
+  .hud-top { display: flex; justify-content: space-between; align-items: center; }
+  .hud-title { font-size: 15px; font-weight: 800; letter-spacing: 1.5px; color: var(--cyan); }
+  .pulse-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 10px var(--green); display: inline-block; margin-right: 6px;
+    animation: blink 1.4s infinite;
+  }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+  .price-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+  .gold-price { font-size: 30px; font-weight: 900; color: var(--gold); text-shadow: 0 0 12px rgba(255,204,51,0.4); }
+  .sync-time { font-size: 11px; color: #7fb3d5; margin-top: 4px; }
+  .regime-badge {
+    padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;
+    border: 1px solid var(--cyan); background: rgba(0, 243, 255, 0.12); color: var(--cyan);
+  }
+  .signal-card {
+    border: 1px solid var(--gold);
+    box-shadow: 0 0 16px rgba(255, 204, 51, 0.2);
+    border-radius: 12px;
+    padding: 14px;
+    background: var(--panel);
+    margin-bottom: 14px;
+  }
+  .sec-title {
+    font-size: 12px; font-weight: 800; letter-spacing: 1.2px; color: var(--cyan);
+    border-bottom: 1px solid var(--cyan-dim); padding-bottom: 6px; margin-bottom: 10px;
+    display: flex; justify-content: space-between;
+  }
+  .sig-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+  .sig-box {
+    background: rgba(0, 12, 28, 0.8); border: 1px solid var(--cyan-dim);
+    border-radius: 8px; padding: 8px 10px;
+  }
+  .sig-lbl { font-size: 10px; color: #7fb3d5; text-transform: uppercase; }
+  .sig-val { font-size: 15px; font-weight: 800; margin-top: 2px; }
+  .pin-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .pin-item {
+    background: var(--panel); border-left: 3px solid var(--cyan);
+    border-top: 1px solid var(--cyan-dim); border-right: 1px solid var(--cyan-dim);
+    border-bottom: 1px solid var(--cyan-dim);
+    border-radius: 8px; padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .pin-name { font-size: 12px; font-weight: 700; color: #fff; }
+  .pin-sub { font-size: 10px; color: #85c1e9; margin-top: 2px; }
+  .pin-status { font-size: 12px; font-weight: 800; text-align: right; color: var(--cyan); }
+  .btn-refresh {
+    width: 100%; padding: 12px; border: 1px solid var(--cyan); border-radius: 10px;
+    background: rgba(0, 243, 255, 0.15); color: var(--cyan); font-weight: 800;
+    letter-spacing: 1px; cursor: pointer; margin-bottom: 14px;
+  }
+  .hist-item {
+    font-size: 11px; padding: 8px; border-bottom: 1px solid var(--cyan-dim);
+    display: flex; justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+
+<div class="hud-header">
+  <div class="hud-top">
+    <div class="hud-title"><span class="pulse-dot"></span>J.A.R.V.I.S. GOLD HUD</div>
+    <div class="regime-badge" id="regimeBadge">LOADING...</div>
+  </div>
+  <div class="price-row">
+    <div class="gold-price" id="livePrice">----.--</div>
+    <div style="text-align:right">
+      <div style="font-size:11px;color:#7fb3d5">15M ATR</div>
+      <div style="font-size:16px;font-weight:800;color:var(--cyan)" id="atrVal">--</div>
+    </div>
+  </div>
+  <div class="sync-time" id="syncTime">Syncing with GitHub Satellite...</div>
+</div>
+
+<div class="signal-card">
+  <div class="sec-title">
+    <span>⚡ ACTIVE EXECUTION STATUS</span>
+    <span id="scoreBadge" style="color:var(--gold)">SCORE: --/10</span>
+  </div>
+  <div style="font-size:18px;font-weight:900;margin-bottom:4px" id="decisionText">SCANNING...</div>
+  <div style="font-size:11px;color:#aed6f1;margin-bottom:8px" id="reasonText">Waiting for telemetry...</div>
+  <div class="sig-grid">
+    <div class="sig-box"><div class="sig-lbl">🎯 Entry Zone</div><div class="sig-val" style="color:var(--gold)" id="entryVal">--</div></div>
+    <div class="sig-box"><div class="sig-lbl">🛑 Stop Loss</div><div class="sig-val" style="color:var(--red)" id="slVal">--</div></div>
+    <div class="sig-box"><div class="sig-lbl">✅ Target 1 (BE)</div><div class="sig-val" style="color:var(--green)" id="tp1Val">--</div></div>
+    <div class="sig-box"><div class="sig-lbl">🚀 Target 2</div><div class="sig-val" style="color:var(--green)" id="tp2Val">--</div></div>
+  </div>
+</div>
+
+<div class="sec-title"><span>📌 PINNED SETUP MODULES & LIVE KARKARDAGI</span><span>LIVE TELEMETRY</span></div>
+<div class="pin-list">
+  <div class="pin-item">
+    <div><div class="pin-name">1. Multi-TF Trend Engine (15m/1H/4H)</div><div class="pin-sub" id="htfSub">1H: -- | 4H: --</div></div>
+    <div class="pin-status" id="htfStatus">--</div>
+  </div>
+  <div class="pin-item">
+    <div><div class="pin-name">2. 60-Candle Structural Supply / Demand</div><div class="pin-sub">15-Hour Macro Range</div></div>
+    <div class="pin-status" id="sdStatus">-- / --</div>
+  </div>
+  <div class="pin-item">
+    <div><div class="pin-name">3. Liquidity Targets (EQH / EQL Magnets)</div><div class="pin-sub">Stop-Hunt Target Levels</div></div>
+    <div class="pin-status" id="liqStatus">-- / --</div>
+  </div>
+  <div class="pin-item">
+    <div><div class="pin-name">4. Asian Session Trap Box (8AM–12PM)</div><div class="pin-sub">London / NY Sweep Trigger</div></div>
+    <div class="pin-status" id="asianStatus">-- / --</div>
+  </div>
+  <div class="pin-item">
+    <div><div class="pin-name">5. Institutional Order Blocks (OB)</div><div class="pin-sub">Unmitigated Displacement Zones</div></div>
+    <div class="pin-status" id="obStatus">SCANNING</div>
+  </div>
+  <div class="pin-item">
+    <div><div class="pin-name">6. Fair Value Gaps (FVG Imbalance)</div><div class="pin-sub">3-Candle Institutional Void</div></div>
+    <div class="pin-status" id="fvgStatus">SCANNING</div>
+  </div>
+  <div class="pin-item">
+    <div><div class="pin-name">7. Killzone & High-Impact News Shield</div><div class="pin-sub" id="newsSub">Checking USD Calendar...</div></div>
+    <div class="pin-status" id="kzStatus">--</div>
+  </div>
+</div>
+
+<button class="btn-refresh" onclick="loadHUD()">🔄 REFRESH J.A.R.V.I.S. TELEMETRY</button>
+
+<div class="signal-card" style="border-color:var(--cyan-dim)">
+  <div class="sec-title"><span>📜 VERIFIED SIGNAL PERFORMANCE LOG</span><span>AUTO-SAVED</span></div>
+  <div id="histList"><div style="font-size:11px;color:#7fb3d5">No signals recorded yet.</div></div>
+</div>
+
+<script>
+async function loadHUD() {
+  try {
+    const res = await fetch('sniper_state.json?t=' + Date.now());
+    const data = await res.json();
+    const t = data.telemetry || {};
+
+    document.getElementById('livePrice').innerText = t.live_price ? t.live_price.toFixed(2) : 'LIVE';
+    document.getElementById('atrVal').innerText = t.atr ? t.atr.toFixed(2) : '--';
+    document.getElementById('regimeBadge').innerText = t.regime || 'ACTIVE';
+    document.getElementById('syncTime').innerText = 'Last Sync: ' + (t.updated_at || 'Awaiting 8:00 AM Run');
+    document.getElementById('scoreBadge').innerText = 'SCORE: ' + (t.score || 0) + '/10';
+
+    const dec = document.getElementById('decisionText');
+    dec.innerText = t.direction || 'SCANNING';
+    dec.style.color = t.direction === 'BUY' ? 'var(--green)' : (t.direction === 'SELL' ? 'var(--red)' : 'var(--cyan)');
+    document.getElementById('reasonText').innerText = t.reason || 'System armed and scanning XAUUSD.';
+
+    document.getElementById('entryVal').innerText = t.entry || '--';
+    document.getElementById('slVal').innerText = t.sl || '--';
+    document.getElementById('tp1Val').innerText = t.tp1 || '--';
+    document.getElementById('tp2Val').innerText = t.tp2 || '--';
+
+    document.getElementById('htfSub').innerText = `1H: ${t.h1_bias || '--'} | 4H: ${t.h4_bias || '--'}`;
+    document.getElementById('htfStatus').innerText = `${t.htf_bull || 0}/3 BULL`;
+    document.getElementById('sdStatus').innerText = `D:${t.demand_60 || '--'} | S:${t.supply_60 || '--'}`;
+    document.getElementById('liqStatus').innerText = `EQH:${t.eqh || 'None'} | EQL:${t.eql || 'None'}`;
+    document.getElementById('asianStatus').innerText = (t.asian_hi && t.asian_lo) ? `${t.asian_lo}–${t.asian_hi}` : 'BUILDING';
+    document.getElementById('obStatus').innerText = t.bull_ob ? `Bull ${t.bull_ob[0]}-${t.bull_ob[1]}` : (t.bear_ob ? `Bear ${t.bear_ob[0]}-${t.bear_ob[1]}` : 'CLEAR');
+    document.getElementById('fvgStatus').innerText = t.bull_fvg ? `Bull ${t.bull_fvg[0]}-${t.bull_fvg[1]}` : (t.bear_fvg ? `Bear ${t.bear_fvg[0]}-${t.bear_fvg[1]}` : 'CLEAR');
+    document.getElementById('newsSub').innerText = t.news || 'News Shield Active';
+    document.getElementById('kzStatus').innerText = t.killzone ? 'KILLZONE ON' : 'STANDARD';
+
+    const hist = data.history || [];
+    if (hist.length > 0) {
+      document.getElementById('histList').innerHTML = hist.map(h =>
+        `<div class="hist-item"><span><b>${h.direction}</b> (${h.regime}) @ ${h.entry}</span><span style="color:var(--gold)">TP1: ${h.tp1} | ${h.time}</span></div>`
+      ).join('');
+    }
+  } catch (e) {
+    document.getElementById('syncTime').innerText = 'Awaiting first 8:00 AM telemetry sync...';
+  }
+}
+loadHUD();
+setInterval(loadHUD, 60000);
+</script>
+</body>
+</html>
