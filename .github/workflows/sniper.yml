@@ -1,9 +1,16 @@
 name: F.R.I.D.A.Y. Gold Sniper
 
 on:
-  
-    
   workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * 1-5'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gold-sniper-lock
+  cancel-in-progress: false
 
 jobs:
   run-sniper:
@@ -18,10 +25,17 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install requests
+        run: pip install requests pillow
 
-      - name: Run F.R.I.D.A.Y. Gold Sniper
+      - name: Run F.R.I.D.A.Y. Adaptive Gold Engine
         env:
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           GREENAPI_TOKEN: ${{ secrets.GREENAPI_URL }}
         run: python sniper.py
+
+      - name: Save Sniper State & Journal
+        run: |
+          git config --local user.email "friday-bot@github.com"
+          git config --local user.name "F.R.I.D.A.Y. Bot"
+          git add -f sniper_state.json sniper_journal.csv 2>/dev/null || true
+          git diff --staged --quiet || (git commit -m "Update Gold state & journal [skip ci]" && git pull --rebase -X theirs && git push)
