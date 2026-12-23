@@ -421,6 +421,51 @@ def analyze():
         save_state(state)
         journal_signal([now_muscat.strftime("%Y-%m-%d %H:%M"), regime, direction, entry, sl, tp1, tp2, score, reason])
 
+      # Save Live Telemetry for J.A.R.V.I.S. Web HUD
+    state["telemetry"] = {
+        "updated_at": f"{now_muscat.strftime('%d %b %Y')} {time_str} (Muscat)",
+        "live_price": round(live_price, 2),
+        "atr": round(atr_val, 2),
+        "regime": regime,
+        "direction": direction,
+        "score": score,
+        "reason": reason,
+        "news": news_status,
+        "htf_bull": htf_bull,
+        "htf_bear": htf_bear,
+        "h1_bias": "BULLISH" if h1_bull else "BEARISH",
+        "h4_bias": "BULLISH" if h4_bull else "BEARISH",
+        "demand_60": round(demand_60, 2),
+        "supply_60": round(supply_60, 2),
+        "asian_hi": round(asian_hi, 2) if asian_hi else None,
+        "asian_lo": round(asian_lo, 2) if asian_lo else None,
+        "eqh": eqh,
+        "eql": eql,
+        "bull_ob": [round(bull_ob[0], 2), round(bull_ob[1], 2)] if bull_ob else None,
+        "bear_ob": [round(bear_ob[0], 2), round(bear_ob[1], 2)] if bear_ob else None,
+        "bull_fvg": [round(bull_fvg[0], 2), round(bull_fvg[1], 2)] if bull_fvg else None,
+        "bear_fvg": [round(bear_fvg[0], 2), round(bear_fvg[1], 2)] if bear_fvg else None,
+        "killzone": killzone,
+        "entry": entry,
+        "sl": sl,
+        "tp1": tp1,
+        "tp2": tp2
+    }
+    if direction in ("BUY", "SELL"):
+        hist = state.get("history", [])
+        hist.insert(0, {
+            "time": f"{now_muscat.strftime('%d %b')} {time_str}",
+            "regime": regime,
+            "direction": direction,
+            "entry": entry,
+            "sl": sl,
+            "tp1": tp1,
+            "tp2": tp2,
+            "score": score
+        })
+        state["history"] = hist[:15]
+    save_state(state)
+
     # Periodic Market Pulse Report (Har run par WhatsApp status)
     report = (
         f"🤖 *F.R.I.D.A.Y. ADAPTIVE 15M PULSE*\n"
@@ -434,6 +479,6 @@ def analyze():
     )
     send_whatsapp(report)
 
-
 if __name__ == "__main__":
     analyze()
+  
