@@ -37,7 +37,7 @@ def get_candles(symbol, interval, outputsize=60):
     except Exception as e:
         print("Twelve Data request fail:", e)
         return []
-    if r.get("status") != "ok":
+    if not isinstance(r, dict) or r.get("status") != "ok":
         print("Twelve Data error:", r.get("message", r))
         return []
     return r.get("values", [])
@@ -48,15 +48,23 @@ def parse_candles(raw):
     tartib me lao. raw[0] abhi banti hui candle hai, wo chor do."""
     out = []
     for x in reversed(raw[1:]):
-        out.append({
-            "o": float(x["open"]), "h": float(x["high"]),
-            "l": float(x["low"]), "c": float(x["close"]),
-        })
+        try:
+            out.append({
+                "o": float(x["open"]), "h": float(x["high"]),
+                "l": float(x["low"]), "c": float(x["close"]),
+            })
+        except Exception as e:
+            print("Candle parse skip:", e)
     return out
 
 
 def calc_ema(candles, period=20):
-    closes = [float(x["close"]) for x in reversed(candles[1:period + 15])]
+    closes = []
+    for x in reversed(candles[1:period + 15]):
+        try:
+            closes.append(float(x["close"]))
+        except Exception as e:
+            print("EMA candle skip:", e)
     if not closes:
         return 0.0
     if len(closes) < period:
@@ -241,8 +249,10 @@ def session_read(now_muscat):
 def load_state():
     try:
         with open(STATE_FILE) as f:
-            return json.load(f)
-    except Exception:
+            state = json.load(f)
+        return state if isinstance(state, dict) else {}
+    except Exception as e:
+        print("State load fail (khali state se aage):", e)
         return {}
 
 
@@ -270,18 +280,24 @@ def duplicate_block(state, direction, price, now_muscat):
     """Same direction ka khula signal ho to naya roko, jab tak TP1/SL na ho.
     GitHub runner har dafa naya hota hai, is liye state aksar khali milega —
     ye guard sirf tab kaam karega jab state file maujood ho."""
+    if not isinstance(state, dict):
+        return False
     last = state.get("last_signal")
-    if not last or last.get("direction") != direction:
+    if not isinstance(last, dict) or last.get("direction") != direction:
         return False
     try:
         sent = datetime.fromisoformat(last["time"])
-    except Exception:
+        if sent.tzinfo is None:
+            sent = sent.replace(tzinfo=MUSCAT_TZ)
+        tp1, sl = float(last["tp1"]), float(last["sl"])
+    except Exception as e:
+        print("Duplicate state parh nahi saka (guard skip):", e)
         return False
     if now_muscat - sent > timedelta(hours=4):
         return False
-    if direction == "BUY" and (price >= last["tp1"] or price <= last["sl"]):
+    if direction == "BUY" and (price >= tp1 or price <= sl):
         return False
-    if direction == "SELL" and (price <= last["tp1"] or price >= last["sl"]):
+    if direction == "SELL" and (price <= tp1 or price >= sl):
         return False
     return True
 
@@ -289,10 +305,17 @@ def duplicate_block(state, direction, price, now_muscat):
 # ---------- WhatsApp ----------
 
 def send_whatsapp(msg):
+    """Non-fatal: GreenAPI timeout delivery ke baad bhi aa sakta hai.
+    Error print hoga, lekin poora workflow fail nahi hoga."""
     host = "https://7107.api.greenapi.com"
     url = f"{host}/waInstance{INSTANCE_ID}/sendMessage/{GREEN_TOKEN}"
-    resp = requests.post(url, json={"chatId": CHAT_ID, "message": msg}, timeout=20)
-    print("WhatsApp Status:", resp.status_code, resp.text)
+    try:
+        resp = requests.post(url, json={"chatId": CHAT_ID, "message": msg}, timeout=20)
+        print("WhatsApp Status:", resp.status_code, resp.text)
+        return resp.status_code < 400
+    except Exception as e:
+        print("WhatsApp send fail (non-fatal):", e)
+        return False
 
 
 def make_chart(cs, supply, demand, bull_ob, bear_ob, bull_fvg, bear_fvg, title):
@@ -303,6 +326,9 @@ def make_chart(cs, supply, demand, bull_ob, bear_ob, bull_fvg, bear_fvg, title):
         return None
     try:
         data = cs[-40:]
+        if not data:
+            print("Chart skip: candle data khali")
+            return None
         W, H = 900, 620
         top, bot = 60, H - 40
         hi = max(c["h"] for c in data)
@@ -329,7 +355,7 @@ def make_chart(cs, supply, demand, bull_ob, bear_ob, bull_fvg, bear_fvg, title):
                 d.text((W - 125, y(zone[1])), label, fill=(230, 230, 230))
         for price, col, label in [(supply, (235, 90, 90), "Supply"),
                                   (demand, (60, 200, 140), "Demand")]:
-            if lo <= price <= hi:
+            if price is not None and lo <= price <= hi:
                 d.line([(10, y(price)), (W - 130, y(price))], fill=col, width=2)
                 d.text((W - 125, y(price) - 6), f"{label} {price:.2f}", fill=col)
         for i, c in enumerate(data):
@@ -347,6 +373,9 @@ def make_chart(cs, supply, demand, bull_ob, bear_ob, bull_fvg, bear_fvg, title):
 
 
 def send_chart(path, caption):
+    if not path or not os.path.exists(path):
+        print("Chart send skip: file nahi mili", path)
+        return
     host = "https://7107.api.greenapi.com"
     url = f"{host}/waInstance{INSTANCE_ID}/sendFileByUpload/{GREEN_TOKEN}"
     try:
@@ -390,11 +419,113 @@ def atr(cs, period=14):
         vals.append(max(cs[i]["h"] - cs[i]["l"], abs(cs[i]["h"] - cs[i-1]["c"]), abs(cs[i]["l"] - cs[i-1]["c"])))
     return sum(vals) / len(vals)
 
+def detect_momentum(cs, volatility=0, bos_up=False, choch_up=False,
+                    bos_dn=False, choch_dn=False):
+    """MOMENTUM LAW (2026-12-23): aakhri 4 band 15m candles ke andar
+    2 lagatar big-body candles ek hi direction me hon. Gold threshold:
+    body kam az kam max(2.5, 0.8*ATR) yani aam halat me 25+ pips, aur
+    body/range >= 0.55. Saath BOS/CHoCH usi direction me ho, ya dusri
+    candle pehli ke high/low ke paar close kare.
+
+    Big-body pair ke baad zyada se zyada 2 candles tak momentum zinda
+    reh sakta hai (maslan chhota pullback, phir aligned rejection
+    close), lekin sirf tab jab:
+    - beech ki kisi candle ka strong opposite body/rejection close na
+      aaya ho aur koi close structure invalidation ke paar na gaya ho
+      (Bullish: pair ki pehli candle ke open aur dusri candle ke low,
+      dono me se jo upar ho, us ke barabar/neeche close = cancel;
+      Bearish is ka mirror hai), aur
+    - aakhri candle aligned strong-body ya aligned rejection close de
+      (direction me close, mukhalif wick body se kam na ho aur close
+      candle ke direction wale teesre hisse me ho), YA structure hold
+      kare (aakhri close invalidation ke direction wali taraf rahe aur
+      pair ki kul move ke darmiyan se peeche na hate).
+    In sharton ke baghair purana momentum istemal nahi hoga.
+    Wapas: (momentum_up, momentum_down, text)."""
+    if len(cs) < 2:
+        return False, False, "None"
+    need = max(2.5, (volatility or 0) * 0.8)
+
+    def big(c, up):
+        body = c["c"] - c["o"] if up else c["o"] - c["c"]
+        rng = max(c["h"] - c["l"], 0.01)
+        return body >= need and body / rng >= 0.55
+
+    def aligned_rejection(c, up):
+        body = abs(c["c"] - c["o"])
+        rng = max(c["h"] - c["l"], 0.01)
+        if up:
+            wick = min(c["o"], c["c"]) - c["l"]
+            return (c["c"] > c["o"] and wick >= max(1.2, body)
+                    and c["c"] >= c["l"] + rng * 2 / 3)
+        wick = c["h"] - max(c["o"], c["c"])
+        return (c["c"] < c["o"] and wick >= max(1.2, body)
+                and c["c"] <= c["h"] - rng * 2 / 3)
+
+    def opposite_rejection(c, up):
+        # Momentum ke khilaf lambi wick ke saath ulta close: rejection.
+        body = abs(c["c"] - c["o"])
+        rng = max(c["h"] - c["l"], 0.01)
+        if up:
+            wick = c["h"] - max(c["o"], c["c"])
+            return (c["c"] < c["o"] and wick >= max(1.2, body)
+                    and c["c"] <= c["h"] - rng * 2 / 3)
+        wick = min(c["o"], c["c"]) - c["l"]
+        return (c["c"] > c["o"] and wick >= max(1.2, body)
+                and c["c"] >= c["l"] + rng * 2 / 3)
+
+    def alive(a, b, following, up):
+        if not following:
+            return True
+        if up:
+            invalidation = max(a["o"], b["l"])
+            midpoint = (a["o"] + b["c"]) / 2
+            for c in following:
+                if (strong_body(c, "SELL", volatility)
+                        or opposite_rejection(c, True)
+                        or c["c"] <= invalidation):
+                    return False
+            latest = following[-1]
+            return bool(strong_body(latest, "BUY", volatility)
+                        or aligned_rejection(latest, True)
+                        or (latest["c"] > invalidation
+                            and latest["c"] >= midpoint))
+        invalidation = min(a["o"], b["h"])
+        midpoint = (a["o"] + b["c"]) / 2
+        for c in following:
+            if (strong_body(c, "BUY", volatility)
+                    or opposite_rejection(c, False)
+                    or c["c"] >= invalidation):
+                return False
+        latest = following[-1]
+        return bool(strong_body(latest, "SELL", volatility)
+                    or aligned_rejection(latest, False)
+                    or (latest["c"] < invalidation
+                        and latest["c"] <= midpoint))
+
+    window = cs[-4:]
+    # Sab se naya pair pehle: purana momentum naye structure ko na dhake.
+    for i in range(len(window) - 2, -1, -1):
+        a, b = window[i], window[i + 1]
+        following = window[i + 2:]
+        if (big(a, True) and big(b, True)
+                and (bos_up or choch_up or b["c"] > a["h"])
+                and alive(a, b, following, True)):
+            return True, False, "Bullish"
+        if (big(a, False) and big(b, False)
+                and (bos_dn or choch_dn or b["c"] < a["l"])
+                and alive(a, b, following, False)):
+            return False, True, "Bearish"
+    return False, False, "None"
+
+
 def hard_veto(direction, bull_htf_count, bear_htf_count,
               htf_strong_bull, htf_strong_bear,
               choch_up, bos_up, choch_dn, bos_dn, price,
               bear_fvg=None, bear_ob=None, supply_zone=None,
-              bull_fvg=None, bull_ob=None, demand_zone=None):
+              bull_fvg=None, bull_ob=None, demand_zone=None,
+              momentum_up=False, momentum_down=False,
+              momentum_aligned_entry=False):
     """F.R.I.D.A.Y. HARD VETO (2026-12-22 fix).
     Countertrend signal score kitna bhi ho, nahi jayega:
     - HTF Strong Bearish (1H+4H EMA20 neeche) + bullish CHoCH/BOS nahi => BUY band.
@@ -402,7 +533,18 @@ def hard_veto(direction, bull_htf_count, bear_htf_count,
     - BUY ke samne 40 pips (4.0) ke andar Bearish FVG/OB/Supply ho to BUY band
       (TP1 se pehle mukhalif zone = chase). SELL ka mirror neeche Demand par.
     With-trend setup aur confirmed CHoCH reversal is veto se nahi rukte.
+    MOMENTUM LAW (2026-12-23): momentum ke khilaf countertrend signal band.
+    Momentum-aligned pullback/breakout entry par saamne wali zone TP1 hai,
+    automatic veto nahi: blocker rok 40 se 25 pips ho jati hai, yani
+    zone 25 pips se qareeb ho tab hi veto lagega. Non-momentum par 40 hi hai.
     Wapas: veto ki wajah (str) ya None."""
+    blocker_limit = 2.5 if momentum_aligned_entry else 4.0
+    if direction == "SELL" and momentum_up:
+        return ("VETO MOMENTUM: Bullish momentum chal raha hai (2 big-body "
+                "candles + structure break), countertrend SELL band")
+    if direction == "BUY" and momentum_down:
+        return ("VETO MOMENTUM: Bearish momentum chal raha hai (2 big-body "
+                "candles + structure break), countertrend BUY band")
     if direction == "BUY":
         if (htf_strong_bear or (bear_htf_count >= 2 and bull_htf_count == 0)) \
                 and not (choch_up or bos_up):
@@ -416,7 +558,7 @@ def hard_veto(direction, bull_htf_count, bear_htf_count,
         if supply_zone:
             blockers.append(("Supply", supply_zone))
         for name, lvl in blockers:
-            if 0 < lvl - price <= 4.0:
+            if 0 < lvl - price <= blocker_limit:
                 return (f"VETO HARD: BUY ke samne {name} {lvl:.2f} sirf "
                         f"{(lvl - price) * 10:.0f} pips upar hai, TP1 se pehle "
                         f"mukhalif zone - chase nahi")
@@ -433,7 +575,7 @@ def hard_veto(direction, bull_htf_count, bear_htf_count,
         if demand_zone:
             blockers.append(("Demand", demand_zone))
         for name, lvl in blockers:
-            if 0 < price - lvl <= 4.0:
+            if 0 < price - lvl <= blocker_limit:
                 return (f"VETO HARD: SELL ke samne {name} {lvl:.2f} sirf "
                         f"{(price - lvl) * 10:.0f} pips neeche hai, TP1 se pehle "
                         f"mukhalif zone - chase nahi")
@@ -638,6 +780,8 @@ def expected_move(direction, cl, tp1, up_trig, dn_trig):
         return f"BUY confirm hai, pehla hadaf TP1 {tp1:.2f} ({(tp1 - cl) * 10:.0f} pips upar)"
     if direction == "SELL" and tp1:
         return f"SELL confirm hai, pehla hadaf TP1 {tp1:.2f} ({(cl - tp1) * 10:.0f} pips neeche)"
+    if up_trig is None or dn_trig is None:
+        return "Strong body close jis taraf aayega move usi taraf confirm hoga"
     return (f"Range hai {dn_trig:.2f} se {up_trig:.2f} tak, strong body close "
             f"jis taraf aayega move usi taraf confirm hoga")
 
@@ -661,13 +805,23 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
     bull_ob, bear_ob = find_order_blocks(cs)
     bull_fvg, bear_fvg = find_fvgs(cs)
     eqh, eql = equal_levels(swing_highs, swing_lows)
-    patterns = chart_pattern_read(cs, swing_highs, swing_lows, volatility)
-    cp_name, cp_dir, cp_confirmed, cp_trigger = candle_pattern_read(cs, volatility)
+    try:
+        patterns = chart_pattern_read(cs, swing_highs, swing_lows, volatility)
+    except Exception as e:
+        print("Chart pattern read fail (skip):", e)
+        patterns = []
+    try:
+        cp_name, cp_dir, cp_confirmed, cp_trigger = candle_pattern_read(cs, volatility)
+    except Exception as e:
+        print("Candle pattern read fail (skip):", e)
+        cp_name, cp_dir, cp_confirmed, cp_trigger = "Candle reading", None, False, None
     pat_conf_buy = any(p[1] == "BUY" and p[2] == "confirmed" for p in patterns)
     pat_conf_sell = any(p[1] == "SELL" and p[2] == "confirmed" for p in patterns)
 
     strong_up = strong_body(closed, "BUY", volatility)
     strong_dn = strong_body(closed, "SELL", volatility)
+    momentum_up, momentum_down, momentum_text = detect_momentum(
+        cs, volatility, bos_up, choch_up, bos_dn, choch_dn)
 
     # Liquidity sweep + rejection, phir break lazmi
     sweep_low = l < demand_zone and cl > demand_zone + 1.0 and cl > o
@@ -725,6 +879,15 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
     if cp_confirmed and cp_dir == "SELL":
         sell_reasons.append(f"{cp_name} confirmation close ke saath")
 
+    # Momentum-aligned entry: pullback rejection (OB/FVG/Demand/Supply/sweep)
+    # ya breakout/BOS/CHoCH. Sirf tab saamne wali zone TP1 banti hai, veto nahi.
+    buy_pullback = sweep_low_break or ob_bull_rej or fvg_bull_rej or demand_rej
+    sell_pullback = sweep_high_break or ob_bear_rej or fvg_bear_rej or supply_rej
+    buy_breakout = breakout_up or ((bos_up or choch_up) and strong_up)
+    sell_breakout = breakout_dn or ((bos_dn or choch_dn) and strong_dn)
+    momentum_aligned_buy = momentum_up and (buy_pullback or buy_breakout)
+    momentum_aligned_sell = momentum_down and (sell_pullback or sell_breakout)
+
     def score_for(direction, reasons):
         zone = 3 if reasons else 0
         htf = min(bull_htf_count if direction == "BUY" else bear_htf_count, 2)
@@ -763,6 +926,12 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
         score, breakdown = max(buy_score, sell_score), (buy_bd if buy_score >= sell_score else sell_bd)
         reasons = []
 
+    # Raw score = breakdown ka asal jod. Veto final score 6 par cap kare
+    # to report dono saaf dikhayegi, 10 vs 6 wali uljhan nahi hogi.
+    raw_score = sum(breakdown.values())
+    momentum_aligned_entry = bool(
+        (direction == "BUY" and momentum_aligned_buy)
+        or (direction == "SELL" and momentum_aligned_sell))
     reason = "; ".join(reasons[:2]) if reasons else "Confirmed trigger nahi mila"
     forming = [p for p in patterns if p[2] == "forming"]
     failed = [p for p in patterns if p[2] == "failed"]
@@ -787,13 +956,15 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
                      htf_strong_bull, htf_strong_bear,
                      choch_up, bos_up, choch_dn, bos_dn, cl,
                      bear_fvg=bear_fvg, bear_ob=bear_ob, supply_zone=supply_zone,
-                     bull_fvg=bull_fvg, bull_ob=bull_ob, demand_zone=demand_zone)
+                     bull_fvg=bull_fvg, bull_ob=bull_ob, demand_zone=demand_zone,
+                     momentum_up=momentum_up, momentum_down=momentum_down,
+                     momentum_aligned_entry=momentum_aligned_entry)
     if veto:
         direction, score, reason = "NO TRADE", min(score, 6), veto
-    if direction == "BUY" and in_premium and not (choch_up or bos_up or sweep_low_break or breakout_up):
+    if direction == "BUY" and in_premium and not momentum_aligned_entry and not (choch_up or bos_up or sweep_low_break or breakout_up):
         direction, score = "NO TRADE", min(score, 6)
         reason = "VETO: Premium me BUY bina structure break ke nahi"
-    if direction == "SELL" and in_discount and not (choch_dn or bos_dn or sweep_high_break or breakout_dn):
+    if direction == "SELL" and in_discount and not momentum_aligned_entry and not (choch_dn or bos_dn or sweep_high_break or breakout_dn):
         direction, score = "NO TRADE", min(score, 6)
         reason = "VETO: Discount me SELL bina structure break ke nahi"
     if direction != "NO TRADE" and volatility < 0.7:
@@ -816,7 +987,8 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
             tp1 = entry + max(risk * 1.2, 6.0)
             blockers = [supply_zone] + ([bear_ob[0]] if bear_ob else []) \
                 + ([bear_fvg[0]] if bear_fvg else []) + ([eqh] if eqh else [])
-            ahead = [b for b in blockers if b - entry >= 4.0]
+            min_space = 2.5 if momentum_aligned_entry else 4.0
+            ahead = [b for b in blockers if b and b - entry >= min_space]
             if ahead:
                 tp1 = min(tp1, min(ahead) - 0.3)
             tp1 = round(tp1, 2)
@@ -831,13 +1003,17 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
             tp1 = entry - max(risk * 1.2, 6.0)
             blockers = [demand_zone] + ([bull_ob[1]] if bull_ob else []) \
                 + ([bull_fvg[1]] if bull_fvg else []) + ([eql] if eql else [])
-            ahead = [b for b in blockers if entry - b >= 4.0]
+            min_space = 2.5 if momentum_aligned_entry else 4.0
+            ahead = [b for b in blockers if b and entry - b >= min_space]
             if ahead:
                 tp1 = max(tp1, max(ahead) + 0.3)
             tp1 = round(tp1, 2)
             tp2 = round(entry - max(risk * 2.0, (entry - tp1) + risk), 2)
-        # Chase guard: TP1 tak 40 pips se kam jagah ho to entry nahi
-        if abs(tp1 - entry) < 4.0:
+        # Chase guard: TP1 tak 40 pips se kam jagah ho to entry nahi.
+        # Momentum-aligned entry par hadd 25 pips hai (zone TP1 hai, veto nahi),
+        # us se kam jagah par phir bhi chase veto lagega.
+        min_space = 2.5 if momentum_aligned_entry else 4.0
+        if abs(tp1 - entry) < min_space:
             reason = (f"VETO CHASE: TP1 {tp1:.2f} tak sirf "
                       f"{abs(tp1 - entry) * 10:.0f} pips jagah hai, mukhalif zone "
                       f"samne hai - late entry nahi")
@@ -845,7 +1021,11 @@ def evaluate_setup(cs, bull_htf_count, bear_htf_count,
             entry = sl = tp1 = tp2 = None
 
     return {
-        "direction": direction, "score": score, "breakdown": breakdown,
+        "direction": direction, "score": score, "raw_score": raw_score,
+        "breakdown": breakdown,
+        "momentum_up": momentum_up, "momentum_down": momentum_down,
+        "momentum": momentum_text,
+        "momentum_aligned_entry": momentum_aligned_entry,
         "reason": reason, "entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2,
         "trend": trend, "bos_up": bos_up, "bos_dn": bos_dn,
         "choch_up": choch_up, "choch_dn": choch_dn,
@@ -935,6 +1115,7 @@ def analyze():
     if direction in ("BUY", "SELL") and duplicate_block(state, direction, cl, now_muscat):
         reason = f"Duplicate roka gaya: pehle wala {direction} signal abhi khula hai (TP1/SL nahi hua)"
         direction = "NO TRADE"
+        score = min(score, 6)  # raw breakdown report me alag dikhega
         entry = sl = tp1 = tp2 = None
 
     if direction in ("BUY", "SELL"):
@@ -944,18 +1125,26 @@ def analyze():
             f"Entry: {entry:.2f} | SL: {sl:.2f} | TP1: {tp1:.2f} | TP2: {tp2:.2f} | 0.01 Lot"
         )
         send_whatsapp(small_sig)
-        chart = make_chart(cs, supply_zone, demand_zone, r["bull_ob"], r["bear_ob"],
-                           r["bull_fvg"], r["bear_fvg"],
-                           f"XAUUSD 15m | {direction} | {cl:.2f} | {time_str} Muscat")
-        if chart:
-            send_chart(chart, f"GOLD {direction} chart — Entry {entry:.2f} | SL {sl:.2f} | TP1 {tp1:.2f} | TP2 {tp2:.2f}")
-        state["last_signal"] = {
-            "direction": direction, "entry": entry, "sl": sl,
-            "tp1": tp1, "tp2": tp2, "time": now_muscat.isoformat(),
-        }
-        save_state(state)
-        journal_signal([now_muscat.strftime("%Y-%m-%d %H:%M"), direction,
-                        entry, sl, tp1, tp2, score, reason])
+        # Signal ja chuka hai: chart/state/journal fail hon to print karo,
+        # poora run fail mat karo.
+        try:
+            chart = make_chart(cs, supply_zone, demand_zone, r["bull_ob"], r["bear_ob"],
+                               r["bull_fvg"], r["bear_fvg"],
+                               f"XAUUSD 15m | {direction} | {cl:.2f} | {time_str} Muscat")
+            if chart:
+                send_chart(chart, f"GOLD {direction} chart — Entry {entry:.2f} | SL {sl:.2f} | TP1 {tp1:.2f} | TP2 {tp2:.2f}")
+        except Exception as e:
+            print("Chart step fail (non-fatal):", e)
+        try:
+            state["last_signal"] = {
+                "direction": direction, "entry": entry, "sl": sl,
+                "tp1": tp1, "tp2": tp2, "time": now_muscat.isoformat(),
+            }
+            save_state(state)
+            journal_signal([now_muscat.strftime("%Y-%m-%d %H:%M"), direction,
+                            entry, sl, tp1, tp2, score, reason])
+        except Exception as e:
+            print("State/journal step fail (non-fatal):", e)
 
     # HTF alignment x/4: 15m structure + 1H + 4H + 1D
     m15_bull = r["trend"].startswith("Bullish")
@@ -991,13 +1180,18 @@ def analyze():
             parts.append(f"EQL {r['eql']:.2f}")
         smc_lines += "💧 Liquidity: " + " | ".join(parts) + "\n"
     for name, pdir, status, neck, why in r["patterns"][:3]:
-        badge = {"confirmed": "✓ CONFIRMED", "forming": "⏳ FORMING", "failed": "✕ FAILED"}[status]
+        badge = {"confirmed": "✓ CONFIRMED", "forming": "⏳ FORMING", "failed": "✕ FAILED"}.get(status, status)
         smc_lines += f"📐 {name} {badge}: {why}\n"
     smc_lines += f"⚖️ Zone: {pd_text} (Eq {r['equilibrium']:.2f}) | 🕐 {session_text} | ATR {r['volatility']:.2f}\n"
+    smc_lines += f"🚀 Momentum: {r.get('momentum', 'None')}\n"
     smc_lines += f"💵 Dollar Filter: {eur_text}\n"
     bd = r["breakdown"]
+    raw_score = r.get("raw_score", sum(bd.values()))
     score_text = (f"Zone {bd['zone']}/3 + HTF {bd['htf']}/2 + Confirmation "
-                  f"{bd['confirmation']}/2 + Confluence {bd['confluence']}/2 + News {bd['news']}/1")
+                  f"{bd['confirmation']}/2 + Confluence {bd['confluence']}/2 + News {bd['news']}/1"
+                  f" = Raw {raw_score}/10")
+    if raw_score != score:
+        score_text += f" (Veto ke baad final score {score}/10)"
 
     up_trig = round(supply_zone, 2)
     dn_trig = round(demand_zone, 2)
