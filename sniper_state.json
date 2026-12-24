@@ -8,16 +8,16 @@
     "time": "2026-12-24T17:16:56.067002+04:00"
   },
   "telemetry": {
-    "updated_at": "24 Dec 2026 5:46 PM (Muscat)",
-    "live_price": 3645.41,
-    "atr": 4.81,
-    "regime": "TREND_RIDER",
+    "updated_at": "24 Dec 2026 6:01 PM (Muscat)",
+    "live_price": 3641.47,
+    "atr": 4.87,
+    "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
-    "score": 10,
-    "reason": "Active BUY trade (3644.44) abhi chal rahi hai",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 3,
-    "htf_bear": 0,
+    "htf_bull": 2,
+    "htf_bear": 1,
     "h1_bias": "BULLISH",
     "h4_bias": "BULLISH",
     "demand_60": 3605.07,
@@ -40,10 +40,10 @@
       3651.77
     ],
     "killzone": true,
-    "entry": 3647.22,
-    "sl": 3639.09,
-    "tp1": 3658.6,
-    "tp2": 3667.54
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
