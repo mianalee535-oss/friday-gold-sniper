@@ -19,7 +19,7 @@ def format_12h(dt):
 
 
 def get_candles(symbol, interval, outputsize=120):
-    url = "https://twelvedata.com"
+    url = "https://api.twelvedata.com/time_series"
     params = {
         "symbol": symbol,
         "interval": interval,
@@ -93,7 +93,7 @@ def aggregate(cs, n):
 
 def check_usd_news(now_muscat):
     try:
-        r = requests.get("https://faireconomy.media", timeout=15).json()
+        r = requests.get("https://nfs.faireconomy.media/ff_calendar_thisweek.json", timeout=15).json()
         for ev in r:
             if ev.get("country") == "USD" and ev.get("impact") == "High":
                 ev_dt = datetime.fromisoformat(ev["date"].replace("Z", "+00:00")).astimezone(MUSCAT_TZ)
@@ -197,7 +197,7 @@ def journal_signal(row):
 
 
 def send_whatsapp(msg):
-    url = f"https://greenapi.com{INSTANCE_ID}/sendMessage/{GREEN_TOKEN}"
+    url = f"https://api.green-api.com/waInstance{INSTANCE_ID}/sendMessage/{GREEN_TOKEN}"
     for attempt in range(2):
         try:
             r = requests.post(url, json={"chatId": CHAT_ID, "message": msg}, timeout=20)
@@ -248,7 +248,7 @@ def make_chart(cs, supply, demand, bull_ob, bear_ob, title):
 def send_chart(path, caption):
     if not path or not os.path.exists(path):
         return
-    url = f"https://greenapi.com{INSTANCE_ID}/sendFileByUpload/{GREEN_TOKEN}"
+    url = f"https://api.green-api.com/waInstance{INSTANCE_ID}/sendFileByUpload/{GREEN_TOKEN}"
     try:
         with open(path, "rb") as f:
             requests.post(url, data={"chatId": CHAT_ID, "caption": caption}, files={"file": ("chart.png", f, "image/png")}, timeout=30)
