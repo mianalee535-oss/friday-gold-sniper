@@ -1,24 +1,24 @@
 {
   "last_signal": {
-    "direction": "BUY",
-    "entry": 3644.44,
-    "sl": 3634.99,
-    "tp1": 3657.67,
-    "tp2": 3668.07,
-    "time": "2026-12-24T17:16:56.067002+04:00"
+    "direction": "SELL",
+    "entry": 3633.83,
+    "sl": 3643.8,
+    "tp1": 3619.87,
+    "tp2": 3608.9,
+    "time": "2026-12-24T20:15:42.258085+04:00"
   },
   "telemetry": {
-    "updated_at": "24 Dec 2026 8:01 PM (Muscat)",
-    "live_price": 3633.83,
-    "atr": 6.82,
-    "regime": "RANGE_SCAN",
-    "direction": "NO TRADE",
-    "score": 5,
-    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
+    "updated_at": "24 Dec 2026 8:15 PM (Muscat)",
+    "live_price": 3633.65,
+    "atr": 7.12,
+    "regime": "TREND_RIDER",
+    "direction": "SELL",
+    "score": 9,
+    "reason": "Trend-Rider SELL (2/3 HTF Bearish) + OB/FVG Pullback",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 2,
-    "htf_bear": 1,
-    "h1_bias": "BULLISH",
+    "htf_bull": 1,
+    "htf_bear": 2,
+    "h1_bias": "BEARISH",
     "h4_bias": "BULLISH",
     "demand_60": 3605.07,
     "supply_60": 3663.22,
@@ -36,16 +36,26 @@
     ],
     "bull_fvg": null,
     "bear_fvg": [
-      3649.33,
-      3651.77
+      3641.03,
+      3642.06
     ],
     "killzone": true,
-    "entry": null,
-    "sl": null,
-    "tp1": null,
-    "tp2": null
+    "entry": 3633.83,
+    "sl": 3643.8,
+    "tp1": 3619.87,
+    "tp2": 3608.9
   },
   "history": [
+    {
+      "time": "24 Dec 8:15 PM",
+      "regime": "TREND_RIDER",
+      "direction": "SELL",
+      "entry": 3633.83,
+      "sl": 3643.8,
+      "tp1": 3619.87,
+      "tp2": 3608.9,
+      "score": 9
+    },
     {
       "time": "24 Dec 5:16 PM",
       "regime": "TREND_RIDER",
