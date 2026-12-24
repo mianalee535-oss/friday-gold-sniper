@@ -8,13 +8,13 @@
     "time": "2026-12-24T20:15:42.258085+04:00"
   },
   "telemetry": {
-    "updated_at": "24 Dec 2026 8:15 PM (Muscat)",
+    "updated_at": "24 Dec 2026 8:16 PM (Muscat)",
     "live_price": 3633.65,
     "atr": 7.12,
     "regime": "TREND_RIDER",
-    "direction": "SELL",
+    "direction": "NO TRADE",
     "score": 9,
-    "reason": "Trend-Rider SELL (2/3 HTF Bearish) + OB/FVG Pullback",
+    "reason": "Active SELL trade (3633.83) abhi chal rahi hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 1,
     "htf_bear": 2,
