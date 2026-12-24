@@ -1,0 +1,57 @@
+{
+  "last_signal": {
+    "direction": "BUY",
+    "entry": 3647.22,
+    "sl": 3639.39,
+    "tp1": 3658.18,
+    "tp2": 3666.79,
+    "time": "2026-12-24T09:31:26.115010+04:00"
+  },
+  "telemetry": {
+    "updated_at": "24 Dec 2026 9:31 AM (Muscat)",
+    "live_price": 3646.38,
+    "atr": 5.6,
+    "regime": "TREND_RIDER",
+    "direction": "BUY",
+    "score": 9,
+    "reason": "Trend-Rider BUY (3/3 HTF Bullish) + OB/FVG Pullback",
+    "news": "OPEN (No High-Impact USD News within 30m)",
+    "htf_bull": 3,
+    "htf_bear": 0,
+    "h1_bias": "BULLISH",
+    "h4_bias": "BULLISH",
+    "demand_60": 3568.75,
+    "supply_60": 3645.64,
+    "asian_hi": 3647.64,
+    "asian_lo": 3632.26,
+    "eqh": null,
+    "eql": 3618.0,
+    "bull_ob": [
+      3607.24,
+      3615.72
+    ],
+    "bear_ob": null,
+    "bull_fvg": [
+      3641.93,
+      3642.01
+    ],
+    "bear_fvg": null,
+    "killzone": false,
+    "entry": 3647.22,
+    "sl": 3639.39,
+    "tp1": 3658.18,
+    "tp2": 3666.79
+  },
+  "history": [
+    {
+      "time": "24 Dec 9:31 AM",
+      "regime": "TREND_RIDER",
+      "direction": "BUY",
+      "entry": 3647.22,
+      "sl": 3639.39,
+      "tp1": 3658.18,
+      "tp2": 3666.79,
+      "score": 9
+    }
+  ]
+}
