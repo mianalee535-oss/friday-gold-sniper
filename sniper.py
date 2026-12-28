@@ -256,6 +256,41 @@ def send_chart(path, caption):
         print("Chart send fail:", e)
 
 
+
+# --- Guards (Ali bhai hukum 2026-12-28): bot sirf number parhta tha, jagah/chase/risk
+# nahi dekhta tha. Teen jaanch: location, chase, risk. Koi ek fail = NO TRADE.
+BOT_MAX_RISK_PTS = 5.0   # 0.01 lot par $5 = $100 capital ka 5%. (F.R.I.D.A.Y. report
+                         # Signal1 ki hadd 11 pts hai, bot ki hadd Ali bhai ne $5 rakhi.)
+CHASE_ATR_MULT = 2.5     # leg is se bari aur pullback na aaya ho to chase hai
+
+def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
+                leg_move, pullback_seen, pullback_rejection):
+    """Return block reason string, or None if signal may pass."""
+    if direction not in ("BUY", "SELL") or entry is None or sl is None:
+        return None
+    # 1. Location: 60-candle range position. SELL sirf upper half me, BUY sirf
+    #    lower half me — siwaye pullback rejection entry ke (OB/FVG/trap).
+    span = max(range_hi - range_lo, 0.01)
+    pos = (entry - range_lo) / span
+    if direction == "SELL" and pos < 0.5 and not pullback_rejection:
+        return (f"Location guard: SELL range ke neeche wale hisse me hai "
+                f"(pos {pos:.2f}, demand {range_lo:.2f} ke paas) — demand par SELL nahi")
+    if direction == "BUY" and pos > 0.5 and not pullback_rejection:
+        return (f"Location guard: BUY range ke upar wale hisse me hai "
+                f"(pos {pos:.2f}, supply {range_hi:.2f} ke paas) — supply par BUY nahi")
+    # 2. Chase: signal ki simt me leg pehle hi 2.5x ATR se bari aur darmiyan
+    #    pullback nahi aaya to peeche bhagna hai, pullback ka intezar karo.
+    if leg_move > CHASE_ATR_MULT * atr_val and not pullback_seen:
+        return (f"Chase guard: price pehle hi {leg_move:.2f} pts "
+                f"({leg_move / max(atr_val, 0.01):.1f}x ATR) chal chuka hai, "
+                f"pullback nahi aaya — intezar karo")
+    # 3. Risk: SL faasla hadd se bara to signal nahi.
+    risk_pts = abs(entry - sl)
+    if risk_pts > BOT_MAX_RISK_PTS:
+        return (f"Risk guard: SL faasla {risk_pts:.2f} pts = ${risk_pts:.2f} risk "
+                f"0.01 lot par, hadd ${BOT_MAX_RISK_PTS:.2f} (5% of $100) se zyada")
+    return None
+
 def analyze():
     now_muscat = datetime.now(MUSCAT_TZ)
     time_str = format_12h(now_muscat)
@@ -388,6 +423,25 @@ def analyze():
             if eql and eql < entry - risk * 0.9:
                 tp1 = round(max(tp1, eql), 2)
             tp2 = round(entry - risk * 2.5, 2)
+
+
+    # 6b. Location / Chase / Risk guards (2026-12-28)
+    if direction in ("BUY", "SELL"):
+        if direction == "SELL":
+            leg_move = max(c["h"] for c in cs[-20:]) - entry
+            pullback_seen = any(c["c"] > c["o"] and (c["c"] - c["o"]) >= atr_val * 0.35
+                                for c in cs[-7:-1])
+            pullback_rejection = bool(ob_fvg_sell or trap_sell)
+        else:
+            leg_move = entry - min(c["l"] for c in cs[-20:])
+            pullback_seen = any(c["c"] < c["o"] and (c["o"] - c["c"]) >= atr_val * 0.35
+                                for c in cs[-7:-1])
+            pullback_rejection = bool(ob_fvg_buy or trap_buy)
+        block = guard_block(direction, entry, sl, atr_val, demand_60, supply_60,
+                            leg_move, pullback_seen, pullback_rejection)
+        if block:
+            direction, regime = "NO TRADE", "GUARD_BLOCK"
+            reason = block
 
     # 7. Duplicate Check via Persistent State
     state = load_state()
