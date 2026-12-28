@@ -8,19 +8,19 @@
     "time": "2026-12-28T08:16:31.647419+04:00"
   },
   "telemetry": {
-    "updated_at": "28 Dec 2026 8:16 AM (Muscat)",
-    "live_price": 3592.5,
-    "atr": 9.28,
-    "regime": "TREND_RIDER",
-    "direction": "SELL",
-    "score": 8,
-    "reason": "Trend-Rider SELL (3/3 HTF Bearish) + Structure BOS",
+    "updated_at": "28 Dec 2026 8:31 AM (Muscat)",
+    "live_price": 3595.87,
+    "atr": 8.53,
+    "regime": "RANGE_SCAN",
+    "direction": "NO TRADE",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
     "h1_bias": "BEARISH",
     "h4_bias": "BEARISH",
-    "demand_60": 3590.17,
+    "demand_60": 3585.39,
     "supply_60": 3642.91,
     "asian_hi": null,
     "asian_lo": null,
@@ -37,10 +37,10 @@
       3601.53
     ],
     "killzone": false,
-    "entry": 3587.87,
-    "sl": 3598.87,
-    "tp1": 3572.47,
-    "tp2": 3560.37
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
