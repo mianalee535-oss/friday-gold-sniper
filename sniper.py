@@ -259,12 +259,12 @@ def send_chart(path, caption):
 
 # --- Guards (Ali bhai hukum 2026-12-28): bot sirf number parhta tha, jagah/chase/risk
 # nahi dekhta tha. Teen jaanch: location, chase, risk. Koi ek fail = NO TRADE.
-BOT_MAX_RISK_PTS = 5.0   # 0.01 lot par $5 = $100 capital ka 5%. (F.R.I.D.A.Y. report
+BOT_MAX_RISK_PTS = 15.0  # 0.01 lot par $15 = $300 capital ka 5% (2026-12-29). (F.R.I.D.A.Y. report
                          # Signal1 ki hadd 11 pts hai, bot ki hadd Ali bhai ne $5 rakhi.)
 CHASE_ATR_MULT = 2.5     # leg is se bari aur pullback na aaya ho to chase hai
 
 def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
-                leg_move, pullback_seen, pullback_rejection):
+                leg_move, pullback_seen, pullback_rejection, score=0):
     """Return block reason string, or None if signal may pass."""
     if direction not in ("BUY", "SELL") or entry is None or sl is None:
         return None
@@ -287,8 +287,12 @@ def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
     # 3. Risk: SL faasla hadd se bara to signal nahi.
     risk_pts = abs(entry - sl)
     if risk_pts > BOT_MAX_RISK_PTS:
+        if score >= 8:
+            return (f"WAIT_FOR_RETEST: Mazboot setup (Score {score}/10), SL {risk_pts:.2f} pts "
+                    f"hadd ${BOT_MAX_RISK_PTS:.2f} se zyada — pullback/retest ka intezar karo "
+                    f"taake SL hadd ke andar aaye, chase nahi. Retest 20 candles me na aaye to jaal cancel")
         return (f"Risk guard: SL faasla {risk_pts:.2f} pts = ${risk_pts:.2f} risk "
-                f"0.01 lot par, hadd ${BOT_MAX_RISK_PTS:.2f} (5% of $100) se zyada")
+                f"0.01 lot par, hadd ${BOT_MAX_RISK_PTS:.2f} (5% of $300) se zyada")
     return None
 
 def analyze():
@@ -438,9 +442,10 @@ def analyze():
                                 for c in cs[-7:-1])
             pullback_rejection = bool(ob_fvg_buy or trap_buy)
         block = guard_block(direction, entry, sl, atr_val, demand_60, supply_60,
-                            leg_move, pullback_seen, pullback_rejection)
+                            leg_move, pullback_seen, pullback_rejection, score)
         if block:
-            direction, regime = "NO TRADE", "GUARD_BLOCK"
+            direction = "NO TRADE"
+            regime = "WAIT_FOR_RETEST" if block.startswith("WAIT_FOR_RETEST") else "GUARD_BLOCK"
             reason = block
 
     # 7. Duplicate Check via Persistent State
@@ -520,15 +525,30 @@ def analyze():
         state["history"] = hist[:15]
     save_state(state)
 
-    # Periodic Market Pulse Report (Har run par WhatsApp status)
+    # Periodic Market Pulse Report — F.R.I.D.A.Y. short report andaaz (2026-12-29)
+    span60 = max(supply_60 - demand_60, 0.01)
+    pos60 = (live_price - demand_60) / span60
+    jagah = "demand kinara" if pos60 < 0.25 else ("supply kinara" if pos60 > 0.75 else "beech")
+    body_pct = abs(cl - o) / max(h - l, 0.01) * 100
+    candle_shakal = "strong body" if body_pct >= 60 else ("pin/rejection wick" if max(h - max(o, cl), min(o, cl) - l) / max(h - l, 0.01) >= 0.5 else "chhoti body, chop")
+    if cl > o and prev["c"] < prev["o"] and cl >= prev["o"] and o <= prev["c"]:
+        candle_shakal += ", bullish engulfing jodi"
+    elif cl < o and prev["c"] > prev["o"] and cl <= prev["o"] and o >= prev["c"]:
+        candle_shakal += ", bearish engulfing jodi"
+    upar_chance = 55 if htf_bull >= 2 else (30 if htf_bear >= 2 else 40)
+    neeche_chance = 55 if htf_bear >= 2 else (30 if htf_bull >= 2 else 40)
+    beech_chance = max(100 - upar_chance - neeche_chance, 5)
+    verdict = "READY" if direction in ("BUY", "SELL") else ("WAIT" if regime == "WAIT_FOR_RETEST" else "SKIP")
     report = (
-        f"🤖 *F.R.I.D.A.Y. ADAPTIVE 15M PULSE*\n"
+        f"⚡ *F.R.I.D.A.Y. GOLD 15m REPORT*\n"
         f"⏰ {time_str} (Muscat) | Price: *{live_price:.2f}* | ATR: {atr_val:.2f}\n"
-        f"🧠 Regime: *{regime}* | Decision: *{direction}* ({score}/10)\n"
-        f"📈 HTF Bias: {htf_bull}/3 Bullish vs {htf_bear}/3 Bearish\n"
-        f"📦 60-Candle Zone: Demand {demand_60:.2f} — Supply {supply_60:.2f}\n"
-        f"💧 Liquidity Targets: EQH {eqh or 'None'} | EQL {eql or 'None'}\n"
-        f"🧭 Status: {reason}\n"
+        f"🧠 Regime: *{regime}* | Score: *{score}/10* | Faisla: *{direction}*\n"
+        f"📈 HTF: {htf_bull}/3 Bullish vs {htf_bear}/3 Bearish | Jagah: {jagah} (pos {pos60:.2f})\n"
+        f"📦 Demand {demand_60:.2f} — Supply {supply_60:.2f} | EQH {eqh or 'None'} | EQL {eql or 'None'}\n"
+        f"🕯️ Chart reading: aakhri candle {candle_shakal} (body {body_pct:.0f}%), price {jagah} par hai\n"
+        f"🎲 Possibilities: upar {upar_chance}% | neeche {neeche_chance}% | beech {beech_chance}%\n"
+        f"🧭 Wajah: {reason}\n"
+        f"⚖️ Verdict: {verdict} | Size: 0.01 lot | Max loss: $15 (5% of $300)\n"
         f"📰 News: {news_status}"
     )
     send_whatsapp(report)
