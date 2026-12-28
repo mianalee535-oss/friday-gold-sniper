@@ -8,13 +8,13 @@
     "time": "2026-12-28T08:16:31.647419+04:00"
   },
   "telemetry": {
-    "updated_at": "28 Dec 2026 11:46 AM (Muscat)",
-    "live_price": 3595.59,
-    "atr": 7.44,
-    "regime": "GUARD_BLOCK",
+    "updated_at": "28 Dec 2026 12:01 PM (Muscat)",
+    "live_price": 3596.78,
+    "atr": 7.81,
+    "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
-    "score": 8,
-    "reason": "Location guard: SELL range ke neeche wale hisse me hai (pos 0.17, demand 3585.39 ke paas) \u2014 demand par SELL nahi",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
@@ -36,14 +36,14 @@
       3609.85
     ],
     "bear_fvg": [
-      3602.82,
-      3604.25
+      3596.99,
+      3598.93
     ],
-    "killzone": false,
-    "entry": 3595.33,
-    "sl": 3605.74,
-    "tp1": 3580.76,
-    "tp2": 3569.3
+    "killzone": true,
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
