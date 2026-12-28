@@ -2,8 +2,6 @@ name: F.R.I.D.A.Y. Gold Sniper
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '*/15 * * * 1-5'
 
 permissions:
   contents: write
