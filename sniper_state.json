@@ -8,9 +8,9 @@
     "time": "2026-12-28T08:16:31.647419+04:00"
   },
   "telemetry": {
-    "updated_at": "28 Dec 2026 11:16 AM (Muscat)",
-    "live_price": 3601.27,
-    "atr": 7.77,
+    "updated_at": "28 Dec 2026 11:31 AM (Muscat)",
+    "live_price": 3599.71,
+    "atr": 7.51,
     "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
     "score": 5,
@@ -36,8 +36,8 @@
       3609.85
     ],
     "bear_fvg": [
-      3608.62,
-      3610.98
+      3602.82,
+      3604.25
     ],
     "killzone": false,
     "entry": null,
