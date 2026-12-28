@@ -8,13 +8,13 @@
     "time": "2026-12-28T08:16:31.647419+04:00"
   },
   "telemetry": {
-    "updated_at": "28 Dec 2026 11:01 AM (Muscat)",
-    "live_price": 3604.93,
-    "atr": 7.48,
-    "regime": "GUARD_BLOCK",
+    "updated_at": "28 Dec 2026 11:16 AM (Muscat)",
+    "live_price": 3601.27,
+    "atr": 7.77,
+    "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
-    "score": 9,
-    "reason": "Risk guard: SL faasla 10.47 pts = $10.47 risk 0.01 lot par, hadd $5.00 (5% of $100) se zyada",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
@@ -40,10 +40,10 @@
       3610.98
     ],
     "killzone": false,
-    "entry": 3604.57,
-    "sl": 3615.04,
-    "tp1": 3589.91,
-    "tp2": 3578.39
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
