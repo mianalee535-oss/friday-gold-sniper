@@ -8,9 +8,9 @@
     "time": "2026-12-28T08:16:31.647419+04:00"
   },
   "telemetry": {
-    "updated_at": "28 Dec 2026 4:46 PM (Muscat)",
-    "live_price": 3591.7,
-    "atr": 4.54,
+    "updated_at": "28 Dec 2026 5:01 PM (Muscat)",
+    "live_price": 3596.57,
+    "atr": 4.92,
     "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
     "score": 5,
@@ -27,8 +27,8 @@
     "eqh": 3605.76,
     "eql": 3596.6,
     "bull_ob": [
-      3585.8,
-      3593.63
+      3590.28,
+      3595.44
     ],
     "bear_ob": [
       3600.67,
