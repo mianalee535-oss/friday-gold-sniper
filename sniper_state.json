@@ -8,16 +8,16 @@
     "time": "2026-12-29T13:01:21.460625+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 1:31 PM (Muscat)",
-    "live_price": 3614.08,
-    "atr": 5.86,
+    "updated_at": "29 Dec 2026 2:01 PM (Muscat)",
+    "live_price": 3610.67,
+    "atr": 5.41,
     "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
     "score": 5,
     "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 2,
-    "htf_bear": 1,
+    "htf_bull": 1,
+    "htf_bear": 2,
     "h1_bias": "BULLISH",
     "h4_bias": "BEARISH",
     "demand_60": 3583.2,
@@ -27,18 +27,18 @@
     "eqh": 3595.74,
     "eql": 3601.89,
     "bull_ob": [
-      3611.54,
-      3617.16
+      3602.37,
+      3610.24
     ],
     "bear_ob": [
       3616.77,
       3623.32
     ],
-    "bull_fvg": [
-      3610.24,
-      3613.11
+    "bull_fvg": null,
+    "bear_fvg": [
+      3611.41,
+      3612.59
     ],
-    "bear_fvg": null,
     "killzone": true,
     "entry": null,
     "sl": null,
