@@ -8,17 +8,17 @@
     "time": "2026-12-29T13:01:21.460625+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 2:16 PM (Muscat)",
-    "live_price": 3607.08,
-    "atr": 5.3,
-    "regime": "TREND_RIDER",
+    "updated_at": "29 Dec 2026 2:32 PM (Muscat)",
+    "live_price": 3597.8,
+    "atr": 5.53,
+    "regime": "GUARD_BLOCK",
     "direction": "NO TRADE",
     "score": 9,
-    "reason": "Active SELL trade (3613.76) abhi chal rahi hai",
+    "reason": "Location guard: SELL range ke neeche wale hisse me hai (pos 0.41, demand 3585.37 ke paas) \u2014 demand par SELL nahi",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 1,
-    "htf_bear": 2,
-    "h1_bias": "BULLISH",
+    "htf_bull": 0,
+    "htf_bear": 3,
+    "h1_bias": "BEARISH",
     "h4_bias": "BEARISH",
     "demand_60": 3585.37,
     "supply_60": 3623.32,
@@ -27,8 +27,8 @@
     "eqh": 3595.74,
     "eql": 3601.89,
     "bull_ob": [
-      3602.37,
-      3610.24
+      3595.57,
+      3606.53
     ],
     "bear_ob": [
       3616.77,
@@ -40,10 +40,10 @@
       3612.59
     ],
     "killzone": true,
-    "entry": 3607.61,
-    "sl": 3615.03,
-    "tp1": 3597.22,
-    "tp2": 3589.06
+    "entry": 3600.76,
+    "sl": 3610.0,
+    "tp1": 3587.82,
+    "tp2": 3577.66
   },
   "history": [
     {
