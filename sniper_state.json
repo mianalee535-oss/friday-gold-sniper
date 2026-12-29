@@ -8,13 +8,13 @@
     "time": "2026-12-29T21:31:24.009733+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 9:31 PM (Muscat)",
-    "live_price": 3555.1,
-    "atr": 7.43,
-    "regime": "TRAP_PLAN_B_FLIP",
-    "direction": "SELL",
+    "updated_at": "29 Dec 2026 9:46 PM (Muscat)",
+    "live_price": 3549.92,
+    "atr": 7.51,
+    "regime": "GUARD_BLOCK",
+    "direction": "NO TRADE",
     "score": 8,
-    "reason": "Plan B Flip SELL: 3560.37 neeche strong close ke baad retest wick rejection band close",
+    "reason": "Location guard: SELL range ke neeche wale hisse me hai (pos -0.02, demand 3552.65 ke paas) \u2014 demand par SELL nahi",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
@@ -37,10 +37,10 @@
       3560.75
     ],
     "killzone": false,
-    "entry": 3555.68,
-    "sl": 3566.08,
-    "tp1": 3541.12,
-    "tp2": 3529.68
+    "entry": 3550.96,
+    "sl": 3561.47,
+    "tp1": 3536.25,
+    "tp2": 3524.68
   },
   "history": [
     {
