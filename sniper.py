@@ -264,7 +264,8 @@ BOT_MAX_RISK_PTS = 15.0  # 0.01 lot par $15 = $300 capital ka 5% (2026-12-29). (
 CHASE_ATR_MULT = 2.5     # leg is se bari aur pullback na aaya ho to chase hai
 
 def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
-                leg_move, pullback_seen, pullback_rejection, score=0):
+                leg_move, pullback_seen, pullback_rejection, score=0,
+                tp1=None, wall=None):
     """Return block reason string, or None if signal may pass."""
     if direction not in ("BUY", "SELL") or entry is None or sl is None:
         return None
@@ -278,6 +279,16 @@ def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
     if direction == "BUY" and pos > 0.5 and not pullback_rejection:
         return (f"Location guard: BUY range ke upar wale hisse me hai "
                 f"(pos {pos:.2f}, supply {range_hi:.2f} ke paas) — supply par BUY nahi")
+    # 1b. Deewar guard (2026-12-29): TP1 se pehle qareebi supply/demand/EQH/EQL
+    #     deewar 0.75xATR ke andar ho to entry deewar se takrayegi (subah wala
+    #     BUY 3614.58 supply 3617.03 se 2.45 pts pehle tha, flop gaya).
+    if wall is not None and tp1 is not None:
+        wall_gap = (wall - entry) if direction == "BUY" else (entry - wall)
+        tp_gap = abs(tp1 - entry)
+        if 0 < wall_gap < min(0.75 * atr_val, tp_gap):
+            return (f"Deewar guard: {direction} entry {entry:.2f} se sirf "
+                    f"{wall_gap:.2f} pts par deewar {wall:.2f} hai, TP1 {tp1:.2f} "
+                    f"us ke paar hai — deewar toote ya retest aaye tab entry")
     # 2. Chase: signal ki simt me leg pehle hi 2.5x ATR se bari aur darmiyan
     #    pullback nahi aaya to peeche bhagna hai, pullback ka intezar karo.
     if leg_move > CHASE_ATR_MULT * atr_val and not pullback_seen:
@@ -356,6 +367,36 @@ def analyze():
     bos_up = cl > max(c["h"] for c in cs[-12:-1]) and strong_up
     bos_dn = cl < min(c["l"] for c in cs[-12:-1]) and strong_dn
 
+    # Plan B Flip (Signal2, 2026-12-29): level paar strong body close, phir
+    # 20 candles andar retest par wick rejection band close = flip entry.
+    # 7:05 shaam wala SELL isi jaal se pakra gaya tha, bot me ye tha hi nahi.
+    def flip_signal(levels, want):
+        cur = cs[-1]
+        cbody = abs(cur["c"] - cur["o"]); crng = max(cur["h"] - cur["l"], 0.01)
+        for lvl in levels:
+            if not lvl:
+                continue
+            for back in range(2, min(21, len(cs))):
+                br = cs[-back]
+                bbody = abs(br["c"] - br["o"]); brng = max(br["h"] - br["l"], 0.01)
+                strong = bbody >= atr_val * 0.45 and bbody / brng >= 0.5
+                if want == "SELL":
+                    broke = br["c"] < lvl and br["o"] > lvl and strong
+                    retest = (cur["h"] >= lvl - atr_val * 0.75 and cur["h"] <= lvl + atr_val * 0.6
+                              and cur["c"] < lvl
+                              and (cur["h"] - max(cur["o"], cur["c"])) >= crng * 0.4)
+                else:
+                    broke = br["c"] > lvl and br["o"] < lvl and strong
+                    retest = (cur["l"] <= lvl + atr_val * 0.75 and cur["l"] >= lvl - atr_val * 0.6
+                              and cur["c"] > lvl
+                              and (min(cur["o"], cur["c"]) - cur["l"]) >= crng * 0.4)
+                if broke and retest:
+                    return lvl
+        return None
+
+    flip_sell_lvl = flip_signal([demand_60, eql, asian_lo] + [v for _, v in lows[-8:]], "SELL")
+    flip_buy_lvl = flip_signal([supply_60, eqh, asian_hi] + [v for _, v in highs[-8:]], "BUY")
+
     direction = "NO TRADE"
     regime = "RANGE_SCAN"
     score = 5
@@ -377,6 +418,16 @@ def analyze():
         direction = "SELL"
         score = 8 + int(killzone) + int(cl > eq_60)
         reason = f"Liquidity Sweep Reversal: {sweep_hi_lvl:.2f} ke upar stop-hunt wick + strong bearish close"
+    elif flip_sell_lvl:
+        regime = "TRAP_PLAN_B_FLIP"
+        direction = "SELL"
+        score = 8 + int(killzone)
+        reason = f"Plan B Flip SELL: {flip_sell_lvl:.2f} neeche strong close ke baad retest wick rejection band close"
+    elif flip_buy_lvl:
+        regime = "TRAP_PLAN_B_FLIP"
+        direction = "BUY"
+        score = 8 + int(killzone)
+        reason = f"Plan B Flip BUY: {flip_buy_lvl:.2f} paar strong close ke baad retest wick rejection band close"
     elif htf_bull >= 2 and (ob_fvg_buy or bos_up):
         regime = "TREND_RIDER"
         direction = "BUY"
@@ -433,20 +484,93 @@ def analyze():
     if direction in ("BUY", "SELL"):
         if direction == "SELL":
             leg_move = max(c["h"] for c in cs[-20:]) - entry
-            pullback_seen = any(c["c"] > c["o"] and (c["c"] - c["o"]) >= atr_val * 0.35
-                                for c in cs[-7:-1])
-            pullback_rejection = bool(ob_fvg_sell or trap_sell)
+            pullback_seen = bool(flip_sell_lvl or trap_sell) or any(
+                c["c"] > c["o"] and (c["c"] - c["o"]) >= atr_val * 0.35 for c in cs[-7:-1])
+            pullback_rejection = bool(ob_fvg_sell or trap_sell or flip_sell_lvl)
         else:
             leg_move = entry - min(c["l"] for c in cs[-20:])
-            pullback_seen = any(c["c"] < c["o"] and (c["o"] - c["c"]) >= atr_val * 0.35
-                                for c in cs[-7:-1])
-            pullback_rejection = bool(ob_fvg_buy or trap_buy)
+            pullback_seen = bool(flip_buy_lvl or trap_buy) or any(
+                c["c"] < c["o"] and (c["o"] - c["c"]) >= atr_val * 0.35 for c in cs[-7:-1])
+            pullback_rejection = bool(ob_fvg_buy or trap_buy or flip_buy_lvl)
+        # 60-candle extreme deewar sirf tab jab wo purana ho (20 candles se
+        # pehle bana ho); taza break ka low/high deewar nahi, raasta hai.
+        supply_old = supply_60 if max(range(len(win60)), key=lambda i: win60[i]["h"]) < len(win60) - 4 else None
+        demand_old = demand_60 if min(range(len(win60)), key=lambda i: win60[i]["l"]) < len(win60) - 4 else None
+        if direction == "BUY":
+            walls = [w for w in [supply_old, eqh, bear_ob[0] if bear_ob else None,
+                                 bear_fvg[0] if bear_fvg else None] if w and w > entry]
+            wall = min(walls) if walls else None
+        else:
+            walls = [w for w in [demand_old, eql, bull_ob[1] if bull_ob else None,
+                                 bull_fvg[1] if bull_fvg else None] if w and w < entry]
+            wall = max(walls) if walls else None
         block = guard_block(direction, entry, sl, atr_val, demand_60, supply_60,
-                            leg_move, pullback_seen, pullback_rejection, score)
+                            leg_move, pullback_seen, pullback_rejection, score,
+                            tp1=tp1, wall=wall)
         if block:
             direction = "NO TRADE"
             regime = "WAIT_FOR_RETEST" if block.startswith("WAIT_FOR_RETEST") else "GUARD_BLOCK"
             reason = block
+
+
+    # --- Early forming-candle flip alert ---
+    # Forming candle raw[0] hai, parse_candles use chhor deta hai. Yahan usi ko
+    # judge karte hain taake signal candle band honay se pehle mile, jaise
+    # F.R.I.D.A.Y. report me hota hai. Label saaf: close par confirm.
+    try:
+        f0 = c15[0]
+        fo, fh, fl = float(f0["open"]), float(f0["high"]), float(f0["low"])
+        fc = live_price
+        fbody = abs(fc - fo)
+        early = None
+        for lvl, want in ([(demand_60, "SELL"), (eql, "SELL"), (asian_lo, "SELL")]
+                          + [(v, "SELL") for _, v in lows[-8:]]
+                          + [(supply_60, "BUY"), (eqh, "BUY"), (asian_hi, "BUY")]
+                          + [(v, "BUY") for _, v in highs[-8:]]):
+            if not lvl or early:
+                continue
+            for back in range(1, min(21, len(cs))):
+                br = cs[-back]
+                bbody = abs(br["c"] - br["o"]); brng = max(br["h"] - br["l"], 0.01)
+                strong = bbody >= atr_val * 0.45 and bbody / brng >= 0.5
+                if want == "SELL":
+                    broke = br["c"] < lvl and br["o"] > lvl and strong
+                    retest = (fh >= lvl - atr_val * 0.75 and fh <= lvl + atr_val * 0.6
+                              and fc < lvl
+                              and (fh - max(fo, fc)) >= max(fh - fl, 0.01) * 0.4)
+                else:
+                    broke = br["c"] > lvl and br["o"] < lvl and strong
+                    retest = (fl <= lvl + atr_val * 0.75 and fl >= lvl - atr_val * 0.6
+                              and fc > lvl
+                              and (min(fo, fc) - fl) >= max(fh - fl, 0.01) * 0.4)
+                if broke and retest:
+                    early = (want, lvl)
+                    break
+        if early and direction == "NO TRADE" and news_ok and atr_val <= 9.5:
+            want, lvl = early
+            state0 = load_state()
+            key = f"{want}-{lvl:.2f}-{now_muscat.strftime('%Y-%m-%d')}"
+            if state0.get("early_alert_key") != key:
+                risk_e = round(min(max(atr_val * 1.4, 4.5), 11.0), 2)
+                if want == "SELL":
+                    e_entry = round(fc, 2); e_sl = round(max(fh + atr_val * 0.3, e_entry + risk_e), 2)
+                    e_risk = round(e_sl - e_entry, 2)
+                    e_tp1 = round(e_entry - e_risk * 1.4, 2); e_tp2 = round(e_entry - e_risk * 2.5, 2)
+                else:
+                    e_entry = round(fc, 2); e_sl = round(min(fl - atr_val * 0.3, e_entry - risk_e), 2)
+                    e_risk = round(e_entry - e_sl, 2)
+                    e_tp1 = round(e_entry + e_risk * 1.4, 2); e_tp2 = round(e_entry + e_risk * 2.5, 2)
+                if e_risk <= BOT_MAX_RISK_PTS:
+                    send_whatsapp(
+                        f"⚠️ *GOLD {want} EARLY SIGNAL — close par confirm* ⚠️\n"
+                        f"⏰ Time: {time_str} (Muscat) | Price: {live_price:.2f}\n"
+                        f"🎯 Entry ~{e_entry:.2f} | SL {e_sl:.2f} | TP1 {e_tp1:.2f} | TP2 {e_tp2:.2f} | Lot 0.01\n"
+                        f"🧭 Plan B Flip: {lvl:.2f} retest rejection forming candle me hai, "
+                        f"band close par final. Candle palat jaye to signal cancel.")
+                    state0["early_alert_key"] = key
+                    save_state(state0)
+    except Exception as e:
+        print("Early alert check fail:", e)
 
     # 7. Duplicate Check via Persistent State
     state = load_state()
@@ -551,7 +675,8 @@ def analyze():
         f"⚖️ Verdict: {verdict} | Size: 0.01 lot | Max loss: $15 (5% of $300)\n"
         f"📰 News: {news_status}"
     )
-    send_whatsapp(report)
+    if now_muscat.minute % 15 <= 2:
+        send_whatsapp(report)
 
 if __name__ == "__main__":
     analyze()
