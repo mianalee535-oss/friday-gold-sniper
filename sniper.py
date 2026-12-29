@@ -348,10 +348,10 @@ def analyze():
     trap_sell = h > sweep_hi_lvl and cl < sweep_hi_lvl and cl < o and (strong_dn or (h - max(o, cl)) > body * 1.5)
     trap_buy = l < sweep_lo_lvl and cl > sweep_lo_lvl and cl > o and (strong_up or (min(o, cl) - l) > body * 1.5)
 
-    ob_fvg_buy = ((bull_ob and l <= bull_ob[1] + atr_val * 0.25 and cl > bull_ob[1]) or
-                  (bull_fvg and l <= bull_fvg[1] + atr_val * 0.25 and cl > bull_fvg[1])) and strong_up
-    ob_fvg_sell = ((bear_ob and h >= bear_ob[0] - atr_val * 0.25 and cl < bear_ob[0]) or
-                   (bear_fvg and h >= bear_fvg[0] - atr_val * 0.25 and cl < bear_fvg[0])) and strong_dn
+    ob_fvg_buy = bool(((bull_ob and l <= bull_ob[1] + atr_val * 0.25 and cl > bull_ob[1]) or
+                  (bull_fvg and l <= bull_fvg[1] + atr_val * 0.25 and cl > bull_fvg[1])) and strong_up)
+    ob_fvg_sell = bool(((bear_ob and h >= bear_ob[0] - atr_val * 0.25 and cl < bear_ob[0]) or
+                   (bear_fvg and h >= bear_fvg[0] - atr_val * 0.25 and cl < bear_fvg[0])) and strong_dn)
 
     bos_up = cl > max(c["h"] for c in cs[-12:-1]) and strong_up
     bos_dn = cl < min(c["l"] for c in cs[-12:-1]) and strong_dn
