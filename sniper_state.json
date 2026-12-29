@@ -8,9 +8,9 @@
     "time": "2026-12-28T08:16:31.647419+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 8:01 AM (Muscat)",
-    "live_price": 3610.09,
-    "atr": 7.86,
+    "updated_at": "29 Dec 2026 8:16 AM (Muscat)",
+    "live_price": 3613.6,
+    "atr": 7.98,
     "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
     "score": 5,
@@ -21,7 +21,7 @@
     "h1_bias": "BULLISH",
     "h4_bias": "BEARISH",
     "demand_60": 3582.43,
-    "supply_60": 3615.07,
+    "supply_60": 3617.03,
     "asian_hi": null,
     "asian_lo": null,
     "eqh": 3595.74,
