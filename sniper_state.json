@@ -1,20 +1,20 @@
 {
   "last_signal": {
     "direction": "SELL",
-    "entry": 3613.76,
-    "sl": 3623.79,
-    "tp1": 3601.89,
-    "tp2": 3588.69,
-    "time": "2026-12-29T13:01:21.460625+04:00"
+    "entry": 3555.68,
+    "sl": 3566.08,
+    "tp1": 3541.12,
+    "tp2": 3529.68,
+    "time": "2026-12-29T21:31:24.009733+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 9:16 PM (Muscat)",
-    "live_price": 3557.49,
-    "atr": 7.68,
-    "regime": "RANGE_SCAN",
-    "direction": "NO TRADE",
-    "score": 5,
-    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
+    "updated_at": "29 Dec 2026 9:31 PM (Muscat)",
+    "live_price": 3555.1,
+    "atr": 7.43,
+    "regime": "TRAP_PLAN_B_FLIP",
+    "direction": "SELL",
+    "score": 8,
+    "reason": "Plan B Flip SELL: 3560.37 neeche strong close ke baad retest wick rejection band close",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
@@ -37,12 +37,22 @@
       3560.75
     ],
     "killzone": false,
-    "entry": null,
-    "sl": null,
-    "tp1": null,
-    "tp2": null
+    "entry": 3555.68,
+    "sl": 3566.08,
+    "tp1": 3541.12,
+    "tp2": 3529.68
   },
   "history": [
+    {
+      "time": "29 Dec 9:31 PM",
+      "regime": "TRAP_PLAN_B_FLIP",
+      "direction": "SELL",
+      "entry": 3555.68,
+      "sl": 3566.08,
+      "tp1": 3541.12,
+      "tp2": 3529.68,
+      "score": 8
+    },
     {
       "time": "29 Dec 1:01 PM",
       "regime": "TREND_RIDER",
