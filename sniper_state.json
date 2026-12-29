@@ -8,16 +8,16 @@
     "time": "2026-12-29T13:01:21.460625+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 1:01 PM (Muscat)",
-    "live_price": 3615.34,
-    "atr": 6.07,
-    "regime": "TREND_RIDER",
-    "direction": "SELL",
-    "score": 9,
-    "reason": "Trend-Rider SELL (2/3 HTF Bearish) + OB/FVG Pullback",
+    "updated_at": "29 Dec 2026 1:16 PM (Muscat)",
+    "live_price": 3614.98,
+    "atr": 5.86,
+    "regime": "RANGE_SCAN",
+    "direction": "NO TRADE",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 1,
-    "htf_bear": 2,
+    "htf_bull": 2,
+    "htf_bear": 1,
     "h1_bias": "BULLISH",
     "h4_bias": "BEARISH",
     "demand_60": 3583.2,
@@ -40,10 +40,10 @@
     ],
     "bear_fvg": null,
     "killzone": true,
-    "entry": 3613.76,
-    "sl": 3623.79,
-    "tp1": 3601.89,
-    "tp2": 3588.69
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
