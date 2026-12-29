@@ -8,39 +8,42 @@
     "time": "2026-12-29T13:01:21.460625+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 2:46 PM (Muscat)",
-    "live_price": 3589.11,
-    "atr": 6.4,
-    "regime": "GUARD_BLOCK",
+    "updated_at": "29 Dec 2026 3:01 PM (Muscat)",
+    "live_price": 3594.55,
+    "atr": 6.61,
+    "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
-    "score": 10,
-    "reason": "Chase guard: price pehle hi 32.99 pts (5.2x ATR) chal chuka hai, pullback nahi aaya \u2014 intezar karo",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
     "h1_bias": "BEARISH",
     "h4_bias": "BEARISH",
-    "demand_60": 3585.37,
+    "demand_60": 3585.26,
     "supply_60": 3623.32,
     "asian_hi": 3621.09,
     "asian_lo": 3602.37,
     "eqh": 3595.74,
     "eql": 3601.89,
-    "bull_ob": null,
+    "bull_ob": [
+      3585.26,
+      3601.8
+    ],
     "bear_ob": [
       3616.77,
       3623.32
     ],
     "bull_fvg": null,
     "bear_fvg": [
-      3601.8,
-      3607.48
+      3596.73,
+      3600.62
     ],
-    "killzone": true,
-    "entry": 3590.33,
-    "sl": 3603.72,
-    "tp1": 3571.58,
-    "tp2": 3556.86
+    "killzone": false,
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
