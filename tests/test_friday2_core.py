@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
@@ -202,7 +202,7 @@ class Friday2CoreTests(unittest.TestCase):
         for i in range(30):
             close = 2000 + i * 0.3
             low = close - 3.0 if i == 25 else close - 0.5
-            stamp = datetime(2026, 1, 1, 9, 45, tzinfo=timezone.utc) + __import__("datetime").timedelta(minutes=5*i)
+            stamp = datetime(2026, 1, 1, 9, 45, tzinfo=timezone.utc) + timedelta(minutes=5*i)
             m5.append(Candle(stamp.isoformat(), close - 0.1, close + 0.5, low, close))
         last = m5[-1]
         m5[-1] = Candle(last.time, last.open, last.high, 2004.3, last.close)
