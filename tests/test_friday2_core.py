@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
     equal_levels, detect_fvg, risk_gate, structure_snapshot,
-    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position,
+    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle,
 )
 
 
@@ -138,6 +138,38 @@ class Friday2CoreTests(unittest.TestCase):
         candles = [Candle("t", 1992, 1995, 1989, 1991)]
         result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
         self.assertEqual(result["status"], "STOP_TOUCHED")
+
+    def test_signal_lifecycle_validates_new_xauusd_signal(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        signal = {"symbol": "XAUUSD", "timeframe": "M15", "direction": "BUY",
+                  "entry": 2000, "stop": 1990, "target1": 2015,
+                  "candle_time": "2026-01-01T12:00:00Z"}
+        result = signal_lifecycle(signal, now)
+        self.assertEqual(result["status"], "VALID")
+        self.assertIn("signal_id", result)
+
+    def test_signal_lifecycle_rejects_duplicate(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        signal = {"symbol": "XAUUSD", "timeframe": "M15", "direction": "BUY",
+                  "entry": 2000, "stop": 1990, "target1": 2015,
+                  "candle_time": "2026-01-01T12:00:00Z"}
+        signal_id = signal_lifecycle(signal, now)["signal_id"]
+        result = signal_lifecycle(signal, now, [signal_id])
+        self.assertEqual(result["status"], "DUPLICATE")
+
+    def test_signal_lifecycle_expires_old_signal(self):
+        now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+        signal = {"symbol": "XAUUSD", "timeframe": "M15", "direction": "BUY",
+                  "entry": 2000, "stop": 1990, "target1": 2015,
+                  "candle_time": "2026-01-01T12:00:00Z"}
+        self.assertEqual(signal_lifecycle(signal, now)["status"], "EXPIRED")
+
+    def test_signal_lifecycle_rejects_non_xauusd(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        signal = {"symbol": "EURUSD", "timeframe": "M15", "direction": "BUY",
+                  "entry": 1.1, "stop": 1.0, "target1": 1.2,
+                  "candle_time": "2026-01-01T12:00:00Z"}
+        self.assertEqual(signal_lifecycle(signal, now)["status"], "REJECTED")
 
     def test_structure_snapshot_not_ready_with_short_history(self):
         result = structure_snapshot([], "M15", 1.0)
