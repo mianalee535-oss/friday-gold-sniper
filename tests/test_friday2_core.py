@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
     equal_levels, detect_fvg, risk_gate, structure_snapshot,
-    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup,
+    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup, analyze_twelvedata_payloads,
 )
 
 
@@ -190,6 +190,21 @@ class Friday2CoreTests(unittest.TestCase):
         result = analyze_xauusd_setup({"M5": candles, "M15": candles, "H1": candles}, now)
         self.assertEqual(result["status"], "WAIT")
         self.assertIn("bias is mixed", result["reason"])
+
+    def test_twelvedata_adapter_requires_all_intervals(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        result = analyze_twelvedata_payloads({"M5": []}, now)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("M15", result["reason"])
+
+    def test_twelvedata_adapter_excludes_forming_candles(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        raw = [{"datetime": f"2026-01-01T12:{i:02d}:00Z",
+                "open": 2000, "high": 2001, "low": 1999, "close": 2000}
+               for i in range(15)]
+        result = analyze_twelvedata_payloads({"M5": raw, "M15": raw, "H1": raw}, now)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("closed M5 candles", result["reason"])
 
     def test_structure_snapshot_not_ready_with_short_history(self):
         result = structure_snapshot([], "M15", 1.0)
