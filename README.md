@@ -15,6 +15,7 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 - Risk gate with an 11-point default stop cap, minimum 1.4R TP1 reward/risk, and default 2R TP2.
 - TP2 clipping before a known opposing zone when a safe target remains.
 - Position monitoring for stop/TP touches, partial-profit alerts, and reversal warnings.
+- Conservative OHLC backtest outcome evaluator: stop-first when stop and target overlap within one candle; partial exits are accounted for in R multiples.
 - Signal validation, 15-minute expiry, and deterministic duplicate IDs.
 - Multi-timeframe XAUUSD setup candidate engine:
   - H1 and M15 EMA20 bias must agree.
