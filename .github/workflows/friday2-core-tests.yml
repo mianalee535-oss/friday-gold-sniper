@@ -1,0 +1,24 @@
+name: F.R.I.D.A.Y. 2.0 Core Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [friday-2.0-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run core unit tests
+        run: python -m unittest discover -s tests -v
