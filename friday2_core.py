@@ -518,9 +518,7 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
         opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
                      if z.kind == "BULL_OB" and not z.invalidated and z.high < last.close]
     if not triggers:
-        return {"status": "WAIT", "reason": "No fresh M5 liquidity sweep or breakout/retest confirmation",
-                "debug_bias": "BULLISH" if bullish_bias else "BEARISH",
-                "debug_last_time": last.time, "debug_sweeps": sweeps[-5:]}
+        return {"status": "WAIT", "reason": "No fresh M5 liquidity sweep or breakout/retest confirmation"}
     valid_stops = [p for p in swing_candidates if 0 < abs(last.close - p) <= max_stop_points]
     if not valid_stops:
         return {"status": "WAIT", "reason": "No confirmed M5 swing stop within the hard risk limit"}
