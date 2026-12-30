@@ -513,7 +513,7 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
         triggers += [x for x in retests if x["kind"] == "BEAR_BREAK_RETEST" and x["retest_time"] == last.time]
         direction = "SELL"
         swing_candidates = [price for _, price in swing_points(m5)[0] if price > last.close]
-        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr := atr(m15))
+        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr)
                     if z.kind == "DEMAND" and not z.invalidated and z.high < last.close]
         opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
                      if z.kind == "BULL_OB" and not z.invalidated and z.high < last.close]
