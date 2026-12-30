@@ -8,13 +8,13 @@
     "time": "2026-12-30T09:46:34.506022+04:00"
   },
   "telemetry": {
-    "updated_at": "30 Dec 2026 10:01 AM (Muscat)",
-    "live_price": 3566.26,
-    "atr": 5.21,
-    "regime": "TRAP_PLAN_B_FLIP",
+    "updated_at": "30 Dec 2026 10:16 AM (Muscat)",
+    "live_price": 3569.47,
+    "atr": 5.29,
+    "regime": "GUARD_BLOCK",
     "direction": "NO TRADE",
-    "score": 8,
-    "reason": "Active BUY trade (3565.05) abhi chal rahi hai",
+    "score": 7,
+    "reason": "Location guard: BUY range ke upar wale hisse me hai (pos 0.75, supply 3582.61 ke paas) \u2014 supply par BUY nahi",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 2,
     "htf_bear": 1,
@@ -22,13 +22,13 @@
     "h4_bias": "BEARISH",
     "demand_60": 3533.04,
     "supply_60": 3582.61,
-    "asian_hi": 3567.73,
+    "asian_hi": 3570.54,
     "asian_lo": 3547.48,
     "eqh": null,
     "eql": 3547.48,
     "bull_ob": [
-      3559.1,
-      3566.06
+      3533.04,
+      3541.7
     ],
     "bear_ob": null,
     "bull_fvg": [
@@ -37,10 +37,10 @@
     ],
     "bear_fvg": null,
     "killzone": false,
-    "entry": 3566.01,
-    "sl": 3558.71,
-    "tp1": 3576.23,
-    "tp2": 3584.26
+    "entry": 3570.3,
+    "sl": 3562.9,
+    "tp1": 3580.66,
+    "tp2": 3588.8
   },
   "history": [
     {
