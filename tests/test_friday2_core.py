@@ -207,7 +207,7 @@ class Friday2CoreTests(unittest.TestCase):
         last = m5[-1]
         m5[-1] = Candle(last.time, last.open, last.high, 2004.3, last.close)
         result = analyze_xauusd_setup({"M5": m5, "M15": higher, "H1": higher}, now)
-        self.assertEqual(result["status"], "CANDIDATE")
+        self.assertEqual(result["status"], "CANDIDATE", result)
         self.assertEqual(result["direction"], "BUY")
         self.assertEqual(result["trigger"]["kind"], "SELL_SIDE_SWEEP")
         self.assertLessEqual(result["risk_gate"]["risk_points"], 11.0)
