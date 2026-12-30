@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
     equal_levels, detect_fvg, risk_gate, structure_snapshot,
-    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup, analyze_twelvedata_payloads,
+    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup, analyze_twelvedata_payloads, evaluate_trade_path,
 )
 
 
@@ -79,6 +79,27 @@ class Friday2CoreTests(unittest.TestCase):
         result = risk_gate("BUY", 2000, 1990, 2015, 5)
         self.assertEqual(result.status, "READY")
         self.assertEqual(result.target2, 2020.0)
+
+    def test_backtest_assumes_stop_first_when_same_candle_hits_both(self):
+        candle = Candle("t", 2000, 2022, 1989, 2010)
+        result = evaluate_trade_path("BUY", 2000, 1990, 2015, 2020, [candle])
+        self.assertEqual(result["status"], "STOP")
+        self.assertEqual(result["realized_r"], -1.0)
+
+    def test_backtest_books_partial_then_stop(self):
+        candles = [
+            Candle("tp1", 2000, 2016, 1998, 2010),
+            Candle("stop", 2005, 2008, 1989, 1995),
+        ]
+        result = evaluate_trade_path("BUY", 2000, 1990, 2015, 2020, candles)
+        self.assertEqual(result["status"], "TP1_THEN_STOP")
+        self.assertEqual(result["realized_r"], 0.25)
+
+    def test_backtest_books_tp1_and_tp2(self):
+        candle = Candle("tp2", 2000, 2021, 1998, 2018)
+        result = evaluate_trade_path("BUY", 2000, 1990, 2015, 2020, [candle])
+        self.assertEqual(result["status"], "TP2")
+        self.assertEqual(result["realized_r"], 1.75)
 
     def test_risk_gate_caps_tp2_before_opposing_zone(self):
         zone = Zone("SUPPLY", 2018, 2022, "M15", "t")
