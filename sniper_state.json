@@ -8,13 +8,13 @@
     "time": "2026-12-30T15:16:20.674089+04:00"
   },
   "telemetry": {
-    "updated_at": "30 Dec 2026 3:16 PM (Muscat)",
-    "live_price": 3542.87,
-    "atr": 4.22,
-    "regime": "TRAP_PLAN_B_FLIP",
-    "direction": "SELL",
-    "score": 8,
-    "reason": "Plan B Flip SELL: 3547.48 neeche strong close ke baad retest wick rejection band close",
+    "updated_at": "30 Dec 2026 3:31 PM (Muscat)",
+    "live_price": 3540.89,
+    "atr": 4.21,
+    "regime": "RANGE_SCAN",
+    "direction": "NO TRADE",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
@@ -31,19 +31,16 @@
       3546.68,
       3550.13
     ],
-    "bull_fvg": [
-      3541.7,
-      3548.11
-    ],
+    "bull_fvg": null,
     "bear_fvg": [
       3545.6,
       3546.68
     ],
     "killzone": false,
-    "entry": 3543.02,
-    "sl": 3548.93,
-    "tp1": 3534.75,
-    "tp2": 3528.24
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
