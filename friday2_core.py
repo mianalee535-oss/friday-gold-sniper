@@ -345,3 +345,70 @@ def detect_breakout_retests(candles: list[Candle], tolerance: float = 0.05,
                         break
                 break
     return sorted(setups, key=lambda item: item["retest_time"])
+
+
+
+def monitor_position(direction: str, entry: float, stop: float, target1: float,
+                     target2: float, candles: list[Candle],
+                     partial_taken: bool = False,
+                     opposing_zones: Optional[list[Zone]] = None) -> dict:
+    """Monitor an open idea using closed candles only; never sends broker orders.
+
+    TP1 creates a partial-profit alert, not an execution. Stop/targets are never
+    silently moved. A reversal warning requires a confirmed opposing sweep or
+    a close through a valid opposing zone.
+    """
+    if direction not in ("BUY", "SELL") or not candles:
+        return {"status": "WAIT", "reason": "Invalid direction or no closed candles",
+                "partial_profit": False, "reversal_risk": False}
+    nums = (entry, stop, target1, target2)
+    if not all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in nums):
+        return {"status": "WAIT", "reason": "Invalid position levels",
+                "partial_profit": False, "reversal_risk": False}
+    if direction == "BUY" and not stop < entry < target1 < target2:
+        return {"status": "WAIT", "reason": "BUY levels are not ordered",
+                "partial_profit": False, "reversal_risk": False}
+    if direction == "SELL" and not target2 < target1 < entry < stop:
+        return {"status": "WAIT", "reason": "SELL levels are not ordered",
+                "partial_profit": False, "reversal_risk": False}
+    last = candles[-1]
+    if direction == "BUY":
+        stopped = last.low <= stop
+        tp1_hit = last.high >= target1
+        tp2_hit = last.high >= target2
+    else:
+        stopped = last.high >= stop
+        tp1_hit = last.low <= target1
+        tp2_hit = last.low <= target2
+    zones = [z for z in (opposing_zones or []) if not z.invalidated]
+    zone_close = any(
+        (direction == "BUY" and z.kind in ("SUPPLY", "BEAR_OB") and last.close < z.low)
+        or (direction == "SELL" and z.kind in ("DEMAND", "BULL_OB") and last.close > z.high)
+        for z in zones
+    )
+    sweep_kind = "BUY_SIDE_SWEEP" if direction == "BUY" else "SELL_SIDE_SWEEP"
+    sweeps = detect_liquidity_sweeps(candles)
+    sweep_against = any(s["kind"] == sweep_kind and s["time"] == last.time for s in sweeps)
+    reversal = zone_close or sweep_against
+    if stopped:
+        status = "STOP_TOUCHED"
+    elif tp2_hit:
+        status = "TP2_TOUCHED"
+    elif tp1_hit and not partial_taken:
+        status = "TP1_PARTIAL_ALERT"
+    elif reversal:
+        status = "REVERSAL_WARNING"
+    else:
+        status = "MONITOR"
+    return {
+        "status": status,
+        "last_closed_candle": last.time,
+        "partial_profit": bool(tp1_hit and not partial_taken),
+        "reversal_risk": bool(reversal),
+        "reversal_reasons": (["opposing_zone_close"] if zone_close else []) +
+                            (["liquidity_sweep"] if sweep_against else []),
+        "stop_touched": bool(stopped),
+        "tp1_touched": bool(tp1_hit),
+        "tp2_touched": bool(tp2_hit),
+        "note": "Alert only; no broker execution and no automatic level changes.",
+    }
