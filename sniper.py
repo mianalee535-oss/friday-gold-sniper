@@ -417,42 +417,42 @@ def analyze():
     elif trap_buy:
         regime = "TRAP_REVERSAL"
         direction = "BUY"
-        score = 8 + int(killzone) + int(cl < eq_60)
+        score = 8 + int(cl < eq_60)
         reason = f"Liquidity Sweep Reversal: {sweep_lo_lvl:.2f} ke neeche stop-hunt wick + strong bullish close"
     elif trap_sell:
         regime = "TRAP_REVERSAL"
         direction = "SELL"
-        score = 8 + int(killzone) + int(cl > eq_60)
+        score = 8 + int(cl > eq_60)
         reason = f"Liquidity Sweep Reversal: {sweep_hi_lvl:.2f} ke upar stop-hunt wick + strong bearish close"
     elif flip_sell_lvl:
         regime = "TRAP_PLAN_B_FLIP"
         direction = "SELL"
-        score = 8 + int(killzone)
+        score = 8
         reason = f"Plan B Flip SELL: {flip_sell_lvl:.2f} neeche strong close ke baad retest wick rejection band close"
     elif flip_buy_lvl:
         regime = "TRAP_PLAN_B_FLIP"
         direction = "BUY"
-        score = 8 + int(killzone)
+        score = 8
         reason = f"Plan B Flip BUY: {flip_buy_lvl:.2f} paar strong close ke baad retest wick rejection band close"
     elif htf_bull >= 2 and (ob_fvg_buy or bos_up):
         regime = "TREND_RIDER"
         direction = "BUY"
-        score = 7 + int(htf_bull == 3) + int(killzone) + int(ob_fvg_buy)
+        score = 7 + int(htf_bull == 3) + int(ob_fvg_buy)
         reason = f"Trend-Rider BUY ({htf_bull}/3 HTF Bullish) + {'OB/FVG Pullback' if ob_fvg_buy else 'Structure BOS'}"
     elif htf_bear >= 2 and (ob_fvg_sell or bos_dn):
         regime = "TREND_RIDER"
         direction = "SELL"
-        score = 7 + int(htf_bear == 3) + int(killzone) + int(ob_fvg_sell)
+        score = 7 + int(htf_bear == 3) + int(ob_fvg_sell)
         reason = f"Trend-Rider SELL ({htf_bear}/3 HTF Bearish) + {'OB/FVG Pullback' if ob_fvg_sell else 'Structure BOS'}"
     elif cl <= demand_60 + atr_val * 0.4 and strong_up:
         regime = "RANGE_PINGPONG"
         direction = "BUY"
-        score = 7 + int(killzone)
+        score = 7
         reason = f"60-Candle Demand Bounce ({demand_60:.2f}) + strong bullish confirmation"
     elif cl >= supply_60 - atr_val * 0.4 and strong_dn:
         regime = "RANGE_PINGPONG"
         direction = "SELL"
-        score = 7 + int(killzone)
+        score = 7
         reason = f"60-Candle Supply Rejection ({supply_60:.2f}) + strong bearish confirmation"
 
     score = min(score, 10)
@@ -598,7 +598,7 @@ def analyze():
     if direction in ("BUY", "SELL"):
         alert = (
             f"🚨 *F.R.I.D.A.Y. ADAPTIVE GOLD {direction}* 🚨\n"
-            f"🧠 Mode: *{regime}* | Score: *{score}/10*\n"
+            f"🧠 Mode: *{regime}* | Rukh taqat: *{score}/10*\n"
             f"⏰ Time: {time_str} (Muscat) | Live: {live_price:.2f}\n"
             f"🎯 Entry: *{entry:.2f}*\n"
             f"🛑 SL: *{sl:.2f}* | ✅ TP1: *{tp1:.2f}* | 🚀 TP2: *{tp2:.2f}*\n"
