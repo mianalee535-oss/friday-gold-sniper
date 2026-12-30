@@ -8,13 +8,13 @@
     "time": "2026-12-30T20:16:26.033747+04:00"
   },
   "telemetry": {
-    "updated_at": "30 Dec 2026 9:01 PM (Muscat)",
-    "live_price": 3519.83,
-    "atr": 8.44,
-    "regime": "GUARD_BLOCK",
+    "updated_at": "30 Dec 2026 9:16 PM (Muscat)",
+    "live_price": 3521.38,
+    "atr": 8.45,
+    "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
-    "score": 9,
-    "reason": "Deewar guard: SELL entry 3522.95 se sirf 1.07 pts par deewar 3521.88 hai, TP1 3507.55 us ke paar hai \u2014 deewar toote ya retest aaye tab entry",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 0,
     "htf_bear": 3,
@@ -34,10 +34,10 @@
       3535.78
     ],
     "killzone": false,
-    "entry": 3522.95,
-    "sl": 3533.95,
-    "tp1": 3507.55,
-    "tp2": 3495.45
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
