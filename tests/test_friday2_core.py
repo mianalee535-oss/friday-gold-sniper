@@ -101,6 +101,17 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result["status"], "TP2")
         self.assertEqual(result["realized_r"], 1.75)
 
+    def test_backtest_handles_sell_tp2(self):
+        candle = Candle("tp2", 2000, 2001, 1979, 1982)
+        result = evaluate_trade_path("SELL", 2000, 2010, 1985, 1980, [candle])
+        self.assertEqual(result["status"], "TP2")
+        self.assertEqual(result["realized_r"], 1.75)
+
+    def test_risk_gate_accepts_valid_sell_and_calculates_tp2(self):
+        result = risk_gate("SELL", 2000, 2010, 1985, 5)
+        self.assertEqual(result.status, "READY")
+        self.assertEqual(result.target2, 1980.0)
+
     def test_backtest_summary_calculates_expectancy_and_drawdown(self):
         results = [
             {"status": "TP2", "realized_r": 1.75},
