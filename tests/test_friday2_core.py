@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
     equal_levels, detect_fvg, risk_gate, structure_snapshot,
-    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle,
+    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup,
 )
 
 
@@ -170,6 +170,26 @@ class Friday2CoreTests(unittest.TestCase):
                   "entry": 1.1, "stop": 1.0, "target1": 1.2,
                   "candle_time": "2026-01-01T12:00:00Z"}
         self.assertEqual(signal_lifecycle(signal, now)["status"], "REJECTED")
+
+    def test_setup_engine_requires_all_three_timeframes(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        result = analyze_xauusd_setup({"M5": []}, now)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("M5, M15 and H1", result["reason"])
+
+    def test_setup_engine_waits_for_sufficient_closed_history(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        candles = [Candle(str(i), 2000, 2001, 1999, 2000) for i in range(20)]
+        result = analyze_xauusd_setup({"M5": candles, "M15": candles, "H1": candles}, now)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("Insufficient closed", result["reason"])
+
+    def test_setup_engine_rejects_mixed_higher_timeframe_bias(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        candles = [Candle(str(i), 2000, 2001, 1999, 2000) for i in range(25)]
+        result = analyze_xauusd_setup({"M5": candles, "M15": candles, "H1": candles}, now)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("bias is mixed", result["reason"])
 
     def test_structure_snapshot_not_ready_with_short_history(self):
         result = structure_snapshot([], "M15", 1.0)
