@@ -565,11 +565,12 @@ def analyze_twelvedata_payloads(raw_by_timeframe: dict[str, list[dict]],
                                 max_stop_points: float = 11.0) -> dict:
     """Adapter for Twelve Data time_series values; only completed candles pass."""
     intervals = {"M5": 5, "M15": 15, "H1": 60}
+    for timeframe in intervals:
+        if not isinstance(raw_by_timeframe.get(timeframe), list):
+            return {"status": "WAIT", "reason": f"Missing Twelve Data {timeframe} values"}
     candles_by_timeframe = {}
     for timeframe, minutes in intervals.items():
-        raw = raw_by_timeframe.get(timeframe)
-        if not isinstance(raw, list):
-            return {"status": "WAIT", "reason": f"Missing Twelve Data {timeframe} values"}
+        raw = raw_by_timeframe[timeframe]
         candles = parse_closed_candles(raw, now, minutes)
         if len(candles) < 21:
             return {"status": "WAIT",
