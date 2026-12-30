@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
     equal_levels, detect_fvg, risk_gate, structure_snapshot,
-    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup, analyze_twelvedata_payloads, evaluate_trade_path,
+    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup, analyze_twelvedata_payloads, evaluate_trade_path, summarize_backtest_results,
 )
 
 
@@ -100,6 +100,25 @@ class Friday2CoreTests(unittest.TestCase):
         result = evaluate_trade_path("BUY", 2000, 1990, 2015, 2020, [candle])
         self.assertEqual(result["status"], "TP2")
         self.assertEqual(result["realized_r"], 1.75)
+
+    def test_backtest_summary_calculates_expectancy_and_drawdown(self):
+        results = [
+            {"status": "TP2", "realized_r": 1.75},
+            {"status": "STOP", "realized_r": -1.0},
+            {"status": "TP1_THEN_STOP", "realized_r": 0.25},
+            {"status": "OPEN", "realized_r": 0.75},
+            {"status": "INVALID", "realized_r": 0.0},
+        ]
+        summary = summarize_backtest_results(results)
+        self.assertEqual(summary["closed_trades"], 3)
+        self.assertEqual(summary["win_rate_pct"], 66.67)
+        self.assertEqual(summary["expectancy_r"], 0.3333)
+        self.assertEqual(summary["max_drawdown_r"], 1.0)
+
+    def test_backtest_summary_handles_no_closed_trades(self):
+        result = summarize_backtest_results([{"status": "OPEN", "realized_r": 0.75}])
+        self.assertEqual(result["status"], "NO_CLOSED_TRADES")
+        self.assertIsNone(result["expectancy_r"])
 
     def test_risk_gate_caps_tp2_before_opposing_zone(self):
         zone = Zone("SUPPLY", 2018, 2022, "M15", "t")
