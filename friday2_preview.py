@@ -1,0 +1,66 @@
+"""Safe, read-only F.R.I.D.A.Y. 2.0 market preview.
+
+Fetches XAU/USD candles from Twelve Data and prints a setup candidate.
+It does not send WhatsApp messages, modify state files, or place orders.
+"""
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+import requests
+
+from friday2_core import analyze_twelvedata_payloads
+
+
+API_URL = "https://api.twelvedata.com/time_series"
+TIMEFRAMES = {
+    "M5": ("5min", 120),
+    "M15": ("15min", 120),
+    "H1": ("1h", 120),
+}
+
+
+def fetch_timeframe(api_key: str, interval: str, outputsize: int) -> list[dict]:
+    response = requests.get(
+        API_URL,
+        params={
+            "symbol": "XAU/USD",
+            "interval": interval,
+            "outputsize": outputsize,
+            "timezone": "UTC",
+            "apikey": api_key,
+        },
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        message = payload.get("message", "Unexpected Twelve Data response") if isinstance(payload, dict) else "Invalid response"
+        raise RuntimeError(f"Twelve Data {interval}: {message}")
+    values = payload.get("values")
+    if not isinstance(values, list):
+        raise RuntimeError(f"Twelve Data {interval}: missing values list")
+    return values
+
+
+def main() -> int:
+    api_key = os.environ.get("TWELVEDATA_API_KEY", "").strip()
+    if not api_key:
+        print("WAIT: TWELVEDATA_API_KEY environment variable is not configured.")
+        return 2
+    try:
+        raw = {
+            timeframe: fetch_timeframe(api_key, interval, outputsize)
+            for timeframe, (interval, outputsize) in TIMEFRAMES.items()
+        }
+        result = analyze_twelvedata_payloads(raw, datetime.now(timezone.utc))
+        print(json.dumps(result, indent=2, default=str))
+        return 0 if result.get("status") == "CANDIDATE" else 1
+    except (requests.RequestException, RuntimeError, ValueError) as exc:
+        print(json.dumps({"status": "WAIT", "reason": str(exc)}, indent=2))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
