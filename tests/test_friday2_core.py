@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
-    equal_levels, detect_fvg, risk_gate, structure_snapshot,\n    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests,
+    equal_levels, detect_fvg, risk_gate, structure_snapshot,
+    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests,
 )
 
 
