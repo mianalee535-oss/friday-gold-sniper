@@ -556,3 +556,24 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
         "risk_gate": gate.to_dict(),
         "note": "Closed-candle setup candidate only; no order execution.",
     }
+
+
+
+def analyze_twelvedata_payloads(raw_by_timeframe: dict[str, list[dict]],
+                                now: datetime,
+                                seen_signal_ids: Optional[list[str]] = None,
+                                max_stop_points: float = 11.0) -> dict:
+    """Adapter for Twelve Data time_series values; only completed candles pass."""
+    intervals = {"M5": 5, "M15": 15, "H1": 60}
+    candles_by_timeframe = {}
+    for timeframe, minutes in intervals.items():
+        raw = raw_by_timeframe.get(timeframe)
+        if not isinstance(raw, list):
+            return {"status": "WAIT", "reason": f"Missing Twelve Data {timeframe} values"}
+        candles = parse_closed_candles(raw, now, minutes)
+        if len(candles) < 21:
+            return {"status": "WAIT",
+                    "reason": f"Only {len(candles)} closed {timeframe} candles; 21 required"}
+        candles_by_timeframe[timeframe] = candles
+    return analyze_xauusd_setup(candles_by_timeframe, now, seen_signal_ids,
+                                 max_stop_points)
