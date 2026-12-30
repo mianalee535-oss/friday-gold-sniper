@@ -60,6 +60,10 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result.status, "READY")
         self.assertEqual(result.risk_points, 10)
 
+    def test_risk_gate_rejects_nonfinite_tp2_configuration(self):
+        result = risk_gate("BUY", 2000, 1990, 2015, 5, target2_rr=float("nan"))
+        self.assertEqual(result.status, "SKIP")
+
     def test_risk_gate_rejects_stop_over_hard_cap(self):
         result = risk_gate("BUY", 2000, 1988, 2020, 5)
         self.assertEqual(result.status, "SKIP")
@@ -190,6 +194,12 @@ class Friday2CoreTests(unittest.TestCase):
                                   opposing_zones=[supply])
         self.assertTrue(result["reversal_risk"])
         self.assertIn("opposing_zone_close", result["reversal_reasons"])
+
+    def test_monitor_stop_and_tp1_same_candle_does_not_emit_partial_alert(self):
+        candles = [Candle("t", 2000, 2016, 1989, 2010)]
+        result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
+        self.assertEqual(result["status"], "STOP_TOUCHED")
+        self.assertFalse(result["partial_profit"])
 
     def test_monitor_position_detects_stop_touch(self):
         candles = [Candle("t", 1992, 1995, 1989, 1991)]
