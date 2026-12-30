@@ -191,6 +191,27 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result["status"], "WAIT")
         self.assertIn("bias is mixed", result["reason"])
 
+    def test_setup_engine_builds_candidate_after_confirmed_bullish_sweep(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        higher = []
+        for i in range(30):
+            close = 2000 + i * 0.3
+            higher.append(Candle(f"h{i}", close - 0.1, close + 0.5,
+                                 close - 0.5, close))
+        m5 = []
+        for i in range(30):
+            close = 2000 + i * 0.3
+            low = close - 3.0 if i == 25 else close - 0.5
+            stamp = datetime(2026, 1, 1, 9, 45, tzinfo=timezone.utc) + __import__("datetime").timedelta(minutes=5*i)
+            m5.append(Candle(stamp.isoformat(), close - 0.1, close + 0.5, low, close))
+        last = m5[-1]
+        m5[-1] = Candle(last.time, last.open, last.high, 2004.3, last.close)
+        result = analyze_xauusd_setup({"M5": m5, "M15": higher, "H1": higher}, now)
+        self.assertEqual(result["status"], "CANDIDATE")
+        self.assertEqual(result["direction"], "BUY")
+        self.assertEqual(result["trigger"]["kind"], "SELL_SIDE_SWEEP")
+        self.assertLessEqual(result["risk_gate"]["risk_points"], 11.0)
+
     def test_twelvedata_adapter_requires_all_intervals(self):
         now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
         result = analyze_twelvedata_payloads({"M5": []}, now)
