@@ -265,7 +265,7 @@ CHASE_ATR_MULT = 2.5     # leg is se bari aur pullback na aaya ho to chase hai
 
 def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
                 leg_move, pullback_seen, pullback_rejection, score=0,
-                tp1=None, wall=None):
+                tp1=None, wall=None, opp_zone=None):
     """Return block reason string, or None if signal may pass."""
     if direction not in ("BUY", "SELL") or entry is None or sl is None:
         return None
@@ -279,6 +279,12 @@ def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
     if direction == "BUY" and pos > 0.5 and not pullback_rejection:
         return (f"Location guard: BUY range ke upar wale hisse me hai "
                 f"(pos {pos:.2f}, supply {range_hi:.2f} ke paas) — supply par BUY nahi")
+    # 1c. Zone guard (2026-12-30): entry mukhalif OB/FVG zone ke ANDAR ho to
+    #     signal nahi (11:46 SELL bull FVG ke andar tha, SL hit hua).
+    if opp_zone is not None and opp_zone[0] <= entry <= opp_zone[1]:
+        return (f"Zone guard: {direction} entry {entry:.2f} mukhalif zone "
+                f"{opp_zone[0]:.2f}-{opp_zone[1]:.2f} ke andar hai — "
+                f"zone ke kinare rejection ya zone tootne ka intezar karo")
     # 1b. Deewar guard (2026-12-29): TP1 se pehle qareebi supply/demand/EQH/EQL
     #     deewar 0.75xATR ke andar ho to entry deewar se takrayegi (subah wala
     #     BUY 3614.58 supply 3617.03 se 2.45 pts pehle tha, flop gaya).
@@ -382,13 +388,13 @@ def analyze():
                 strong = bbody >= atr_val * 0.45 and bbody / brng >= 0.5
                 if want == "SELL":
                     broke = br["c"] < lvl and br["o"] > lvl and strong
-                    retest = (cur["h"] >= lvl - atr_val * 0.75 and cur["h"] <= lvl + atr_val * 0.6
-                              and cur["c"] < lvl
+                    retest = (cur["h"] >= lvl - atr_val * 0.15 and cur["h"] <= lvl + atr_val * 0.6
+                              and cur["c"] < lvl and cur["c"] >= lvl - atr_val * 0.5
                               and (cur["h"] - max(cur["o"], cur["c"])) >= crng * 0.4)
                 else:
                     broke = br["c"] > lvl and br["o"] < lvl and strong
-                    retest = (cur["l"] <= lvl + atr_val * 0.75 and cur["l"] >= lvl - atr_val * 0.6
-                              and cur["c"] > lvl
+                    retest = (cur["l"] <= lvl + atr_val * 0.15 and cur["l"] >= lvl - atr_val * 0.6
+                              and cur["c"] > lvl and cur["c"] <= lvl + atr_val * 0.5
                               and (min(cur["o"], cur["c"]) - cur["l"]) >= crng * 0.4)
                 if broke and retest:
                     return lvl
@@ -504,9 +510,12 @@ def analyze():
             walls = [w for w in [demand_old, eql, bull_ob[1] if bull_ob else None,
                                  bull_fvg[1] if bull_fvg else None] if w and w < entry]
             wall = max(walls) if walls else None
+        opp_zones = [z for z in ([bull_ob, bull_fvg] if direction == "SELL"
+                                 else [bear_ob, bear_fvg]) if z]
+        opp_zone = next((z for z in opp_zones if z[0] <= entry <= z[1]), None)
         block = guard_block(direction, entry, sl, atr_val, demand_60, supply_60,
                             leg_move, pullback_seen, pullback_rejection, score,
-                            tp1=tp1, wall=wall)
+                            tp1=tp1, wall=wall, opp_zone=opp_zone)
         if block:
             direction = "NO TRADE"
             regime = "WAIT_FOR_RETEST" if block.startswith("WAIT_FOR_RETEST") else "GUARD_BLOCK"
@@ -535,12 +544,12 @@ def analyze():
                 strong = bbody >= atr_val * 0.45 and bbody / brng >= 0.5
                 if want == "SELL":
                     broke = br["c"] < lvl and br["o"] > lvl and strong
-                    retest = (fh >= lvl - atr_val * 0.75 and fh <= lvl + atr_val * 0.6
+                    retest = (fh >= lvl - atr_val * 0.15 and fh <= lvl + atr_val * 0.6
                               and fc < lvl
                               and (fh - max(fo, fc)) >= max(fh - fl, 0.01) * 0.4)
                 else:
                     broke = br["c"] > lvl and br["o"] < lvl and strong
-                    retest = (fl <= lvl + atr_val * 0.75 and fl >= lvl - atr_val * 0.6
+                    retest = (fl <= lvl + atr_val * 0.15 and fl >= lvl - atr_val * 0.6
                               and fc > lvl
                               and (min(fo, fc) - fl) >= max(fh - fl, 0.01) * 0.4)
                 if broke and retest:
@@ -666,7 +675,7 @@ def analyze():
     report = (
         f"⚡ *F.R.I.D.A.Y. GOLD 15m REPORT*\n"
         f"⏰ {time_str} (Muscat) | Price: *{live_price:.2f}* | ATR: {atr_val:.2f}\n"
-        f"🧠 Regime: *{regime}* | Score: *{score}/10* | Faisla: *{direction}*\n"
+        f"🧠 Regime: *{regime}* | Rukh taqat: *{score}/10* | Faisla: *{direction}*\n"
         f"📈 HTF: {htf_bull}/3 Bullish vs {htf_bear}/3 Bearish | Jagah: {jagah} (pos {pos60:.2f})\n"
         f"📦 Demand {demand_60:.2f} — Supply {supply_60:.2f} | EQH {eqh or 'None'} | EQL {eql or 'None'}\n"
         f"🕯️ Chart reading: aakhri candle {candle_shakal} (body {body_pct:.0f}%), price {jagah} par hai\n"
@@ -680,4 +689,3 @@ def analyze():
 
 if __name__ == "__main__":
     analyze()
-  
