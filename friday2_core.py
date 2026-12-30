@@ -382,8 +382,10 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         tp2_hit = last.low <= target2
     zones = [z for z in (opposing_zones or []) if not z.invalidated]
     zone_close = any(
-        (direction == "BUY" and z.kind in ("SUPPLY", "BEAR_OB") and last.close < z.low)
-        or (direction == "SELL" and z.kind in ("DEMAND", "BULL_OB") and last.close > z.high)
+        (direction == "BUY" and z.kind in ("SUPPLY", "BEAR_OB")
+             and last.high >= z.low and last.close < z.low)
+        or (direction == "SELL" and z.kind in ("DEMAND", "BULL_OB")
+             and last.low <= z.high and last.close > z.high)
         for z in zones
     )
     sweep_kind = "BUY_SIDE_SWEEP" if direction == "BUY" else "SELL_SIDE_SWEEP"
