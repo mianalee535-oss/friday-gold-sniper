@@ -488,6 +488,7 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
         snapshots[tf] = snap
 
     m5, m15, h1 = (candles_by_timeframe[tf] for tf in required_tfs)
+    m15_atr = atr(m15)
     bullish_bias = m15[-1].close > snapshots["M15"]["ema20"] and h1[-1].close > snapshots["H1"]["ema20"]
     bearish_bias = m15[-1].close < snapshots["M15"]["ema20"] and h1[-1].close < snapshots["H1"]["ema20"]
     if not bullish_bias and not bearish_bias:
@@ -503,7 +504,7 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
         triggers += [x for x in retests if x["kind"] == "BULL_BREAK_RETEST" and x["retest_time"] == last.time]
         direction = "BUY"
         swing_candidates = [price for _, price in swing_points(m5)[1] if price < last.close]
-        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr := atr(m15))
+        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr)
                     if z.kind == "SUPPLY" and not z.invalidated and z.low > last.close]
         opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
                      if z.kind == "BEAR_OB" and not z.invalidated and z.low > last.close]
