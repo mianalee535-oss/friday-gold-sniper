@@ -459,3 +459,99 @@ def signal_lifecycle(signal: dict, now: datetime, seen_signal_ids: Optional[list
     return {"status": "VALID", "signal_id": signal_id,
             "age_minutes": round(age, 2),
             "reason": "Valid new signal; risk gate and setup confirmation still required"}
+
+
+
+def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
+                         now: datetime,
+                         seen_signal_ids: Optional[list[str]] = None,
+                         max_stop_points: float = 11.0) -> dict:
+    """Create a rule-based XAUUSD setup candidate from closed M5/M15/H1 candles.
+
+    H1 and M15 EMA20 must agree; M5 must confirm with a fresh liquidity sweep
+    or breakout/retest. This produces an alert candidate only, never an order.
+    """
+    if now.tzinfo is None:
+        return {"status": "WAIT", "reason": "Timezone-aware current time required"}
+    required_tfs = ("M5", "M15", "H1")
+    if any(tf not in candles_by_timeframe for tf in required_tfs):
+        return {"status": "WAIT", "reason": "M5, M15 and H1 candles are all required"}
+    snapshots = {}
+    for tf in required_tfs:
+        candles = candles_by_timeframe[tf]
+        if len(candles) < 21:
+            return {"status": "WAIT", "reason": f"Insufficient closed {tf} candles"}
+        volatility = atr(candles)
+        snap = structure_snapshot(candles, tf, volatility)
+        if not snap["ready"]:
+            return {"status": "WAIT", "reason": f"{tf} structure is not ready"}
+        snapshots[tf] = snap
+
+    m5, m15, h1 = (candles_by_timeframe[tf] for tf in required_tfs)
+    bullish_bias = m15[-1].close > snapshots["M15"]["ema20"] and h1[-1].close > snapshots["H1"]["ema20"]
+    bearish_bias = m15[-1].close < snapshots["M15"]["ema20"] and h1[-1].close < snapshots["H1"]["ema20"]
+    if not bullish_bias and not bearish_bias:
+        return {"status": "WAIT", "reason": "M15 and H1 EMA20 bias is mixed"}
+
+    last = m5[-1]
+    m5_atr = snapshots["M5"]["atr14"]
+    tolerance = max(m5_atr * 0.15, 0.01)
+    sweeps = detect_liquidity_sweeps(m5, tolerance)
+    retests = detect_breakout_retests(m5, tolerance)
+    if bullish_bias:
+        triggers = [x for x in sweeps if x["kind"] == "SELL_SIDE_SWEEP" and x["time"] == last.time]
+        triggers += [x for x in retests if x["kind"] == "BULL_BREAK_RETEST" and x["retest_time"] == last.time]
+        direction = "BUY"
+        swing_candidates = [price for _, price in swing_points(m5)[1] if price < last.close]
+        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr := atr(m15))
+                    if z.kind == "SUPPLY" and not z.invalidated and z.low > last.close]
+        opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
+                     if z.kind == "BEAR_OB" and not z.invalidated and z.low > last.close]
+    else:
+        triggers = [x for x in sweeps if x["kind"] == "BUY_SIDE_SWEEP" and x["time"] == last.time]
+        triggers += [x for x in retests if x["kind"] == "BEAR_BREAK_RETEST" and x["retest_time"] == last.time]
+        direction = "SELL"
+        swing_candidates = [price for _, price in swing_points(m5)[0] if price > last.close]
+        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr := atr(m15))
+                    if z.kind == "DEMAND" and not z.invalidated and z.high < last.close]
+        opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
+                     if z.kind == "BULL_OB" and not z.invalidated and z.high < last.close]
+    if not triggers:
+        return {"status": "WAIT", "reason": "No fresh M5 liquidity sweep or breakout/retest confirmation"}
+    valid_stops = [p for p in swing_candidates if 0 < abs(last.close - p) <= max_stop_points]
+    if not valid_stops:
+        return {"status": "WAIT", "reason": "No confirmed M5 swing stop within the hard risk limit"}
+    swing = max(valid_stops) if direction == "BUY" else min(valid_stops)
+    stop = round(swing - 0.01, 2) if direction == "BUY" else round(swing + 0.01, 2)
+    risk = abs(last.close - stop)
+    if risk <= 0 or risk > max_stop_points:
+        return {"status": "WAIT", "reason": "Calculated stop violates risk limits"}
+    target1 = round(last.close + risk * 1.5, 2) if direction == "BUY" else round(last.close - risk * 1.5, 2)
+    nearest_zone = None
+    if opposing:
+        nearest_zone = min(opposing, key=lambda z: z.low - last.close) if direction == "BUY" else max(
+            opposing, key=lambda z: z.high - last.close)
+    gate = risk_gate(direction, last.close, stop, target1, m5_atr,
+                     opposing_zone=nearest_zone, max_stop_points=max_stop_points)
+    if gate.status != "READY":
+        return {"status": gate.status, "reason": gate.reason, "direction": direction}
+    signal = {
+        "symbol": "XAUUSD", "timeframe": "M5", "direction": direction,
+        "entry": gate.entry, "stop": gate.stop, "target1": gate.target1,
+        "target2": gate.target2, "candle_time": last.time,
+    }
+    lifecycle = signal_lifecycle(signal, now, seen_signal_ids)
+    if lifecycle["status"] != "VALID":
+        return {"status": lifecycle["status"], "reason": lifecycle["reason"],
+                "signal": signal}
+    return {
+        "status": "CANDIDATE",
+        "direction": direction,
+        "signal": signal,
+        "signal_id": lifecycle["signal_id"],
+        "trigger": triggers[-1],
+        "bias": {"M15": "BULLISH" if bullish_bias else "BEARISH",
+                 "H1": "BULLISH" if bullish_bias else "BEARISH"},
+        "risk_gate": gate.to_dict(),
+        "note": "Closed-candle setup candidate only; no order execution.",
+    }
