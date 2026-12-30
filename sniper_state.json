@@ -8,39 +8,42 @@
     "time": "2026-12-29T21:31:24.009733+04:00"
   },
   "telemetry": {
-    "updated_at": "29 Dec 2026 9:46 PM (Muscat)",
-    "live_price": 3549.92,
-    "atr": 7.51,
+    "updated_at": "30 Dec 2026 8:01 AM (Muscat)",
+    "live_price": 3549.71,
+    "atr": 7.72,
     "regime": "GUARD_BLOCK",
     "direction": "NO TRADE",
     "score": 8,
-    "reason": "Location guard: SELL range ke neeche wale hisse me hai (pos -0.02, demand 3552.65 ke paas) \u2014 demand par SELL nahi",
+    "reason": "Deewar guard: SELL entry 3550.16 se sirf 2.05 pts par deewar 3548.11 hai, TP1 3539.29 us ke paar hai \u2014 deewar toote ya retest aaye tab entry",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 0,
-    "htf_bear": 3,
+    "htf_bull": 1,
+    "htf_bear": 2,
     "h1_bias": "BEARISH",
     "h4_bias": "BEARISH",
-    "demand_60": 3552.65,
-    "supply_60": 3623.32,
-    "asian_hi": 3621.09,
-    "asian_lo": 3602.37,
-    "eqh": null,
-    "eql": 3587.37,
-    "bull_ob": null,
+    "demand_60": 3533.04,
+    "supply_60": 3599.32,
+    "asian_hi": null,
+    "asian_lo": null,
+    "eqh": 3547.11,
+    "eql": 3539.29,
+    "bull_ob": [
+      3533.04,
+      3541.7
+    ],
     "bear_ob": [
-      3616.77,
-      3623.32
+      3548.11,
+      3557.47
     ],
-    "bull_fvg": null,
-    "bear_fvg": [
-      3558.34,
-      3560.75
+    "bull_fvg": [
+      3541.7,
+      3548.11
     ],
+    "bear_fvg": null,
     "killzone": false,
-    "entry": 3550.96,
-    "sl": 3561.47,
-    "tp1": 3536.25,
-    "tp2": 3524.68
+    "entry": 3550.16,
+    "sl": 3560.96,
+    "tp1": 3539.29,
+    "tp2": 3523.16
   },
   "history": [
     {
@@ -113,5 +116,6 @@
       "tp2": 3666.79,
       "score": 9
     }
-  ]
+  ],
+  "early_alert_key": "SELL-3552.65-2026-12-30"
 }
