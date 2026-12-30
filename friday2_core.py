@@ -150,7 +150,7 @@ def risk_gate(direction: str, entry: float, stop: float, target1: float,
     """Strict final risk gate. A stop wider than 11 points is rejected."""
     if direction not in ("BUY", "SELL"):
         return Decision("SKIP", "NO TRADE", "Invalid direction")
-    values = (entry, stop, target1, atr_value, max_stop_points)
+    values = (entry, stop, target1, atr_value, max_stop_points, target2_rr)
     if not all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in values):
         return Decision("SKIP", "NO TRADE", "Missing or invalid numeric input")
     if atr_value <= 0 or max_stop_points <= 0 or target2_rr <= 1.4:
@@ -406,7 +406,7 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
     return {
         "status": status,
         "last_closed_candle": last.time,
-        "partial_profit": bool(tp1_hit and not partial_taken),
+        "partial_profit": bool(tp1_hit and not partial_taken and not stopped),
         "reversal_risk": bool(reversal),
         "reversal_reasons": (["opposing_zone_close"] if zone_close else []) +
                             (["liquidity_sweep"] if sweep_against else []),
