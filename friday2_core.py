@@ -653,3 +653,36 @@ def evaluate_trade_path(direction: str, entry: float, stop: float,
         "exit_time": None,
         "assumption": "No forced exit; path ended before stop or TP2.",
     }
+
+
+
+def summarize_backtest_results(results: list[dict]) -> dict:
+    """Summarize closed, realized-R outcomes; OPEN/INVALID rows are excluded."""
+    closed_statuses = {"STOP", "TP1_THEN_STOP", "TP2"}
+    realized = []
+    for item in results:
+        if not isinstance(item, dict) or item.get("status") not in closed_statuses:
+            continue
+        value = item.get("realized_r")
+        if isinstance(value, (int, float)) and value == value and abs(value) != float("inf"):
+            realized.append(float(value))
+    if not realized:
+        return {"status": "NO_CLOSED_TRADES", "closed_trades": 0,
+                "win_rate_pct": None, "expectancy_r": None, "max_drawdown_r": None}
+    wins = sum(1 for value in realized if value > 0)
+    equity = peak = drawdown = 0.0
+    for value in realized:
+        equity += value
+        peak = max(peak, equity)
+        drawdown = max(drawdown, peak - equity)
+    return {
+        "status": "READY",
+        "closed_trades": len(realized),
+        "wins": wins,
+        "losses": sum(1 for value in realized if value < 0),
+        "breakeven": sum(1 for value in realized if value == 0),
+        "win_rate_pct": round(wins / len(realized) * 100, 2),
+        "expectancy_r": round(sum(realized) / len(realized), 4),
+        "max_drawdown_r": round(drawdown, 4),
+        "total_r": round(sum(realized), 4),
+    }
