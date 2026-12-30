@@ -1,1 +1,47 @@
-# friday-gold-sniper
+# F.R.I.D.A.Y. Gold Sniper
+
+## F.R.I.D.A.Y. 2.0 development core
+
+The deterministic analysis core lives in `friday2_core.py`. It is being developed separately from the existing `sniper.py` automation so new logic can be tested before any production integration.
+
+### Current analysis features
+
+- Closed-candle OHLC parsing (forming candles are excluded).
+- EMA20 and ATR14 calculations.
+- Confirmed swing highs/lows and equal highs/lows.
+- Fair value gap candidates.
+- Rule-based supply/demand and order-block candidates.
+- Liquidity sweep and breakout/retest detection.
+- Risk gate with an 11-point default stop cap, minimum 1.4R TP1 reward/risk, and default 2R TP2.
+- TP2 clipping before a known opposing zone when a safe target remains.
+- Position monitoring for stop/TP touches, partial-profit alerts, and reversal warnings.
+- Signal validation, 15-minute expiry, and deterministic duplicate IDs.
+- Multi-timeframe XAUUSD setup candidate engine:
+  - H1 and M15 EMA20 bias must agree.
+  - M5 needs a fresh liquidity sweep or breakout/retest confirmation.
+  - Stop uses a confirmed M5 swing and must remain within the hard risk cap.
+  - TP1 is set at 1.5R; TP2 is calculated at 2R by the risk gate.
+- Twelve Data payload adapter for M5, M15, and H1; it parses completed candles only.
+
+### Safety boundaries
+
+- This branch produces analysis candidates and alerts only. It does not place broker orders.
+- Partial-profit and reversal monitoring never executes trades or silently moves stops/targets.
+- The new core is **not yet connected to the existing live `sniper.py` workflow**.
+- Do not run the existing live/manual workflow as a test.
+- The pull request must remain unmerged until the new core is reviewed and validated.
+- No paid APIs or new paid dependencies are required.
+
+### Tests
+
+Run the core unit tests locally:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs the same test suite on pushes to `friday-2.0-dev` and pull requests targeting `main`.
+
+### Detector limitations
+
+Supply/demand and order-block outputs are deterministic technical candidates, not guaranteed institutional levels or discretionary ICT interpretations. They require further historical validation and tuning before any live use. AI visual chart interpretation is still a separate, unimplemented integration task.
