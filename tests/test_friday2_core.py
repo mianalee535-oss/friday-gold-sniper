@@ -200,12 +200,16 @@ class Friday2CoreTests(unittest.TestCase):
                                  close - 0.5, close))
         m5 = []
         for i in range(30):
-            close = 2000 + i * 0.3
-            low = close - 3.0 if i == 25 else close - 0.5
             stamp = datetime(2026, 1, 1, 9, 45, tzinfo=timezone.utc) + timedelta(minutes=5*i)
-            m5.append(Candle(stamp.isoformat(), close - 0.1, close + 0.5, low, close))
-        last = m5[-1]
-        m5[-1] = Candle(last.time, last.open, last.high, 2004.3, last.close)
+            low = 1995.0 if i == 25 else 1999.0
+            high = 2001.0
+            close = 2000.0
+            if i == 29:
+                low, high, close = 1994.5, 2002.0, 2001.0
+            m5.append(Candle(stamp.isoformat(), 2000.0, high, low, close))
+        direct_sweeps = detect_liquidity_sweeps(m5, max(atr(m5) * 0.15, 0.01))
+        self.assertTrue(any(x["kind"] == "SELL_SIDE_SWEEP" and x["time"] == m5[-1].time
+                            for x in direct_sweeps), direct_sweeps)
         result = analyze_xauusd_setup({"M5": m5, "M15": higher, "H1": higher}, now)
         self.assertEqual(result["status"], "CANDIDATE", result)
         self.assertEqual(result["direction"], "BUY")
