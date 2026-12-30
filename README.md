@@ -32,6 +32,16 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 - The pull request must remain unmerged until the new core is reviewed and validated.
 - No paid APIs or new paid dependencies are required.
 
+### Read-only market preview
+
+The optional `friday2_preview.py` runner fetches XAU/USD M5, M15, and H1 candles from Twelve Data and prints the core's candidate/WAIT result. It reads the already-configured `TWELVEDATA_API_KEY` environment variable. It does not send WhatsApp messages, write state/journal files, or place orders.
+
+Run it in an environment where the key is already configured:
+
+```bash
+python friday2_preview.py
+```
+
 ### Tests
 
 Run the core unit tests locally:
