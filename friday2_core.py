@@ -6,6 +6,7 @@ All prices are XAUUSD quote units. Only closed candles are accepted.
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
+from hashlib import sha256
 from datetime import datetime, timezone
 from typing import Iterable, Optional
 
@@ -414,3 +415,47 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         "tp2_touched": bool(tp2_hit),
         "note": "Alert only; no broker execution and no automatic level changes.",
     }
+
+
+
+def signal_lifecycle(signal: dict, now: datetime, seen_signal_ids: Optional[list[str]] = None,
+                     max_age_minutes: int = 15) -> dict:
+    """Validate, identify and de-duplicate a proposed signal without execution."""
+    required = ("symbol", "timeframe", "direction", "entry", "stop", "target1", "candle_time")
+    missing = [key for key in required if key not in signal]
+    if missing:
+        return {"status": "REJECTED", "reason": "Missing fields: " + ", ".join(missing)}
+    if now.tzinfo is None:
+        return {"status": "REJECTED", "reason": "now must be timezone-aware"}
+    if signal["symbol"] != "XAUUSD":
+        return {"status": "REJECTED", "reason": "Only XAUUSD is enabled"}
+    if signal["direction"] not in ("BUY", "SELL"):
+        return {"status": "REJECTED", "reason": "Invalid direction"}
+    try:
+        candle_time = datetime.fromisoformat(str(signal["candle_time"]).replace("Z", "+00:00"))
+        if candle_time.tzinfo is None:
+            candle_time = candle_time.replace(tzinfo=timezone.utc)
+        age = (now - candle_time).total_seconds() / 60
+        numeric = [float(signal[k]) for k in ("entry", "stop", "target1")]
+        if not all(v == v and abs(v) != float("inf") for v in numeric):
+            raise ValueError("non-finite levels")
+    except (TypeError, ValueError, OverflowError):
+        return {"status": "REJECTED", "reason": "Invalid candle time or price levels"}
+    if age < 0:
+        return {"status": "REJECTED", "reason": "Signal candle is in the future"}
+    if age > max_age_minutes:
+        return {"status": "EXPIRED", "reason": "Signal is too old", "age_minutes": round(age, 2)}
+    entry, stop, target = numeric
+    if signal["direction"] == "BUY" and not stop < entry < target:
+        return {"status": "REJECTED", "reason": "BUY levels are not ordered"}
+    if signal["direction"] == "SELL" and not target < entry < stop:
+        return {"status": "REJECTED", "reason": "SELL levels are not ordered"}
+    identity = "|".join(str(signal[k]) for k in
+                        ("symbol", "timeframe", "direction", "entry", "stop", "target1", "candle_time"))
+    signal_id = sha256(identity.encode("utf-8")).hexdigest()[:16]
+    if signal_id in (seen_signal_ids or []):
+        return {"status": "DUPLICATE", "signal_id": signal_id,
+                "reason": "This exact signal has already been processed"}
+    return {"status": "VALID", "signal_id": signal_id,
+            "age_minutes": round(age, 2),
+            "reason": "Valid new signal; risk gate and setup confirmation still required"}
