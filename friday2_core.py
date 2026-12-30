@@ -145,14 +145,14 @@ def detect_fvg(candles: list[Candle], timeframe: str) -> list[Zone]:
 
 def risk_gate(direction: str, entry: float, stop: float, target1: float,
               atr_value: float, opposing_zone: Optional[Zone] = None,
-              max_stop_points: float = 11.0) -> Decision:
+              max_stop_points: float = 11.0, target2_rr: float = 2.0) -> Decision:
     """Strict final risk gate. A stop wider than 11 points is rejected."""
     if direction not in ("BUY", "SELL"):
         return Decision("SKIP", "NO TRADE", "Invalid direction")
     values = (entry, stop, target1, atr_value, max_stop_points)
     if not all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in values):
         return Decision("SKIP", "NO TRADE", "Missing or invalid numeric input")
-    if atr_value <= 0 or max_stop_points <= 0:
+    if atr_value <= 0 or max_stop_points <= 0 or target2_rr <= 1.4:
         return Decision("SKIP", "NO TRADE", "Invalid volatility or risk configuration")
     if direction == "BUY":
         if not stop < entry < target1:
@@ -176,9 +176,20 @@ def risk_gate(direction: str, entry: float, stop: float, target1: float,
     if rr < 1.4:
         return Decision("SKIP", "NO TRADE", f"TP1 reward/risk {rr:.2f} is below 1.40",
                         risk_points=round(risk, 2))
+    target2 = entry + risk * target2_rr if direction == "BUY" else entry - risk * target2_rr
+    # Keep TP2 in front of a known opposing zone while preserving TP1.
+    if opposing_zone and not opposing_zone.invalidated:
+        if direction == "BUY" and target1 < opposing_zone.low < target2:
+            target2 = opposing_zone.low - 0.01
+        elif direction == "SELL" and target2 < opposing_zone.high < target1:
+            target2 = opposing_zone.high + 0.01
+    if (direction == "BUY" and target2 <= target1) or (direction == "SELL" and target2 >= target1):
+        return Decision("WAIT", "NO TRADE", "No safe TP2 remains before opposing zone",
+                        risk_points=round(risk, 2))
     return Decision("READY", direction, "Risk gate passed; setup confirmation still required",
                     score=0, entry=round(entry, 2), stop=round(stop, 2),
-                    target1=round(target1, 2), risk_points=round(risk, 2))
+                    target1=round(target1, 2), target2=round(target2, 2),
+                    risk_points=round(risk, 2))
 
 
 def structure_snapshot(candles: list[Candle], timeframe: str, atr_value: Optional[float]):
@@ -197,4 +208,140 @@ def structure_snapshot(candles: list[Candle], timeframe: str, atr_value: Optiona
         "eqh": equal_levels(highs, tolerance),
         "eql": equal_levels(lows, tolerance),
         "fvg": [asdict(z) for z in detect_fvg(candles, timeframe)[-12:]],
+        "supply_demand": [asdict(z) for z in detect_supply_demand_zones(candles, timeframe, atr_value)[-12:]],
+        "order_blocks": [asdict(z) for z in detect_order_blocks(candles, timeframe, atr_value)[-12:]],
+        "liquidity_sweeps": detect_liquidity_sweeps(candles, tolerance)[-12:],
+        "breakout_retests": detect_breakout_retests(candles, tolerance)[-8:],
     }
+
+
+
+def detect_supply_demand_zones(candles: list[Candle], timeframe: str,
+                               atr_value: float, left: int = 2, right: int = 2) -> list[Zone]:
+    """Build deterministic zones from confirmed swing candles.
+
+    Demand spans the pivot low to the candle body top; supply spans the body
+    bottom to the pivot high. Later closes through the far edge invalidate it.
+    """
+    if atr_value <= 0:
+        return []
+    highs, lows = swing_points(candles, left, right)
+    zones = []
+    for index, price in lows:
+        pivot = candles[index]
+        zone = Zone("DEMAND", round(pivot.low, 2),
+                    round(max(pivot.open, pivot.close), 2), timeframe, pivot.time)
+        for later in candles[index + right + 1:]:
+            if later.close < zone.low:
+                zone.invalidated = True
+                break
+            if later.low <= zone.high and later.high >= zone.low:
+                zone.touches += 1
+        zones.append(zone)
+    for index, price in highs:
+        pivot = candles[index]
+        zone = Zone("SUPPLY", round(min(pivot.open, pivot.close), 2),
+                    round(pivot.high, 2), timeframe, pivot.time)
+        for later in candles[index + right + 1:]:
+            if later.close > zone.high:
+                zone.invalidated = True
+                break
+            if later.high >= zone.low and later.low <= zone.high:
+                zone.touches += 1
+        zones.append(zone)
+    return sorted(zones, key=lambda z: z.formed_at)
+
+
+def detect_order_blocks(candles: list[Candle], timeframe: str,
+                        atr_value: float, impulse_atr: float = 1.2,
+                        search_back: int = 5) -> list[Zone]:
+    """Find last opposite-colour candle before a structure-breaking impulse.
+
+    This is a rule-based candidate detector, not discretionary ICT labelling.
+    """
+    if atr_value <= 0 or len(candles) < search_back + 2:
+        return []
+    zones = []
+    for i in range(search_back, len(candles)):
+        current = candles[i]
+        body = abs(current.close - current.open)
+        prior = candles[max(0, i - search_back):i]
+        if body < atr_value * impulse_atr:
+            continue
+        if current.close > current.open and current.close > max(c.high for c in prior):
+            candidates = [(j, c) for j, c in enumerate(prior, start=i-len(prior))
+                          if c.close < c.open]
+            kind = "BULL_OB"
+        elif current.close < current.open and current.close < min(c.low for c in prior):
+            candidates = [(j, c) for j, c in enumerate(prior, start=i-len(prior))
+                          if c.close > c.open]
+            kind = "BEAR_OB"
+        else:
+            continue
+        if not candidates:
+            continue
+        j, origin = candidates[-1]
+        low, high = sorted((origin.open, origin.close))
+        zone = Zone(kind, round(low, 2), round(high, 2), timeframe, origin.time)
+        for later in candles[i + 1:]:
+            if (kind == "BULL_OB" and later.close < zone.low) or (
+                    kind == "BEAR_OB" and later.close > zone.high):
+                zone.invalidated = True
+                break
+            if later.low <= zone.high and later.high >= zone.low:
+                zone.touches += 1
+        zones.append(zone)
+    return zones
+
+
+def detect_liquidity_sweeps(candles: list[Candle], tolerance: float = 0.01,
+                            left: int = 2, right: int = 2) -> list[dict]:
+    """Detect wick-through-and-close-back events at confirmed swing liquidity."""
+    highs, lows = swing_points(candles, left, right)
+    sweeps = []
+    for index, level in highs:
+        for i in range(index + right + 1, len(candles)):
+            c = candles[i]
+            if c.high > level + tolerance and c.close < level:
+                sweeps.append({"kind": "BUY_SIDE_SWEEP", "level": round(level, 2),
+                               "time": c.time, "extreme": round(c.high, 2)})
+                break
+    for index, level in lows:
+        for i in range(index + right + 1, len(candles)):
+            c = candles[i]
+            if c.low < level - tolerance and c.close > level:
+                sweeps.append({"kind": "SELL_SIDE_SWEEP", "level": round(level, 2),
+                               "time": c.time, "extreme": round(c.low, 2)})
+                break
+    return sorted(sweeps, key=lambda item: item["time"])
+
+
+def detect_breakout_retests(candles: list[Candle], tolerance: float = 0.05,
+                            left: int = 2, right: int = 2,
+                            retest_window: int = 5) -> list[dict]:
+    """Confirm close beyond a confirmed swing, followed by a retest/hold."""
+    highs, lows = swing_points(candles, left, right)
+    setups = []
+    for index, level in highs:
+        for i in range(index + right + 1, len(candles) - 1):
+            if candles[i - 1].close <= level and candles[i].close > level + tolerance:
+                end = min(len(candles), i + 1 + retest_window)
+                for j in range(i + 1, end):
+                    c = candles[j]
+                    if c.low <= level + tolerance and c.high >= level - tolerance and c.close > level:
+                        setups.append({"kind": "BULL_BREAK_RETEST", "level": round(level, 2),
+                                       "breakout_time": candles[i].time, "retest_time": c.time})
+                        break
+                break
+    for index, level in lows:
+        for i in range(index + right + 1, len(candles) - 1):
+            if candles[i - 1].close >= level and candles[i].close < level - tolerance:
+                end = min(len(candles), i + 1 + retest_window)
+                for j in range(i + 1, end):
+                    c = candles[j]
+                    if c.high >= level - tolerance and c.low <= level + tolerance and c.close < level:
+                        setups.append({"kind": "BEAR_BREAK_RETEST", "level": round(level, 2),
+                                       "breakout_time": candles[i].time, "retest_time": c.time})
+                        break
+                break
+    return sorted(setups, key=lambda item: item["retest_time"])
