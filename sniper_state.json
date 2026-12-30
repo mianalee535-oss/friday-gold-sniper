@@ -8,39 +8,39 @@
     "time": "2026-12-30T16:01:25.128375+04:00"
   },
   "telemetry": {
-    "updated_at": "30 Dec 2026 7:46 PM (Muscat)",
-    "live_price": 3541.12,
-    "atr": 7.73,
-    "regime": "RANGE_SCAN",
+    "updated_at": "30 Dec 2026 8:01 PM (Muscat)",
+    "live_price": 3537.64,
+    "atr": 7.95,
+    "regime": "GUARD_BLOCK",
     "direction": "NO TRADE",
-    "score": 5,
-    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
+    "score": 9,
+    "reason": "Deewar guard: SELL entry 3537.47 se sirf 0.47 pts par deewar 3537.00 hai, TP1 3522.07 us ke paar hai \u2014 deewar toote ya retest aaye tab entry",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 1,
-    "htf_bear": 2,
+    "htf_bull": 0,
+    "htf_bear": 3,
     "h1_bias": "BEARISH",
     "h4_bias": "BEARISH",
     "demand_60": 3521.39,
     "supply_60": 3571.94,
     "asian_hi": 3571.94,
     "asian_lo": 3547.48,
-    "eqh": null,
+    "eqh": 3558.03,
     "eql": 3547.48,
     "bull_ob": null,
     "bear_ob": null,
     "bull_fvg": [
-      3540.7,
-      3543.84
+      3530.08,
+      3537.0
     ],
     "bear_fvg": [
-      3557.83,
-      3557.98
+      3542.71,
+      3546.25
     ],
     "killzone": true,
-    "entry": null,
-    "sl": null,
-    "tp1": null,
-    "tp2": null
+    "entry": 3537.47,
+    "sl": 3548.47,
+    "tp1": 3522.07,
+    "tp2": 3509.97
   },
   "history": [
     {
