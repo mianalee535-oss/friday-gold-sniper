@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
     equal_levels, detect_fvg, risk_gate, structure_snapshot,
-    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests,
+    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position,
 )
 
 
@@ -111,6 +111,33 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertIn("order_blocks", result)
         self.assertIn("liquidity_sweeps", result)
         self.assertIn("breakout_retests", result)
+
+    def test_monitor_position_alerts_partial_profit_at_tp1(self):
+        candles = [Candle("t", 2000, 2016, 1998, 2010)]
+        result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
+        self.assertEqual(result["status"], "TP1_PARTIAL_ALERT")
+        self.assertTrue(result["partial_profit"])
+        self.assertFalse(result["reversal_risk"])
+
+    def test_monitor_position_does_not_repeat_partial_alert(self):
+        candles = [Candle("t", 2000, 2016, 1998, 2010)]
+        result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles,
+                                  partial_taken=True)
+        self.assertEqual(result["status"], "MONITOR")
+        self.assertFalse(result["partial_profit"])
+
+    def test_monitor_position_warns_on_supply_rejection(self):
+        candles = [Candle("t", 2010, 2020, 2008, 2012)]
+        supply = Zone("SUPPLY", 2015, 2025, "M15", "formed")
+        result = monitor_position("BUY", 2000, 1990, 2015, 2030, candles,
+                                  opposing_zones=[supply])
+        self.assertTrue(result["reversal_risk"])
+        self.assertIn("opposing_zone_close", result["reversal_reasons"])
+
+    def test_monitor_position_detects_stop_touch(self):
+        candles = [Candle("t", 1992, 1995, 1989, 1991)]
+        result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
+        self.assertEqual(result["status"], "STOP_TOUCHED")
 
     def test_structure_snapshot_not_ready_with_short_history(self):
         result = structure_snapshot([], "M15", 1.0)
