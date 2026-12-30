@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
-    equal_levels, detect_fvg, risk_gate, structure_snapshot,
+    equal_levels, detect_fvg, risk_gate, structure_snapshot,\n    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests,
 )
 
 
@@ -73,6 +73,43 @@ class Friday2CoreTests(unittest.TestCase):
         zone = Zone("SUPPLY", 2005, 2010, "M15", "t")
         result = risk_gate("BUY", 2000, 1990, 2020, 5, opposing_zone=zone)
         self.assertEqual(result.status, "WAIT")
+
+    def test_risk_gate_calculates_tp2(self):
+        result = risk_gate("BUY", 2000, 1990, 2015, 5)
+        self.assertEqual(result.status, "READY")
+        self.assertEqual(result.target2, 2020.0)
+
+    def test_supply_demand_zones_include_confirmed_swings(self):
+        candles = [
+            Candle("0", 10, 11, 9, 10),
+            Candle("1", 10, 12, 9, 11),
+            Candle("2", 11, 15, 10, 12),
+            Candle("3", 12, 13, 10, 11),
+            Candle("4", 11, 12, 10, 11),
+        ]
+        zones = detect_supply_demand_zones(candles, "M15", 1.0)
+        self.assertTrue(any(z.kind == "SUPPLY" and z.high == 15 for z in zones))
+
+    def test_liquidity_sweep_requires_wick_and_close_back_inside(self):
+        candles = [
+            Candle("0", 10, 11, 9, 10),
+            Candle("1", 10, 12, 9, 11),
+            Candle("2", 11, 15, 10, 12),
+            Candle("3", 12, 13, 10, 11),
+            Candle("4", 11, 12, 10, 11),
+            Candle("5", 12, 16, 11, 14),
+        ]
+        sweeps = detect_liquidity_sweeps(candles, 0.1)
+        self.assertTrue(any(s["kind"] == "BUY_SIDE_SWEEP" for s in sweeps))
+
+    def test_snapshot_exposes_new_structure_fields(self):
+        candles = [Candle(str(i), 10+i*0.1, 11+i*0.1, 9+i*0.1, 10.5+i*0.1) for i in range(25)]
+        result = structure_snapshot(candles, "M15", 1.0)
+        self.assertTrue(result["ready"])
+        self.assertIn("supply_demand", result)
+        self.assertIn("order_blocks", result)
+        self.assertIn("liquidity_sweeps", result)
+        self.assertIn("breakout_retests", result)
 
     def test_structure_snapshot_not_ready_with_short_history(self):
         result = structure_snapshot([], "M15", 1.0)
