@@ -578,3 +578,78 @@ def analyze_twelvedata_payloads(raw_by_timeframe: dict[str, list[dict]],
         candles_by_timeframe[timeframe] = candles
     return analyze_xauusd_setup(candles_by_timeframe, now, seen_signal_ids,
                                  max_stop_points)
+
+
+
+def evaluate_trade_path(direction: str, entry: float, stop: float,
+                        target1: float, target2: float,
+                        future_candles: list[Candle],
+                        partial_fraction: float = 0.5) -> dict:
+    """Conservative OHLC path evaluator for offline backtests only.
+
+    If stop and a profit target are both inside the same candle range, stop is
+    assumed first. TP1 realizes partial_fraction; the remainder exits at TP2
+    or stop. The supplied candles must begin after the signal candle.
+    """
+    levels = (entry, stop, target1, target2, partial_fraction)
+    if direction not in ("BUY", "SELL") or not all(
+            isinstance(v, (int, float)) and v == v and abs(v) != float("inf")
+            for v in levels):
+        return {"status": "INVALID", "reason": "Invalid direction or numeric levels"}
+    if not 0 < partial_fraction < 1:
+        return {"status": "INVALID", "reason": "partial_fraction must be between 0 and 1"}
+    if direction == "BUY" and not stop < entry < target1 < target2:
+        return {"status": "INVALID", "reason": "BUY levels are not ordered"}
+    if direction == "SELL" and not target2 < target1 < entry < stop:
+        return {"status": "INVALID", "reason": "SELL levels are not ordered"}
+    risk = abs(entry - stop)
+    t1_r = abs(target1 - entry) / risk
+    t2_r = abs(target2 - entry) / risk
+    remaining = 1.0
+    realized_r = 0.0
+    tp1_taken = False
+    for candle in future_candles:
+        if direction == "BUY":
+            stop_hit = candle.low <= stop
+            tp1_hit = candle.high >= target1
+            tp2_hit = candle.high >= target2
+        else:
+            stop_hit = candle.high >= stop
+            tp1_hit = candle.low <= target1
+            tp2_hit = candle.low <= target2
+        if stop_hit:
+            realized_r -= remaining
+            return {
+                "status": "TP1_THEN_STOP" if tp1_taken else "STOP",
+                "realized_r": round(realized_r, 4),
+                "tp1_taken": tp1_taken,
+                "remaining_fraction": 0.0,
+                "exit_time": candle.time,
+                "assumption": "Stop-first when stop and target overlap in one candle.",
+            }
+        if tp2_hit:
+            if not tp1_taken:
+                realized_r += partial_fraction * t1_r
+                remaining -= partial_fraction
+                tp1_taken = True
+            realized_r += remaining * t2_r
+            return {
+                "status": "TP2",
+                "realized_r": round(realized_r, 4),
+                "tp1_taken": tp1_taken,
+                "remaining_fraction": 0.0,
+                "exit_time": candle.time,
+                "assumption": "Stop-first when stop and target overlap in one candle.",
+            }
+        if tp1_hit and not tp1_taken:
+            realized_r += partial_fraction * t1_r
+            remaining -= partial_fraction
+            tp1_taken = True
+    return {
+        "status": "OPEN",
+        "realized_r": round(realized_r, 4),
+        "tp1_taken": tp1_taken,
+        "remaining_fraction": round(remaining, 4),
+        "exit_time": None,
+        "assumption": "No forced exit; path ended before stop or TP2.",
+    }
