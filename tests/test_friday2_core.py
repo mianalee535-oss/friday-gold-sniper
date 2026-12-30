@@ -80,6 +80,12 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result.status, "READY")
         self.assertEqual(result.target2, 2020.0)
 
+    def test_risk_gate_caps_tp2_before_opposing_zone(self):
+        zone = Zone("SUPPLY", 2018, 2022, "M15", "t")
+        result = risk_gate("BUY", 2000, 1990, 2015, 5, opposing_zone=zone)
+        self.assertEqual(result.status, "READY")
+        self.assertEqual(result.target2, 2017.99)
+
     def test_supply_demand_zones_include_confirmed_swings(self):
         candles = [
             Candle("0", 10, 11, 9, 10),
