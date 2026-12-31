@@ -1,0 +1,79 @@
+# F.R.I.D.A.Y. 2.0 Attestation Register
+
+**Policy:** No provider, data source, threshold, schedule, setting, or integration may be trusted or enabled for trading until its authoritative evidence, exact scope, and independent validation are recorded here. Unknown or unsupported claims remain `UNVERIFIED` / `UNAVAILABLE`; fail closed. Documentation of an API contract is not proof of data completeness, broker equivalence, or strategy profitability.
+
+**Audit date:** 2026-12-31  
+**Branch:** `friday-2.0-dev`  
+**Scope:** First-pass audit of current read-only market-data and economic-calendar integrations. This is not production approval.
+
+## Status definitions
+
+- **CONTRACT VERIFIED:** Official provider/library documentation supports the specific endpoint, parameters, symbols, output fields, or behavior.
+- **LIMITED / EXPERIMENTAL:** The documented feature has explicit limitations that prevent a stronger reliability claim.
+- **NOT ATTESTED:** Evidence does not establish the exact operational suitability, completeness, broker/account match, threshold, or trading rule.
+- **BLOCKED:** Must not authorize new entries until the missing attestation is completed.
+
+## 1. Dukascopy / dukascopy-node market data
+
+| Claim | Evidence | Result |
+|---|---|---|
+| `xauusd` is a supported instrument ID | dukascopy-node XAU/USD instrument page | CONTRACT VERIFIED |
+| M5, M15, H1, H4 and BID/ASK are supported data options | dukascopy-node real-time API documentation | CONTRACT VERIFIED |
+| `getRealTimeRates` can return a still-forming candle | Real-time API documentation explicitly says latest candle/hour may still be in progress | CONTRACT VERIFIED; code must continue excluding forming candles |
+| Real-time API is stable/permanent | Documentation explicitly labels it experimental and says options may change in a minor release | NOT ATTESTED |
+| Dukascopy prices match the user's broker's XAUUSD quotes, spread, fills or trading sessions | Library states it is not affiliated with, endorsed or vetted by Dukascopy Bank; data source is not the user's broker | NOT ATTESTED |
+| Feed is suitable as the sole production execution reference | No broker-side equivalence or execution evidence | NOT ATTESTED; read-only research only |
+
+Sources:
+- https://www.dukascopy-node.app/downloading-real-time-data
+- https://www.dukascopy-node.app/instrument/xauusd
+- https://www.dukascopy-node.app/
+
+**Decision:** Keep the adapter read-only and experimental. Do not infer broker price equivalence, spread, fills, session hours, or execution quality from it. Keep freshness and closed-candle checks. Before any live reliance, compare synchronized BID/ASK observations against the actual broker feed over representative market conditions and document discrepancies.
+
+## 2. ShowMyTrades economic calendar
+
+| Claim | Evidence | Result |
+|---|---|---|
+| Public endpoint and no-key access | Provider API documentation | CONTRACT VERIFIED |
+| `currency`, `impact`, `days`, `format` parameters | Provider API documentation | CONTRACT VERIFIED |
+| UTC `server_time` and event `ts` fields | Provider API documentation and example JSON | CONTRACT VERIFIED |
+| Nine supported currencies and impact labels | Provider API documentation | CONTRACT VERIFIED |
+| Calendar cache is 15 minutes; window starts six hours in the past | Provider API documentation | CONTRACT VERIFIED |
+| Calendar is complete and release timing is guaranteed | Provider explicitly disclaims completeness/timing guarantees and serves aggregated public-source data as-is | NOT ATTESTED |
+| USD-only, high-impact-only filter is sufficient for XAUUSD | API docs describe classifications but do not prove this policy captures every gold-moving event | NOT ATTESTED |
+| 30-minute pre/post protection is optimal for this strategy | Current code constant; no strategy-specific evidence or walk-forward calibration | NOT ATTESTED |
+| Provider's impact/confidence classifications are independently validated | Provider describes its own classification and confidence fields; no independent validation in this repository | NOT ATTESTED |
+
+Sources:
+- https://showmytrades.com/docs/api/economic-calendar
+- https://showmytrades.com/guides/free-economic-calendar-api-for-trading-bots
+
+**Decision:** The endpoint contract is documented, but the feed is not independently certified as complete or sufficient for gold risk control. The current `USD + high impact + 30/30 minute` rule is a provisional policy, not an attested trading rule. Keep the global entry gate fail-closed. A `CLEAR` result from this one provider must not be described as proof that no market-moving event exists.
+
+## 3. Global risk / session gate
+
+- The current preview explicitly passes `session_status="UNAVAILABLE"`.
+- Broker-specific XAUUSD session hours, daily breaks, holiday schedules, and daylight-saving behavior have not been attested for the user's actual broker/account.
+- Therefore `global_risk.allow_new_entries` must remain `false`, regardless of a CLEAR calendar response.
+
+**Status: BLOCKED. No new entries authorized.**
+
+## 4. Code-level observations requiring follow-up
+
+1. The news adapter currently evaluates USD high-impact events only and uses 30-minute pre/post windows. These values need explicit strategy approval and historical/out-of-sample evidence before being treated as validated.
+2. The calendar provider's own documentation says it cannot guarantee completeness or timing. A single-provider CLEAR cannot certify a risk-free news window.
+3. The real-time Dukascopy API is experimental. Add monitoring for API/schema changes and maintain fail-closed behavior.
+4. Dukascopy-node is not the user's broker. BID-only strategy inputs do not represent executable ASK/BID spread or actual fills.
+5. The current preview is read-only. No order execution or WhatsApp delivery should be inferred from scanner success.
+
+## 5. Attestation required before production
+
+- Identify the exact broker and account/server product through user-confirmed, non-secret information.
+- Obtain official broker documentation for XAUUSD trading hours, daily break, holiday schedule, timezone and DST rules; cross-check against observed broker platform data over multiple weeks.
+- Compare Dukascopy feed against broker BID and ASK data; quantify price and timestamp differences.
+- Independently assess economic-calendar coverage and event classifications; retain source attribution and uncertainty.
+- Validate USD-only/high-impact selection and pre/post buffers using documented strategy requirements plus walk-forward and out-of-sample tests. Do not tune thresholds to a single recent sample.
+- Record each evidence URL, retrieval date, scope, test artifact, reviewer decision and next review date.
+
+**No item marked NOT ATTESTED may be silently promoted to VERIFIED. Any material source, API, broker, or policy change requires re-attestation.**
