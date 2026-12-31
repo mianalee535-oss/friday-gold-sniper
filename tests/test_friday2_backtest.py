@@ -85,6 +85,9 @@ class WalkForwardTests(unittest.TestCase):
 
         self.assertEqual(report["candidate_count"], 1)
         self.assertEqual(report["closed_trades"], 1)
+        self.assertEqual(report["strategy_assessment"],
+                         "POSITIVE_EXPECTANCY_BEFORE_COSTS")
+        self.assertFalse(report["live_trading_approved"])
         decision_time, history = seen[0]
         self.assertTrue(all(
             backtest._stamp(c.time) + timedelta(minutes=15) <= decision_time
