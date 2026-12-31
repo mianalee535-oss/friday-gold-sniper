@@ -670,3 +670,18 @@ A code inspection identified two repeated historical scans in the Plan A/B/C rep
 - Core PR CI run [52991530450](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52991530450): pending at the time of this attestation; do not claim PR verification until it completes.
 
 These are code-path complexity reductions, not a measured end-to-end speedup claim. A controlled runtime benchmark on the seven-day historical replay is still needed. The historical seven-day Plan A/B/C jobs [52986942420](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52986942420) and [52989440897](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52989440897) were still in the Plan replay step at the last status check; neither had uploaded its artifact. Their outputs remain unverified. No strategy lookback, entry rule, stop, target, or session threshold was changed. Live trading remains **NOT APPROVED**.
+
+
+## 33. Reuse strict archive validation across causal plan replay — 2026-12-31
+
+The plan replay adapter already validates chronological timestamps and now validates finite positive OHLC values and OHLC consistency once for each complete input timeframe. A private identity token allows the three plan analyzers and their detector functions to skip repeating the same full-prefix OHLC/time validation on every M5 decision, but only when invoked by this validated replay adapter. Direct/public detector calls continue to perform their normal validation. Causal closed-candle prefix construction, per-decision future-time checks, and each strategy's decision rules remain in place.
+
+- Analyzer/detector fast path: `8de402eb2794b07bffdfa23e27f4c1c63ee43eb9`.
+- Replay adapter full-archive OHLC validation and trusted-token forwarding: `99903120f83bea09e206383ded560249cff3be12`.
+- Regression tests verify malformed OHLC is rejected before replay and the per-prefix detector validation is skipped only on the trusted replay path: `4e56fa989bbb565b319c740db0aa360ecb363405`.
+- First CI attempt exposed three test-fixture analyzers that did not accept the new internal keyword; no strategy output was evaluated in those failing runs. The fixtures were corrected to accept the internal keyword in commit `008234c51ea41ec506915faf27418bea9e86c53c`.
+- Core push run [52991782863](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52991782863): **SUCCESS**, 335 Python unit tests passed.
+- Core PR run [52991789574](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52991789574): **SUCCESS**, 335 Python unit tests passed.
+- Both latest logs were inspected; neither contains the previously unexplained npx diagnostic.
+
+This removes repeated full-prefix validation from the trusted replay loop, but does not yet establish end-to-end runtime or wall-clock speedup. A measured seven-day replay benchmark remains outstanding. Earlier seven-day workflow runs [52986942420](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52986942420) and [52989440897](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52989440897) were still observed in the Plan A/B/C sample step with no artifact uploaded. No result is inferred from those runs. Live trading remains **NOT APPROVED**.
