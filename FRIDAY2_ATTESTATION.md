@@ -485,3 +485,24 @@ The 2026 historical backtest calls `friday2_core.analyze_xauusd_setup()` directl
 - Therefore no conclusion about Plan C profitability, Plan C loss rate, or Plan C relative performance can be drawn from this artifact.
 
 A separate plan-specific historical replay harness, with explicit per-plan candidate provenance and tests proving each plan wrapper is invoked, is required before reporting A/B/C comparative performance. No plan activation or parameter was changed.
+
+## 23. Plan-specific replay harness implementation contract — 2026-12-31
+
+The separate Plan A/B/C detector and integration wrappers exist in `friday2_plans.py`, and unit fixtures in `tests/test_friday2_plans.py` exercise each detector and at least one integrated candidate path per plan. These tests establish deterministic fixture behavior only; they do not establish historical performance.
+
+### Required replay behavior before comparative results can be reported
+
+1. **Causal timestamp alignment:** At each M5 decision timestamp, supply only closed M5/M15/H1 candles whose close time is no later than the decision time. Do not pass future or still-forming higher-timeframe candles. Preserve original UTC timestamps and reject non-monotonic, duplicate, missing, or malformed rows.
+2. **Independent plan invocation:** Invoke `analyze_plan_a_setup`, `analyze_plan_b_setup`, and `analyze_plan_c_setup` independently on the same eligible information set. Record a plan-specific result even when it returns WAIT, INACTIVE, NO_TRADE, DUPLICATE, or a blocked gate; do not count only successful candidates.
+3. **Candidate provenance:** Every emitted candidate must retain the explicit plan identifier, decision timestamp, signal timestamp/ID, direction, entry, stop/invalidation, targets, risk-gate result, and exact input-data provenance. A generic core trigger label must never be substituted for the plan identifier.
+4. **No cross-plan double counting:** Keep each plan's candidate and trade ledger separate. If a later production arbitration layer is included, report its selected plan and rejected alternatives separately; do not silently merge plan returns.
+5. **Deterministic exit simulation:** Use the existing trade-path evaluator only after checking that its assumptions match each plan's actual entry/stop/target structure. Preserve unresolved trades and same-candle ambiguity explicitly. Do not fabricate missing ASK prices or transaction costs.
+6. **Chronological evaluation:** Freeze parameters before the holdout. Report time-ordered folds and subgroup sample sizes. Do not optimize thresholds on the same observations used for final evaluation.
+7. **Coverage and failure reporting:** Report per-plan eligible decision count, WAIT/blocked reason counts, candidates, closed/unresolved trades, win rate, expectancy, total R, drawdown, and cost-sensitivity assumptions. A plan with no candidates is NOT EVALUATED, not a zero-loss or successful plan.
+8. **Tests:** Add tests proving all three wrapper functions are invoked with causal slices, that a deliberately future-dated higher-timeframe candle is excluded/rejected, that plan IDs remain distinct, that unresolved trades remain in the report, and that no-candidate plans are marked NOT_EVALUATED. Run the full unit suite and verify both push and PR CI before claiming this harness increment complete.
+
+### Current disposition
+
+This section is an implementation contract, not a claim that the replay harness has been implemented. The existing `friday2_backtest.py` remains a baseline generic-core backtest and must not be relabelled as Plan A/B/C performance. The current plan fixture tests are not historical validation. Plan-specific empirical performance remains **NOT EVALUATED** until the above harness, tests, and a reproducible chronological data run exist.
+
+No strategy thresholds, session defaults, plan enablement, production code, or live-trading gates were changed by this contract review. `main` and production `sniper.py` remain untouched; live trading remains **NOT APPROVED**.
