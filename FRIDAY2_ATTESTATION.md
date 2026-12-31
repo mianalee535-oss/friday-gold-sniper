@@ -315,3 +315,33 @@ Q4 is partial through 31 December 10:15 UTC. Results show substantial quarter-to
 **Artifact:** `friday2-xauusd-backtest-52947018833` (3,879,953 bytes; 14-day retention) contains `historical_xauusd.json`, `replay_xauusd.json`, `backtest-report.json`, `quarterly-stress-report.json`, and `integrated-replay-diagnostic.json`.
 
 **Decision:** Historical data pipeline and bounded engine wiring are verified. Strategy performance, historical context, provider session calendar, broker spread/cost/fills and threshold attestation remain unresolved. `live_trading_approved=false`.
+
+## 18. Development CI action runtime attestation — 2026-12-31
+
+The following upstream action manifests were inspected at their exact tags. Each declares `runs.using: node24`:
+
+| Action | Exact tag | Verified runtime |
+|---|---|---|
+| actions/checkout | v7.0.1 | node24 |
+| actions/setup-python | v7.1.0 | node24 |
+| actions/setup-node | v7.1.0 | node24 |
+| actions/cache restore/save | v5.0.1 | node24 |
+| actions/upload-artifact | v7.0.2 | node24 |
+
+Upstream evidence:
+- https://github.com/actions/checkout/blob/v7.0.1/action.yml
+- https://github.com/actions/setup-python/blob/v7.1.0/action.yml
+- https://github.com/actions/setup-node/blob/v7.1.0/action.yml
+- https://github.com/actions/cache/blob/v5.0.1/action.yml
+- https://github.com/actions/upload-artifact/blob/v7.0.2/action.yml
+
+Only F.R.I.D.A.Y. 2.0 development workflows were updated. The legacy `.github/workflows/sniper.yml` and production `main` branch were deliberately left untouched. Therefore this attestation does not claim that the legacy live workflow has been upgraded.
+
+Verification:
+- Development core CI push and PR checks succeeded with 312 tests.
+- Official news archive workflow succeeded after action upgrades.
+- Read-only preview scanner succeeded after action upgrades.
+- The preview workflow's first upgraded run exposed a missing empty position-journal cache file; an initialization step was added. The subsequent scanner run succeeded with no cache-save warning and no Node.js 20 deprecation warning.
+- Historical backtest workflow run `52959500165` was still in progress at the time of this note; its completion is not claimed here.
+
+**Boundary:** This verifies development CI compatibility on the current GitHub-hosted runner. It does not change any strategy parameter, authorize production use, or approve live trading.
