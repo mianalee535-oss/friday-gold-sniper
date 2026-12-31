@@ -165,7 +165,11 @@ def risk_gate(direction: str, entry: float, stop: float, target1: float,
     if direction not in ("BUY", "SELL"):
         return Decision("SKIP", "NO TRADE", "Invalid direction")
     values = (entry, stop, target1, atr_value, max_stop_points, target2_rr)
-    if not all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in values):
+    if not all(
+        isinstance(x, (int, float)) and not isinstance(x, bool)
+        and x == x and abs(x) != float("inf")
+        for x in values
+    ):
         return Decision("SKIP", "NO TRADE", "Missing or invalid numeric input")
     if atr_value <= 0 or max_stop_points <= 0 or target2_rr <= 1.4:
         return Decision("SKIP", "NO TRADE", "Invalid volatility or risk configuration")
