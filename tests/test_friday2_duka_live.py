@@ -61,6 +61,28 @@ class DukascopyLiveTests(unittest.TestCase):
             )
 
 
+    def test_accepts_timestamp_at_exact_future_tolerance(self):
+        now = datetime(2026, 12, 31, 0, 0, 0, 500000, tzinfo=timezone.utc)
+        self.payload["M5"][0]["timestamp"] = int(
+            (now.timestamp() + 60.25) * 1000
+        )
+        runner = Mock(return_value=subprocess.CompletedProcess(
+            ["node"], 0, json.dumps(self.payload), ""
+        ))
+        result = fetch_dukascopy_payloads(now, runner=runner)
+        self.assertEqual(len(result["M5"]), 1)
+
+    def test_rejects_timestamp_beyond_future_tolerance(self):
+        now = datetime(2026, 12, 31, 0, 0, 0, 500000, tzinfo=timezone.utc)
+        self.payload["M5"][0]["timestamp"] = int(
+            (now.timestamp() + 61.0) * 1000
+        )
+        runner = Mock(return_value=subprocess.CompletedProcess(
+            ["node"], 0, json.dumps(self.payload), ""
+        ))
+        with self.assertRaisesRegex(RuntimeError, "future candle timestamp"):
+            fetch_dukascopy_payloads(now, runner=runner)
+
     def test_rejects_future_candle_timestamp(self):
         self.payload["M5"][0]["timestamp"] = 1798761600000
         runner = Mock(return_value=subprocess.CompletedProcess(
