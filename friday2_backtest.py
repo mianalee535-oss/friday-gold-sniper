@@ -80,7 +80,9 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
                           lookahead_m5: int = 48,
                           warmup_m5: int = 120,
                           max_stop_points: float = 11.0,
-                          cost_points: float = 0.0) -> dict:
+                          cost_points: float = 0.0,
+                          decision_start_time: datetime | None = None,
+                          decision_end_time: datetime | None = None) -> dict:
     """Evaluate each M5 close using only fully closed data available then.
 
     Higher-timeframe candles are admitted only when their own close time is
@@ -96,6 +98,16 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         raise ValueError("cost_points must be a finite non-negative number")
     if set(candles_by_timeframe) != set(INTERVALS):
         raise ValueError("M5, M15 and H1 candle lists are required")
+    for label, bound in (("decision_start_time", decision_start_time),
+                         ("decision_end_time", decision_end_time)):
+        if bound is not None and (
+                not isinstance(bound, datetime) or bound.tzinfo is None
+                or bound.utcoffset() is None):
+            raise ValueError(f"{label} must be timezone-aware")
+    start_utc = decision_start_time.astimezone(timezone.utc) if decision_start_time else None
+    end_utc = decision_end_time.astimezone(timezone.utc) if decision_end_time else None
+    if start_utc and end_utc and start_utc >= end_utc:
+        raise ValueError("decision_start_time must be before decision_end_time")
     # Normalize and validate ordering once. Binary search is only correct
     # for strictly chronological candle arrays, so reject unordered inputs.
     candle_times = {
@@ -114,9 +126,13 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
     results, candidates = [], 0
     next_available_index = warmup_m5
     for index in range(warmup_m5 - 1, len(m5) - 1):
+        decision_time = candle_times["M5"][index] + timedelta(minutes=5)
+        if start_utc and decision_time < start_utc:
+            continue
+        if end_utc and decision_time >= end_utc:
+            break
         if index < next_available_index:
             continue
-        decision_time = candle_times["M5"][index] + timedelta(minutes=5)
         history = {"M5": m5[max(0, index - warmup_m5 + 1):index + 1]}
         for tf, minutes in (("M15", 15), ("H1", 60)):
             latest_closed_start = decision_time - timedelta(minutes=minutes)
@@ -286,14 +302,18 @@ def quarterly_walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]
         m5_start = bisect_left(all_times["M5"], start)
         m5_end = bisect_left(all_times["M5"], end)
         slice_start = max(0, m5_start - warmup_m5 + 1)
+        # Keep post-window M5 candles available only to the exit evaluator.
+        # Decision generation is independently bounded by start/end below;
+        # M15/H1 slicing remains close-time as-of inside walk_forward_backtest.
         fold_data = {
-            "M5": candles_by_timeframe["M5"][slice_start:m5_end],
-            "M15": candles_by_timeframe["M15"][:bisect_left(all_times["M15"], end)],
-            "H1": candles_by_timeframe["H1"][:bisect_left(all_times["H1"], end)],
+            "M5": candles_by_timeframe["M5"][slice_start:],
+            "M15": candles_by_timeframe["M15"],
+            "H1": candles_by_timeframe["H1"],
         }
         report = walk_forward_backtest(
             fold_data, lookahead_m5=lookahead_m5, warmup_m5=warmup_m5,
             max_stop_points=max_stop_points, cost_points=cost_points,
+            decision_start_time=start, decision_end_time=end,
         )
         for result in report.get("results", []):
             signal_stamp = _stamp(result["signal_time"])
@@ -303,7 +323,7 @@ def quarterly_walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]
             "fold": label,
             "window_start_utc": start.isoformat(),
             "window_end_exclusive_utc": end.isoformat(),
-            "m5_bars_including_warmup": len(fold_data["M5"]),
+            "m5_bars_available_for_exit_simulation": len(fold_data["M5"]),
             "m5_warmup_bars_before_window": m5_start - slice_start,
             "evaluation_candidates": report.get("candidate_count", 0),
             "tested_trades": report.get("tested_trades", 0),
