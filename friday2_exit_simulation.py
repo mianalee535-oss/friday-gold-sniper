@@ -66,7 +66,8 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
     target2_r = abs(target2 - entry) / risk
     # Engine candle_time is the M5 candle START; future bars cannot begin
     # until that signal candle has fully closed five minutes later.
-    previous = signal_time + timedelta(minutes=5)
+    earliest_future_start = signal_time + timedelta(minutes=5)
+    previous_bar_start = None
     events = []
     remaining = 1.0
     realized_r = 0.0
@@ -76,11 +77,11 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
         if not isinstance(candle, Candle):
             raise ValueError(f"future candle {index} must be a Candle")
         stamp = _timestamp(candle.time, f"future candle {index}.time")
-        if stamp < previous:
-            raise ValueError("future candles must start after the signal M5 candle closes and be chronological")
-        if stamp == previous and events and events[-1].get("time") == candle.time:
+        if stamp < earliest_future_start:
+            raise ValueError("future candles must start after the signal M5 candle closes")
+        if previous_bar_start is not None and stamp <= previous_bar_start:
             raise ValueError("future candles must be strictly chronological")
-        previous = stamp
+        previous_bar_start = stamp
         o = _finite_number(candle.open, f"future candle {index}.open")
         h = _finite_number(candle.high, f"future candle {index}.high")
         low = _finite_number(candle.low, f"future candle {index}.low")
