@@ -15,7 +15,7 @@ from friday2_core import analyze_twelvedata_payloads, parse_closed_candles
 from friday2_state import load_state, record_signal
 from friday2_monitor import monitor_open_positions
 from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
-from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup
+from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, detect_plan_c
 
 
 def main() -> int:
@@ -76,6 +76,8 @@ def main() -> int:
         result["plan_b_analysis"] = analyze_plan_b_setup(
             plan_a_candles, scan_time, seen_signal_ids=seen_ids
         )
+        # Plan C raw detector is reported separately until MTF/risk integration is complete.
+        result["plan_c_analysis"] = detect_plan_c(plan_a_candles["M5"])
         result["position_monitoring"] = position_monitoring
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
