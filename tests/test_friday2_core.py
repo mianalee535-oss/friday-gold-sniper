@@ -237,6 +237,18 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertTrue(result["partial_profit"])
         self.assertEqual(result["event_candle"], "tp1")
 
+    def test_monitor_position_detects_tp2_after_tp1_alert_in_same_scan(self):
+        candles = [
+            Candle("tp1", 2000, 2016, 1998, 2010),
+            Candle("tp2", 2015, 2022, 2012, 2020),
+        ]
+        result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
+        self.assertEqual(result["status"], "TP2_TOUCHED")
+        self.assertTrue(result["partial_profit"])
+        self.assertTrue(result["tp1_touched"])
+        self.assertTrue(result["tp2_touched"])
+        self.assertEqual(result["event_candle"], "tp2")
+
     def test_monitor_position_detects_stop_after_tp1_alert_in_same_scan(self):
         candles = [
             Candle("tp1", 2000, 2016, 1998, 2010),
