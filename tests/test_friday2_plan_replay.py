@@ -142,9 +142,9 @@ class PlanReplayTests(unittest.TestCase):
             ]
 
         data = {"M5": rows(5, 40), "M15": rows(15, 40), "H1": rows(60, 40)}
-        import friday2_plan_replay
-        original = friday2_plan_replay.swing_points
-        with patch("friday2_plan_replay.swing_points", wraps=original) as counted:
+        import friday2_plans
+        original = friday2_plans.swing_points
+        with patch("friday2_plans.swing_points", wraps=original) as counted:
             report = run_plan_candidate_replay(data)
         self.assertEqual(counted.call_count, 1)
         self.assertEqual(report["summaries"]["B"]["decision_count"], 40)
