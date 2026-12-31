@@ -341,8 +341,8 @@ class Friday2CoreTests(unittest.TestCase):
 
     def test_monitor_position_rejects_bad_candle_sequences(self):
         cases = [
-            [Candle("t2", 2000, 2010, 1995, 2005),
-             Candle("t1", 2005, 2015, 2000, 2010)],
+            [Candle("2026-01-01T12:05:00+00:00", 2000, 2010, 1995, 2005),
+             Candle("2026-01-01T12:00:00+00:00", 2005, 2015, 2000, 2010)],
             [Candle("t1", 2000, 2010, 1995, 2005),
              Candle("t1", 2005, 2015, 2000, 2010)],
             [Candle("t1", 2000, 2010, 1995, 2005),
