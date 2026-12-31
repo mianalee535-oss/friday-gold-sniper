@@ -870,3 +870,11 @@ No end-to-end speedup is claimed until comparable runs on identified code heads 
 The timing-export implementation and its focused test are now verified on both CI event types. Core push run [52996119892](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996119892) completed **SUCCESS** with **347 tests passed**. Matching PR run [52996122941](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996122941) also completed **SUCCESS** with **347 tests passed**. The documentation update at head `2e7c557ff689fd45a54b4c1fcd46580e8a8ea196` then passed core push run [52996208779](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996208779) and PR run [52996218492](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996218492), each with **347 tests passed**. None of these four inspected logs contained the prior npx diagnostic; its earlier source remains unidentified.
 
 The new historical workflow [52996115268](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996115268) remains in its Dukascopy download step at the time of this update. It has not yet reached plan replay or artifact upload, so no timing output is claimed. Once the run completes, the uploaded per-fold telemetry must be inspected and tied to its exact checked-out code SHA. No speedup or strategy-edge claim is made. Live trading remains **NOT APPROVED**.
+
+
+
+## 47. Attestation-document head CI verification — 2026-12-31
+
+Current documentation head `8e82c045cad670ddd2eddc34720c93d68b1532ab` passed Core CI on both events: push run [52996300480](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996300480) and PR run [52996307616](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996307616), each **SUCCESS** with **347 tests passed**. Both logs were inspected; neither contained the earlier npx diagnostic. Its historical source remains unidentified.
+
+The timing-export historical run [52996115268](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996115268) remains in the Dukascopy download step. No Plan A/B/C replay timings or uploaded artifact are available yet. Do not infer that the optimized implementation has passed an end-to-end benchmark from unit-test success alone. Live trading remains **NOT APPROVED**.
