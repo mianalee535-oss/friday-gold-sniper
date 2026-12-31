@@ -369,3 +369,24 @@ Verification:
 5. Re-run walk-forward and out-of-sample tests with the attested cost model; retain data provenance, sample-size and sensitivity reporting.
 
 No broker-specific cost or execution setting is enabled by this review.
+
+
+## 19. Historical archive ingestion and coverage-gate review — 2026-12-31
+
+**Code reviewed:** `friday2_duka_import.py`, `friday2_replay_data.py`, `friday2_duka_live.py`, and `.github/workflows/friday2-history-backtest.yml` on `friday-2.0-dev`.
+
+**Verified safeguards:**
+- The archive importer rejects malformed rows, invalid/non-finite/non-positive OHLC values, inconsistent OHLC ranges, timezone-naive string timestamps, duplicate timestamps, and empty timeframe downloads. It normalizes timestamps to UTC and sorts converted rows chronologically.
+- The replay loader requires schema version 1, explicit XAUUSD instrument identity, exactly M5/M15/H1/H4, per-timeframe source ID, declared price side and interval, non-empty candle arrays, valid UTC-aware timestamps, valid OHLC, and strict chronological uniqueness. It does not repair, sort, fill gaps or infer sessions.
+- The live read-only adapter rejects malformed/empty timeframe payloads, invalid/future timestamps, duplicate timestamps and invalid OHLC. It does not itself establish provider uptime or broker equivalence.
+- The history workflow downloads Dukascopy-node 1.52.0 BID candles for four intervals and stores explicit source/side metadata in the replay archive. Its coverage gate checks the requested range against the first/last M5 date and verifies that every requested calendar month has at least one M5 row. The replay loader separately validates all four series structurally and reports observed spacing/gaps.
+
+**Coverage limitation identified:**
+- The workflow's explicit range/month-presence gate is M5-only. It does not require each of M15/H1/H4 independently to span the full requested interval, nor does it define expected active-session bar counts or classify gaps against an authoritative Dukascopy XAUUSD trading calendar.
+- Month presence is not continuous coverage. A dataset can pass this check while still containing missing intraday or multi-day intervals. The coverage auditor reports observed gaps/irregular spacing, but without an independently attested provider session calendar it cannot determine whether a gap is a legitimate closure or missing data.
+- The `source_id` is caller-supplied archive metadata; it records the claimed downloader/version/symbol/side but is not a cryptographic provider attestation or independent proof that the downloaded payload was not altered.
+- The reviewed workflow records BID-only history. ASK-side spread, quote pairing, broker-specific price equivalence and execution remain unavailable.
+
+**Attestation decision:** Parser-level integrity safeguards are verified by code review and the existing CI tests, but historical archive coverage is **PARTIAL / NOT SESSION-ATTESTED**. Do not describe monthly presence as gap-free history, do not infer market closures, and do not treat source metadata as proof of immutable provider provenance. Before using the archive for stronger validation, independently establish the provider's instrument/session calendar, preserve original download artifacts and checksums, and validate interval coverage against that calendar for all four timeframes.
+
+No parser, trading gate, session threshold, provider setting or broker-specific execution setting was changed by this review. `live_trading_approved=false` remains unchanged.
