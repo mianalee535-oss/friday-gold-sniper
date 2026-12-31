@@ -13,11 +13,15 @@ def assess_global_risk(
     news_status: str = "UNAVAILABLE",
     news_checked_at: Optional[str] = None,
     max_news_age_minutes: float = 30.0,
+    news_coverage_attested: bool = False,
 ) -> dict:
     """Return CLEAR only when session is OPEN and fresh news status is CLEAR."""
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         return {"status": "UNAVAILABLE", "allow_new_entries": False,
                 "reason": "Timezone-aware scan time required"}
+    if not isinstance(news_coverage_attested, bool):
+        return {"status": "UNAVAILABLE", "allow_new_entries": False,
+                "reason": "News coverage attestation flag must be boolean"}
     if session_status not in ("OPEN", "CLOSED", "UNAVAILABLE"):
         return {"status": "UNAVAILABLE", "allow_new_entries": False,
                 "reason": "Invalid session status"}
@@ -36,6 +40,9 @@ def assess_global_risk(
                 "allow_new_entries": False,
                 "reason": "Trading session is closed" if session_status == "CLOSED"
                 else "Verified trading-session status is unavailable"}
+    if not news_coverage_attested:
+        return {"status": "UNAVAILABLE", "allow_new_entries": False,
+                "reason": "Economic-news source coverage is not independently attested"}
     if news_status != "CLEAR":
         return {"status": "BLOCKED" if news_status == "BLOCKED" else "UNAVAILABLE",
                 "allow_new_entries": False,
