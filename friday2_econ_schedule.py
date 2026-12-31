@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import html
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 
 class ScheduleUnavailable(ValueError):
@@ -38,6 +39,46 @@ def _unique(events: list[dict], source_id: str) -> list[dict]:
             raise ScheduleUnavailable(source_id + " contains duplicate event identities")
         seen.add(key)
     return events
+
+
+_CENSUS_EASTERN_ATTESTATIONS = {
+    "U.S. International Trade in Goods and Services": {
+        "expected_time": "08:30",
+        "evidence_url": "https://www.census.gov/foreign-trade/schedule.html",
+        "scope": "FT900 U.S. International Trade in Goods and Services releases; all releases at 8:30am Eastern",
+    },
+    "Advance Economic Indicators Report (International Trade, Retail, & Wholesale)": {
+        "expected_time": "08:30",
+        "evidence_url": "https://www.census.gov/foreign-trade/schedule.html",
+        "scope": "Advance Economic Indicators releases; all releases at 8:30am Eastern",
+    },
+    "Preliminary U.S. Imports for Consumption of Steel Products": {
+        "expected_time": "10:00",
+        "evidence_url": "https://www.census.gov/foreign-trade/schedule.html",
+        "scope": "FT900a preliminary steel imports releases; all releases at 10:00am Eastern",
+    },
+}
+
+
+def _census_timezone_attestation(title: str, local_dt: datetime) -> dict | None:
+    """Attest Eastern time only for exact Census release families covered by official schedules."""
+    rule = _CENSUS_EASTERN_ATTESTATIONS.get(title)
+    if rule is None:
+        return None
+    if local_dt.strftime("%H:%M") != rule["expected_time"]:
+        raise ScheduleUnavailable("Census release time conflicts with its official timezone attestation")
+    zone = ZoneInfo("America/New_York")
+    aware = local_dt.replace(tzinfo=zone)
+    round_trip = aware.astimezone(timezone.utc).astimezone(zone)
+    if round_trip.replace(tzinfo=None) != local_dt:
+        raise ScheduleUnavailable("Census Eastern release time is invalid at timezone transition")
+    return {
+        "timezone": "America/New_York",
+        "timestamp": int(aware.timestamp()),
+        "time_basis": "OFFICIAL_SOURCE_EASTERN_TIME",
+        "evidence_url": rule["evidence_url"],
+        "scope": rule["scope"],
+    }
 
 
 def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
@@ -126,15 +167,18 @@ def parse_census_schedule(raw: bytes, source_url: str) -> list[dict]:
             if parsed_display.strftime("%H:%M") != local_dt.strftime("%H:%M"):
                 raise ScheduleUnavailable("Census display time conflicts with sort key")
         period = _clean(cells[3][1]) if len(cells) > 3 else None
+        timezone_attestation = _census_timezone_attestation(title, local_dt)
         events.append({
             "source_id": "census_schedule_2027",
             "source_url": source_url,
             "title": title,
             "date": local_dt.date().isoformat(),
             "local_time": local_dt.strftime("%H:%M"),
-            "timezone": None,
-            "timestamp": None,
+            "timezone": timezone_attestation["timezone"] if timezone_attestation else None,
+            "timestamp": timezone_attestation["timestamp"] if timezone_attestation else None,
             "period_covered": period or None,
-            "time_basis": "SOURCE_LOCAL_TIMEZONE_UNSPECIFIED",
+            "time_basis": (timezone_attestation["time_basis"] if timezone_attestation
+                           else "SOURCE_LOCAL_TIMEZONE_UNSPECIFIED"),
+            "timezone_attestation": timezone_attestation,
         })
     return _unique(events, "Census schedule")
