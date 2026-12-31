@@ -10,6 +10,7 @@ on:
       - "friday2_backtest.py"
       - "friday2_duka_import.py"
       - "friday2_replay_data.py"
+      - "friday2_replay.py"
       - "friday2_integrated_replay_cli.py"
   workflow_dispatch:
     inputs:
