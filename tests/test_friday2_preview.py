@@ -1,4 +1,7 @@
 """Unit tests for the read-only Dukascopy preview runner."""
+import contextlib
+import io
+import json
 import os
 import subprocess
 import unittest
@@ -11,18 +14,26 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads", return_value={
-        "M5": [{"datetime": "2026-12-31T00:00:00+00:00"}],
-        "M15": [{"datetime": "2026-12-31T00:00:00+00:00"}],
-        "H1": [{"datetime": "2026-12-31T00:00:00+00:00"}],
+        "M5": [{"datetime": "2026-12-31T00:00:00+00:00",
+                "open": 2000, "high": 2002, "low": 1999, "close": 2001}],
+        "M15": [{"datetime": "2026-12-31T00:00:00+00:00",
+                 "open": 2000, "high": 2002, "low": 1999, "close": 2001}],
+        "H1": [{"datetime": "2026-12-31T00:00:00+00:00",
+                "open": 2000, "high": 2002, "low": 1999, "close": 2001}],
     })
     @patch("friday2_preview.analyze_twelvedata_payloads",
            return_value={"status": "WAIT", "reason": "No confirmed setup"})
     @patch("friday2_preview.record_signal")
     def test_wait_is_successful_and_requires_no_api_key(
             self, record, analyze, fetch, load):
-        self.assertEqual(friday2_preview.main(), 0)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(friday2_preview.main(), 0)
         record.assert_not_called()
         fetch.assert_called_once_with()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["market_data"]["M5"]["raw_candles"], 1)
+        self.assertEqual(result["market_data"]["M5"]["closed_candles"], 1)
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
