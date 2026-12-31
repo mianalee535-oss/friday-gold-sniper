@@ -230,3 +230,13 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - Remaining evidence gaps: no full, provenance-verified integrated replay archive has yet been supplied and run; historical session/news snapshots remain unavailable; broker BID/ASK and cost/fill assumptions remain unattested; strategy thresholds and partial fraction remain uncalibrated.
 
 **Decision:** This code increment is CI-verified for the tested fixtures only. It is not a strategy validation, not broker-execution validation, and does not change `live_trading_approved=false`.
+
+
+## 12. Exit replay M5 coverage gate — 2026-12-31
+
+- Updated `friday2_exit_simulation.py` to require exact five-minute continuity from the signal candle close through the supplied future M5 bars.
+- A missing first bar or any later gap returns `UNAVAILABLE` with gap endpoints and elapsed minutes. It is not classified as OPEN, STOP or TP2 across an unknown interval.
+- If TP1 was reached before a gap, realized diagnostic R and remaining fraction are retained, but final outcome stays UNAVAILABLE.
+- No weekend, holiday or daily-session closure is inferred. Without an attested provider/broker calendar, even a legitimate market closure is conservatively treated as an unresolved gap.
+- Added tests for an immediate post-signal gap and a gap after TP1. CI must pass on the final commit before this change is marked verified.
+- This is a replay-data integrity safeguard only. It does not attest the historical archive, establish execution prices/costs, calibrate the 0.50 partial fraction, or approve live trading.
