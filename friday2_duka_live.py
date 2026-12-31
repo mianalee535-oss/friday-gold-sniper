@@ -25,8 +25,7 @@ def fetch_dukascopy_payloads(now: datetime | None = None,
     if not isinstance(payload, dict):
         raise RuntimeError("Dukascopy response must be an object")
     result = {}
-    seen_timestamps = {}
-    for label in ("M5", "M15", "H1"):
+    for label in ("M5", "M15", "H1", "H4"):
         rows = payload.get(label)
         if not isinstance(rows, list) or not rows:
             raise RuntimeError(f"Dukascopy {label} returned no candles")
@@ -43,8 +42,6 @@ def fetch_dukascopy_payloads(now: datetime | None = None,
                 )
             except (OverflowError, OSError, ValueError) as exc:
                 raise RuntimeError(f"Dukascopy {label} contains an out-of-range timestamp") from exc
-            # Provider candle starts cannot be materially in the future. A
-            # one-minute tolerance allows small runner/provider clock skew.
             if candle_time > now.astimezone(timezone.utc) + timedelta(minutes=1):
                 raise RuntimeError(f"Dukascopy {label} contains a future candle timestamp")
             candle = {"datetime": candle_time.isoformat()}
