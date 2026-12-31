@@ -77,7 +77,12 @@ def main() -> int:
             "CANDIDATE", "WAIT", "DUPLICATE", "EXPIRED", "REJECTED", "SKIP"
         } else 1
     except (subprocess.SubprocessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
-        print(json.dumps({"status": "WAIT", "reason": str(exc)}, indent=2))
+        # Operational failures must never look like a normal no-setup WAIT.
+        print(json.dumps({
+            "status": "ERROR",
+            "error_type": type(exc).__name__,
+            "reason": str(exc),
+        }, indent=2))
         return 1
 
 
