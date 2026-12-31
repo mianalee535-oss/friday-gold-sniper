@@ -1,0 +1,136 @@
+"""Limited-field parsers for official BEA and Census schedule snapshots.
+
+Times are retained as source-local wall times because the archived pages do not
+establish a timezone contract. No UTC timestamp, impact rating, or trade clearance
+is inferred.
+"""
+from __future__ import annotations
+
+import html
+import re
+from datetime import datetime
+
+
+class ScheduleUnavailable(ValueError):
+    """An official schedule snapshot cannot be safely parsed."""
+
+
+_TAG = re.compile(r"<[^>]+>")
+
+
+def _clean(value: str) -> str:
+    return re.sub(r"\\s+", " ", html.unescape(_TAG.sub(" ", value))).strip()
+
+
+def _rows(source: str):
+    for row in re.findall(r"<tr\\b[^>]*>(.*?)</tr\\s*>", source, flags=re.I | re.S):
+        cells = re.findall(r"<td\\b([^>]*)>(.*?)</td\\s*>", row, flags=re.I | re.S)
+        yield cells
+
+
+def _unique(events: list[dict], source_id: str) -> list[dict]:
+    if not events:
+        raise ScheduleUnavailable(source_id + " contains no supported schedule rows")
+    seen = set()
+    for event in events:
+        key = (event["title"], event["date"], event["local_time"])
+        if key in seen:
+            raise ScheduleUnavailable(source_id + " contains duplicate event identities")
+        seen.add(key)
+    return events
+
+
+def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
+    """Parse BEA's release-schedule table without inventing a timezone."""
+    if not isinstance(raw, bytes) or not raw or len(raw) > 8_000_000:
+        raise ScheduleUnavailable("BEA snapshot missing or exceeds size limit")
+    try:
+        source = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ScheduleUnavailable("BEA snapshot is not UTF-8") from exc
+    year_match = re.search(r"Year\\s+(20\\d{2})", source, flags=re.I)
+    if not year_match:
+        raise ScheduleUnavailable("BEA schedule year header unavailable")
+    year = int(year_match.group(1))
+    events = []
+    for cells in _rows(source):
+        date_cell = next((body for attrs, body in cells
+                          if "scheduled-date" in attrs.lower()), None)
+        title_cell = next((body for attrs, body in cells
+                           if "release-title" in attrs.lower()), None)
+        if date_cell is None or title_cell is None:
+            continue
+        date_text = _clean(re.search(r"<div\\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
+                                     date_cell, flags=re.I | re.S).group(1)
+                           if re.search(r"<div\\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
+                                        date_cell, flags=re.I | re.S) else "")
+        title = _clean(title_cell)
+        if not date_text or not title:
+            raise ScheduleUnavailable("BEA row missing release date or title")
+        try:
+            date_value = datetime.strptime(date_text + " " + str(year), "%B %d %Y").date()
+        except ValueError as exc:
+            raise ScheduleUnavailable("Unsupported BEA release date format") from exc
+        time_match = re.search(r"<small\\b[^>]*>(.*?)</small>", date_cell, flags=re.I | re.S)
+        local_time = _clean(time_match.group(1)) if time_match else None
+        if local_time:
+            try:
+                datetime.strptime(local_time, "%I:%M %p")
+            except ValueError as exc:
+                raise ScheduleUnavailable("Unsupported BEA local time format") from exc
+        events.append({
+            "source_id": "bea_schedule_2027",
+            "source_url": source_url,
+            "title": title,
+            "date": date_value.isoformat(),
+            "local_time": local_time,
+            "timezone": None,
+            "timestamp": None,
+            "time_basis": "SOURCE_LOCAL_TIMEZONE_UNSPECIFIED",
+        })
+    return _unique(events, "BEA schedule")
+
+
+def parse_census_schedule(raw: bytes, source_url: str) -> list[dict]:
+    """Parse Census list-view rows; sort keys provide date/time but no timezone."""
+    if not isinstance(raw, bytes) or not raw or len(raw) > 8_000_000:
+        raise ScheduleUnavailable("Census snapshot missing or exceeds size limit")
+    try:
+        source = raw.decode("iso-8859-1")
+    except UnicodeDecodeError as exc:
+        raise ScheduleUnavailable("Census snapshot cannot be decoded") from exc
+    events = []
+    for cells in _rows(source):
+        if len(cells) < 3:
+            continue
+        title = _clean(cells[0][1])
+        date_attrs, date_body = cells[1]
+        key_match = re.search(r"sorttable_customkey=[\"'](\\d{12})[\"']",
+                              date_attrs, flags=re.I)
+        if not title or not key_match:
+            continue
+        try:
+            local_dt = datetime.strptime(key_match.group(1), "%Y%m%d%H%M")
+        except ValueError as exc:
+            raise ScheduleUnavailable("Invalid Census release sort key") from exc
+        display_time = _clean(cells[2][1])
+        if display_time:
+            try:
+                parsed_display = datetime.strptime(display_time, "%I:%M %p").time()
+            except ValueError as exc:
+                raise ScheduleUnavailable("Unsupported Census local time format") from exc
+            if parsed_display.strftime("%H:%M") != local_dt.strftime("%H:%M"):
+                raise ScheduleUnavailable("Census display time conflicts with sort key")
+        period = _clean(cells[3][1]) if len(cells) > 3 else None
+        events.append({
+            "source_id": "census_schedule_2027",
+            "source_url": source_url,
+            "title": title,
+            "date": local_dt.date().isoformat(),
+            "local_time": local_dt.strftime("%H:%M"),
+            "timezone": None,
+            "timestamp": None,
+            "period_covered": period or None,
+            "time_basis": "SOURCE_LOCAL_TIMEZONE_UNSPECIFIED",
+        })
+    return _unique(events, "Census schedule")
