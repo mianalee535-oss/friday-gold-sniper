@@ -6,7 +6,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from friday2_core import Candle
-from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, analyze_plan_c_setup
+from friday2_plans import (
+    _REPLAY_VALIDATION_TOKEN,
+    analyze_plan_a_setup,
+    analyze_plan_b_setup,
+    analyze_plan_c_setup,
+)
 
 
 TIMEFRAME_MINUTES = {"M5": 5, "M15": 15, "H1": 60}
@@ -32,6 +37,15 @@ def _validated_series(rows: list[Candle]) -> list[datetime]:
         if not isinstance(candle, Candle):
             raise ValueError("Input contains a non-Candle row")
         stamp = _stamp(candle.time)
+        values = (candle.open, candle.high, candle.low, candle.close)
+        if not all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                   and value == value and abs(value) != float("inf") and value > 0
+                   for value in values):
+            raise ValueError("Input candle contains invalid OHLC values")
+        if (candle.low > min(candle.open, candle.close)
+                or candle.high < max(candle.open, candle.close)
+                or candle.low > candle.high):
+            raise ValueError("Input candle contains inconsistent OHLC values")
         if previous is not None and stamp <= previous:
             raise ValueError("Input candles must be strictly chronological and unique")
         stamps.append(stamp)
@@ -95,7 +109,8 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
             stop = bisect_right(stamps_by_tf[tf], cutoff)
             sliced[tf] = candles_by_timeframe[tf][:stop]
         for plan, analyzer in PLAN_ANALYZERS.items():
-            result = analyzer(sliced, decision_time)
+            result = analyzer(sliced, decision_time,
+                              _validation_token=_REPLAY_VALIDATION_TOKEN)
             if not isinstance(result, dict):
                 result = {"status": "INVALID_RESULT", "reason": "Analyzer returned non-dict"}
             ledgers[plan].append({
