@@ -75,5 +75,53 @@ class AsOfReplayTests(unittest.TestCase):
         self.assertIsNone(report["gaps"][0]["missing_interval_slots"])
 
 
+    def test_timeline_calls_evaluator_once_per_m5_close_with_asof_slices(self):
+        from friday2_replay import replay_decision_timeline
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        m5 = candles(start, 4, 5)
+        m15 = candles(start, 2, 15)
+        seen = []
+        def evaluator(decision_time, data):
+            seen.append((decision_time, len(data["M5"]), len(data["M15"])))
+            return {"status": "WAIT"}
+        out = replay_decision_timeline({"M5": m5, "M15": m15}, evaluator)
+        self.assertEqual(len(out), 4)
+        self.assertEqual([x[1] for x in seen], [1, 2, 3, 4])
+        self.assertEqual([x[2] for x in seen], [0, 0, 1, 1])
+
+    def test_timeline_never_exposes_future_candles_to_evaluator(self):
+        from friday2_replay import replay_decision_timeline
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        m5 = candles(start, 5, 5)
+        observed = []
+        def evaluator(decision_time, data):
+            observed.append(all(
+                datetime.fromisoformat(c.time) + timedelta(minutes=5) <= decision_time
+                for c in data["M5"]
+            ))
+            return {"status": "WAIT"}
+        replay_decision_timeline({"M5": m5}, evaluator)
+        self.assertTrue(all(observed))
+
+    def test_timeline_filters_decision_time_bounds(self):
+        from friday2_replay import replay_decision_timeline
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        m5 = candles(start, 5, 5)
+        out = replay_decision_timeline(
+            {"M5": m5}, lambda _now, _data: {"status": "WAIT"},
+            start_time=start + timedelta(minutes=10),
+            end_time=start + timedelta(minutes=20),
+        )
+        self.assertEqual(len(out), 3)
+        self.assertEqual(out[0]["decision_time"], (start + timedelta(minutes=10)).isoformat())
+
+    def test_timeline_rejects_non_dict_evaluator_output(self):
+        from friday2_replay import replay_decision_timeline
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "return a dict"):
+            replay_decision_timeline({"M5": candles(start, 1, 5)},
+                                     lambda _now, _data: None)
+
+
 if __name__ == "__main__":
     unittest.main()
