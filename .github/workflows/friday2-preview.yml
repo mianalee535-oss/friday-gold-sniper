@@ -52,7 +52,7 @@ jobs:
         env:
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
           FRIDAY2_STATE_PATH: .friday2_signal_history.json
-        run: python friday2_preview.py | tee friday2-result.json
+        run: set -o pipefail; python friday2_preview.py | tee friday2-result.json
 
       - name: Save signal history
         if: always()
