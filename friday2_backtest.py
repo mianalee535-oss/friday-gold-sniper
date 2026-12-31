@@ -247,6 +247,90 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
     return summary
 
 
+
+def quarterly_walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
+                                    year: int = 2026,
+                                    lookahead_m5: int = 48,
+                                    warmup_m5: int = 120,
+                                    max_stop_points: float = 11.0,
+                                    cost_points: float = 0.0) -> dict:
+    """Run four fixed-parameter chronological quarter holdouts.
+
+    Each quarter is evaluated only inside its own date window. M5 warmup
+    candles may precede the quarter, while no timeframe may contain candles
+    at or beyond that quarter's exclusive end. No parameter fitting occurs.
+    """
+    if not isinstance(year, int) or isinstance(year, bool) or year < 1970 or year > 9998:
+        raise ValueError("year must be an integer from 1970 through 9998")
+    if not isinstance(warmup_m5, int) or isinstance(warmup_m5, bool) or warmup_m5 < 21:
+        raise ValueError("warmup_m5 must be an integer >= 21")
+    if not isinstance(lookahead_m5, int) or isinstance(lookahead_m5, bool) or lookahead_m5 < 1:
+        raise ValueError("lookahead_m5 must be a positive integer")
+    if set(candles_by_timeframe) != set(INTERVALS):
+        raise ValueError("M5, M15 and H1 candle lists are required")
+
+    all_times = {
+        tf: [_stamp(c.time) for c in candles_by_timeframe[tf]]
+        for tf in INTERVALS
+    }
+    for tf, stamps in all_times.items():
+        if any(a >= b for a, b in zip(stamps, stamps[1:])):
+            raise ValueError(f"{tf} candles must be strictly chronological")
+
+    fold_specs = (("Q1", 1, 4), ("Q2", 4, 7), ("Q3", 7, 10), ("Q4", 10, 13))
+    folds = []
+    for label, start_month, end_month in fold_specs:
+        start = datetime(year, start_month, 1, tzinfo=timezone.utc)
+        end = (datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+               if end_month == 13 else datetime(year, end_month, 1, tzinfo=timezone.utc))
+        m5_start = bisect_left(all_times["M5"], start)
+        m5_end = bisect_left(all_times["M5"], end)
+        slice_start = max(0, m5_start - warmup_m5 + 1)
+        fold_data = {
+            "M5": candles_by_timeframe["M5"][slice_start:m5_end],
+            "M15": candles_by_timeframe["M15"][:bisect_left(all_times["M15"], end)],
+            "H1": candles_by_timeframe["H1"][:bisect_left(all_times["H1"], end)],
+        }
+        report = walk_forward_backtest(
+            fold_data, lookahead_m5=lookahead_m5, warmup_m5=warmup_m5,
+            max_stop_points=max_stop_points, cost_points=cost_points,
+        )
+        for result in report.get("results", []):
+            signal_stamp = _stamp(result["signal_time"])
+            if not start <= signal_stamp < end:
+                raise ValueError(f"{label} produced a signal outside its evaluation window")
+        folds.append({
+            "fold": label,
+            "window_start_utc": start.isoformat(),
+            "window_end_exclusive_utc": end.isoformat(),
+            "m5_bars_including_warmup": len(fold_data["M5"]),
+            "m5_warmup_bars_before_window": m5_start - slice_start,
+            "evaluation_candidates": report.get("candidate_count", 0),
+            "tested_trades": report.get("tested_trades", 0),
+            "closed_trades": report.get("closed_trades", 0),
+            "open_or_unresolved": report.get("open_or_unresolved", 0),
+            "win_rate_pct": report.get("win_rate_pct"),
+            "expectancy_r": report.get("expectancy_r"),
+            "total_r": report.get("total_r"),
+            "max_drawdown_r": report.get("max_drawdown_r"),
+            "sample_size_assessment": report.get("sample_size_assessment"),
+            "strategy_assessment": report.get("strategy_assessment"),
+            "cost_sensitivity": report.get("cost_sensitivity", []),
+        })
+    return {
+        "year": year,
+        "method": "four chronological quarter holdouts; fixed parameters; no in-sample tuning; each fold excludes future candles",
+        "parameters": {
+            "lookahead_m5": lookahead_m5,
+            "warmup_m5": warmup_m5,
+            "max_stop_points": max_stop_points,
+            "assumed_round_trip_cost_points": cost_points,
+        },
+        "folds": folds,
+        "live_trading_approved": False,
+        "interpretation": "Research diagnostics only. Small fold samples are inconclusive; BID-only data and unverified execution costs do not establish broker performance.",
+    }
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", help="JSON file with M5, M15 and H1 raw candle arrays")
@@ -264,6 +348,12 @@ def main() -> int:
             candles, lookahead_m5=args.lookahead_m5, warmup_m5=args.warmup_m5,
             cost_points=args.cost_points,
         )
+        if args.quarterly_report:
+            folds = quarterly_walk_forward_backtest(
+                candles, year=args.fold_year, lookahead_m5=args.lookahead_m5,
+                warmup_m5=args.warmup_m5, cost_points=args.cost_points,
+            )
+            Path(args.quarterly_report).write_text(json.dumps(folds, indent=2), encoding="utf-8")
         print(json.dumps(report, indent=2))
         return 0
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
