@@ -39,6 +39,16 @@ class Friday2CoreTests(unittest.TestCase):
                 "high": 2001, "low": 1999, "close": 2000}]
         self.assertEqual(parse_closed_candles(raw, now, 15), [])
 
+    def test_parse_rejects_boolean_ohlc_prices(self):
+        now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+        for key in ("open", "high", "low", "close"):
+            row = {"datetime": "2026-01-01T12:00:00Z",
+                   "open": 2000, "high": 2001,
+                   "low": 1999, "close": 2000}
+            row[key] = True
+            with self.subTest(field=key):
+                self.assertEqual(parse_closed_candles([row], now, 15), [])
+
     def test_parse_rejects_invalid_interval(self):
         now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
         for interval in (0, -5, 1.5, True):
