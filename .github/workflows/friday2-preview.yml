@@ -13,6 +13,7 @@ on:
       - "friday2_positions.py"
       - "friday2_monitor.py"
       - "friday2_timeframes.py"
+      - "friday2_plans.py"
       - ".github/workflows/friday2-preview.yml"
 
 permissions:
