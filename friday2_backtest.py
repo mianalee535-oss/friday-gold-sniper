@@ -190,10 +190,29 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
             "max_drawdown_r": scenario_summary.get("max_drawdown_r"),
         })
 
+    # Calendar breakdowns expose regime drift without changing or tuning
+    # the strategy. Labels are derived from the actual signal timestamp.
+    month_groups = {}
+    weekday_groups = {}
+    for item in results:
+        signal_stamp = _stamp(item["signal_time"])
+        month_groups.setdefault(signal_stamp.strftime("%Y-%m"), []).append(item)
+        weekday_groups.setdefault(signal_stamp.strftime("%A"), []).append(item)
+    performance_by_month = {
+        label: summarize_backtest_results(items)
+        for label, items in sorted(month_groups.items())
+    }
+    performance_by_weekday_utc = {
+        label: summarize_backtest_results(items)
+        for label, items in sorted(weekday_groups.items())
+    }
+
     summary.update({
         "performance_by_trigger": grouped_performance("trigger_kind"),
         "cost_sensitivity": cost_sensitivity,
         "performance_by_utc_hour": grouped_performance("signal_hour_utc"),
+        "performance_by_month": performance_by_month,
+        "performance_by_weekday_utc": performance_by_weekday_utc,
         "candidate_count": candidates,
         "tested_trades": len(results),
         "open_or_unresolved": sum(1 for item in results if item["status"] == "OPEN"),
