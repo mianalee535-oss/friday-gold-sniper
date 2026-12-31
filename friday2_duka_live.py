@@ -14,10 +14,19 @@ def fetch_dukascopy_payloads(now: datetime | None = None,
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
     script = Path(__file__).with_name("friday2_duka_live.mjs")
-    completed = runner(
-        ["node", str(script)], check=True, capture_output=True,
-        text=True, timeout=240,
-    )
+    try:
+        completed = runner(
+            ["node", str(script)], check=True, capture_output=True,
+            text=True, timeout=240,
+        )
+    except subprocess.CalledProcessError as exc:
+        # Preserve the provider's diagnostic instead of hiding it behind
+        # CalledProcessError's generic "returned non-zero exit status" text.
+        detail = (exc.stderr or exc.stdout or "").strip()
+        detail = detail[-1200:] if detail else "No stderr/stdout was provided"
+        raise RuntimeError(
+            f"Dukascopy Node client failed (exit {exc.returncode}): {detail}"
+        ) from exc
     try:
         payload = json.loads(completed.stdout)
     except (TypeError, json.JSONDecodeError) as exc:
