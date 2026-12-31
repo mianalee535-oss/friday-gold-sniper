@@ -183,10 +183,10 @@ The same per-timeframe object is required for M15, H1 and H4, with matching inte
 
 ## 16. Fixed-parameter quarterly holdout diagnostics — 2026-12-31
 
-Added an optional quarterly diagnostic alongside the annual baseline backtest. The runner divides the requested year into Q1, Q2, Q3 and Q4. Each fold includes pre-window M5 warm-up candles but evaluates signals only inside its own quarter, truncates all M5/M15/H1 inputs before the exclusive quarter end, and rejects any returned signal outside the fold. Parameters remain fixed; there is no in-sample tuning or threshold selection.
+Added an optional quarterly diagnostic alongside the annual baseline backtest. The runner divides the requested year into Q1, Q2, Q3 and Q4. Each fold includes pre-window M5 warm-up candles and evaluates signals only inside its own quarter. Future M5 bars remain available to the exit simulator after a signal is frozen, while detector histories remain strictly as-of and the decision window ends at the quarter boundary. Returned signals outside the fold are rejected. Parameters remain fixed; there is no in-sample tuning or threshold selection.
 
 The report includes each fold's candidate/tested/closed/open counts, win rate, expectancy, total R, drawdown, sample-size assessment and the existing hypothetical cost grid. This is a chronology/leakage diagnostic, not proof of strategy robustness. The four folds use the same historical dataset and strategy parameters; no independent provider/broker evidence is added.
 
-**Verification:** Three new tests cover Q1–Q4 boundaries, warm-up history, future-candle exclusion, out-of-window signal rejection and invalid years. Core CI passed 264 tests on commit `7e4f1a3e297def4b057f6ae2f37784322f6abb01`. The first real-data quarterly report is pending the historical workflow run.
+**Verification:** Tests cover Q1–Q4 boundaries, warm-up history, decision-window exclusion, post-window exit candles, out-of-window signal rejection and invalid years. Core CI passed 269 tests on commit `f51c1be8dfa66f5ae23a684ec739f986b0c19ca3`. The corrected real-data quarterly report is pending the historical workflow run.
 
 **Safety boundary:** BID-only Dukascopy bars, unverified costs, unavailable historical session/news snapshots and unattested thresholds remain blockers. All outputs remain research diagnostics; `live_trading_approved=false`.
