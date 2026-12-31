@@ -62,7 +62,7 @@ class AuditLedgerTests(unittest.TestCase):
                                {"github_run_id": "789", "github_run_attempt": "1"})
             saved = json.loads(path.read_text(encoding="utf-8"))
             saved["scan"]["reason"] = "tampered"
-            path.write_text(json.dumps(saved) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(saved) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "integrity check failed"):
                 append_scan_record(path, {"status": "NO_TRADE"},
                                    {"github_run_id": "790", "github_run_attempt": "1"})
