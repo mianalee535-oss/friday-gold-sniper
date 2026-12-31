@@ -45,7 +45,7 @@ class PlanReplayTests(unittest.TestCase):
         observed = {"A": [], "B": [], "C": []}
 
         def analyzer(plan):
-            def run(sliced, now):
+            def run(sliced, now, **kwargs):
                 observed[plan].append((now, {
                     tf: [datetime.fromisoformat(c.time) + timedelta(
                         minutes={"M5": 5, "M15": 15, "H1": 60}[tf]
@@ -97,7 +97,7 @@ class PlanReplayTests(unittest.TestCase):
             "H1": [],
         }
         with patch("friday2_plan_replay.PLAN_ANALYZERS", {
-            plan: (lambda sliced, now: {"status": "WAIT", "reason": "fixture"})
+            plan: (lambda sliced, now, **kwargs: {"status": "WAIT", "reason": "fixture"})
             for plan in "ABC"
         }):
             report = run_plan_candidate_replay(
@@ -109,6 +109,34 @@ class PlanReplayTests(unittest.TestCase):
                 report["ledgers"][plan][0]["decision_time"],
                 (start + timedelta(minutes=5)).isoformat(),
             )
+
+    def test_replay_rejects_invalid_ohlc_during_single_archive_validation(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        bad = Candle(start.isoformat(), 100, 99, 98, 100)
+        good = Candle((start + timedelta(minutes=5)).isoformat(), 100, 101, 99, 100)
+        with self.assertRaisesRegex(ValueError, "inconsistent OHLC"):
+            run_plan_candidate_replay({
+                "M5": [good, bad],
+                "M15": [good, Candle((start + timedelta(minutes=15)).isoformat(), 100, 101, 99, 100)],
+                "H1": [good, Candle((start + timedelta(hours=1)).isoformat(), 100, 101, 99, 100)],
+            })
+
+    def test_replay_validation_fast_path_skips_revalidating_each_prefix(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        def rows(minutes, count):
+            return [
+                Candle((start + timedelta(minutes=minutes * i)).isoformat(),
+                       100, 101, 99, 100)
+                for i in range(count)
+            ]
+
+        data = {"M5": rows(5, 30), "M15": rows(15, 30), "H1": rows(60, 30)}
+        with patch("friday2_plans._valid_candles", wraps=__import__(
+                "friday2_plans")._valid_candles) as validator:
+            report = run_plan_candidate_replay(data)
+        self.assertEqual(validator.call_count, 0)
+        self.assertEqual(report["summaries"]["A"]["decision_count"], 30)
 
     def test_no_candidate_plan_is_not_evaluated_not_zero_loss(self):
         data = {"M5": [], "M15": [], "H1": []}
