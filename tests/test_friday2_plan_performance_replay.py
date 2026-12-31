@@ -18,7 +18,7 @@ def make_rows(interval, count, high=2005.0, low=1995.0):
 
 
 def candidate_analyzer(plan):
-    def analyze(sliced, decision):
+    def analyze(sliced, decision, **kwargs):
         signal_time = (decision - timedelta(minutes=5)).isoformat()
         if decision != START + timedelta(minutes=5):
             return {"status": "WAIT", "plan": plan, "reason": "fixture"}
@@ -110,7 +110,7 @@ class PlanPerformanceReplayTests(unittest.TestCase):
     def test_no_candidates_remain_not_evaluated(self):
         data = {"M5": [], "M15": [], "H1": []}
         with patch("friday2_plan_replay.PLAN_ANALYZERS", {
-            plan: (lambda sliced, now: {"status": "WAIT", "reason": "none"})
+            plan: (lambda sliced, now, **kwargs: {"status": "WAIT", "reason": "none"})
             for plan in "ABC"
         }):
             report = run_plan_performance_replay(data)
