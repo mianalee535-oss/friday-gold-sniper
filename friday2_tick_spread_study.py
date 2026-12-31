@@ -32,6 +32,7 @@ def analyze_tick_spreads(payload, date_from: date | None = None,
     if not isinstance(payload, list) or not payload:
         raise ValueError("Tick payload must be a non-empty JSON array")
     spreads = []
+    spreads_by_date = {}
     previous_timestamp = None
     first_timestamp = last_timestamp = None
     for index, row in enumerate(payload):
@@ -54,7 +55,9 @@ def analyze_tick_spreads(payload, date_from: date | None = None,
         ask = _number(row.get("askPrice"), f"Tick row {index} askPrice")
         if ask < bid:
             raise ValueError(f"Tick row {index} askPrice is below bidPrice")
-        spreads.append(ask - bid)
+        spread = ask - bid
+        spreads.append(spread)
+        spreads_by_date.setdefault(stamp.date().isoformat(), []).append(spread)
         first_timestamp = timestamp if first_timestamp is None else first_timestamp
         last_timestamp = timestamp
         previous_timestamp = timestamp
@@ -80,6 +83,17 @@ def analyze_tick_spreads(payload, date_from: date | None = None,
             "p95": round(_quantile(spreads, 0.95), 6),
             "p99": round(_quantile(spreads, 0.99), 6),
             "maximum": round(max(spreads), 6),
+        },
+        "daily_spread_price_points": {
+            day: {
+                "tick_count": len(values),
+                "mean": round(sum(values) / len(values), 6),
+                "median": round(_quantile(values, 0.50), 6),
+                "p95": round(_quantile(values, 0.95), 6),
+                "p99": round(_quantile(values, 0.99), 6),
+                "maximum": round(max(values), 6),
+            }
+            for day, values in sorted(spreads_by_date.items())
         },
         "scope": {
             "feed_spread_only": True,
