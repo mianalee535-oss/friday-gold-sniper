@@ -155,3 +155,22 @@ This review adds source ownership evidence and explicitly does **not** expand th
 - The release calendar provides estimated release dates/times, not a guarantee that a particular record is already published. Its displayed time behavior is local to the viewer's operating-system configuration; that does not attest the timezone of individual auction event dates.
 
 **F.R.I.D.A.Y. decision:** Treasury sources are now identified and their API migration/schema risks documented, but no Treasury parser, normalized event contract, timestamp/timezone conversion, change/cancellation reconciliation, historical completeness, market-impact classification, or source-freshness SLA has been implemented or attested. Auction dates are not equivalent to macroeconomic release timestamps and must not be assigned an invented clock time. Treasury news coverage remains **UNAVAILABLE / NOT ATTESTED** for trading decisions. Do not change USD/high-impact filters, blackout buffers, or entry authorization based on this review.
+
+## 9. Independent source re-check — 2026-12-31
+
+A fresh read of the provider's current official API documentation was performed on 2026-12-31:
+- https://showmytrades.com/docs/api/economic-calendar
+- https://showmytrades.com/legal/terms-of-service
+
+The current API documentation adds useful provenance fields and operational behavior: confidence values (official, sources_agree, single_source, sources_disagree), event states (scheduled, moved, tentative), stable event IDs, and a changes endpoint for newly seen, moved and cancelled events. It also states the calendar is assembled from public sources, cached, and supplied as-is. The same documentation explicitly says there is no guarantee of completeness or timing; its terms additionally disclaim accuracy, completeness, timeliness, synchronization and uninterrupted availability.
+
+This is an improvement in observable provenance and change tracking, but it does not close the coverage gap. The current F.R.I.D.A.Y. adapter requests only USD + high impact and consumes the calendar response; it does not yet reconcile all event families against each publisher's primary schedule, persist and replay the provider changes feed, or independently validate the provider's impact/confidence classifications. The provider's confidence=official label is provider metadata, not a substitute for our independent source reconciliation.
+
+Primary-source schedule pages remain scoped to their own agencies and release families. Examples include:
+- BEA release schedule: https://www.bea.gov/news/schedule/full
+- Federal Reserve calendars: https://www.federalreserve.gov/newsevents/calendar.htm
+- BLS release calendar: https://www.bls.gov/schedule/news_release/
+
+No single primary source covers the full universe of USD events and unscheduled gold-moving catalysts. The exact event universe, source-family coverage, revision/cancellation reconciliation, unscheduled-event handling, and strategy-specific protection windows remain unverified.
+
+**Decision remains unchanged:** provider contract CONTRACT VERIFIED; source completeness and timing NOT ATTESTED; comprehensive XAUUSD news gate UNAVAILABLE / BLOCKED. A provider CLEAR result is only a statement about its returned payload and configured filter. It must not authorize entries. No attestation flag may be enabled from this documentation review alone.
