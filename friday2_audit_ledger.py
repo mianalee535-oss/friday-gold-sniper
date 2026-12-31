@@ -108,6 +108,13 @@ def build_scan_record(
     }
 
 
+def _record_digest(record: dict[str, Any]) -> str:
+    """Hash canonical record content, excluding the digest field itself."""
+    payload = {key: value for key, value in record.items() if key != "record_hash"}
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
 def append_scan_record(
     path: str | os.PathLike[str],
     result: dict[str, Any],
@@ -117,6 +124,7 @@ def append_scan_record(
     """Append one JSONL record, fsync it, and reject corrupt existing ledgers."""
     target = Path(path)
     record = build_scan_record(result, metadata, recorded_at)
+    record["record_hash"] = _record_digest(record)
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         try:
@@ -130,6 +138,10 @@ def append_scan_record(
                 raise ValueError("Research ledger contains a corrupt JSONL record") from exc
             if not isinstance(previous, dict) or previous.get("schema_version") != SCHEMA_VERSION:
                 raise ValueError("Research ledger contains an unsupported record")
+            stored_hash = previous.get("record_hash")
+            if stored_hash is not None:
+                if not isinstance(stored_hash, str) or stored_hash != _record_digest(previous):
+                    raise ValueError("Research ledger record integrity check failed")
             if previous.get("scan_id") == record["scan_id"]:
                 return {"status": "DUPLICATE", "scan_id": record["scan_id"],
                         "path": str(target)}
