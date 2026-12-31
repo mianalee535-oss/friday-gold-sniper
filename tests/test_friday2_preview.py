@@ -165,9 +165,19 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads",
-           side_effect=subprocess.CalledProcessError(1, ["npx"]))
+           side_effect=subprocess.CalledProcessError(
+               1, ["node", "friday2_duka_live.mjs"],
+               stderr="simulated provider failure",
+           ))
     def test_provider_download_failure_fails_closed(self, fetch, load):
-        self.assertEqual(friday2_preview.main(), 1)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(friday2_preview.main(), 1)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["status"], "ERROR")
+        self.assertEqual(result["error_type"], "CalledProcessError")
+        self.assertIn("simulated provider failure", result["reason"])
+        fetch.assert_called_once()
 
 
     @patch.dict(os.environ, {}, clear=True)
