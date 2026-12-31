@@ -81,6 +81,18 @@ def main() -> int:
             result["deduplication"] = record_signal(
                 state_path, result["signal_id"]
             )["status"]
+        # Persist independent strategy candidates as well as baseline signals.
+        # Shared IDs intentionally deduplicate across plans.
+        for plan_key in ("plan_a_analysis", "plan_b_analysis"):
+            plan_result = result.get(plan_key, {})
+            if plan_result.get("status") == "CANDIDATE" and plan_result.get("signal_id"):
+                dedup = record_signal(state_path, plan_result["signal_id"])
+                plan_result["deduplication"] = dedup["status"]
+                if dedup["status"] == "DUPLICATE":
+                    plan_result["status"] = "DUPLICATE"
+                    plan_result["reason"] = (
+                        "Signal identity was already recorded by another plan or prior scan"
+                    )
         if (result.get("status") == "WAIT"
                 and str(result.get("reason", "")).startswith("Only 0 closed ")):
             result["status"] = "DATA_UNAVAILABLE"
