@@ -70,11 +70,17 @@ class PreviewRunnerTests(unittest.TestCase):
                          "signal": {"direction": "BUY", "entry": 2000, "stop": 1995,
                                     "target1": 2007.5, "target2": 2010}})
     @patch("friday2_preview.record_signal", return_value={"status": "RECORDED"})
-    def test_candidate_is_persisted(self, record, analyze, fetch, load, chaos):
-        self.assertEqual(friday2_preview.main(), 0)
-        record.assert_called_once_with(
-            ".friday2_signal_history.json", "0123456789abcdef"
-        )
+    def test_candidate_blocked_when_global_news_session_context_missing(
+            self, record, analyze, fetch, load, chaos):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(friday2_preview.main(), 0)
+        record.assert_not_called()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["status"], "NO_TRADE")
+        self.assertEqual(result["global_risk"]["status"], "UNAVAILABLE")
+        self.assertFalse(result["global_risk"]["allow_new_entries"])
+        self.assertIn("session", result["global_risk"]["reason"])
 
 
     @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
