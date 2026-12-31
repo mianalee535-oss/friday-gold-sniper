@@ -395,7 +395,7 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
                   retest_window: int = 20,
                   breakout_body_atr: float = 0.45,
                   retest_body_atr: float = 0.20,
-                  _validation_token=None) -> dict:
+                  _validation_token=None, _precomputed_swings=None) -> dict:
     """Detect a strong confirmed swing breakout followed by a held retest.
 
     Breakout levels are derived only from candles preceding the breakout.
@@ -427,7 +427,22 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
     # swing points with index < i - 2. Binary-search that causal prefix to
     # preserve the original as-of rule without rescanning every prefix.
     from bisect import bisect_left
-    all_swing_highs, all_swing_lows = swing_points(candles)
+    if _precomputed_swings is None:
+        all_swing_highs, all_swing_lows = swing_points(candles)
+    else:
+        if _validation_token is not _REPLAY_VALIDATION_TOKEN:
+            return {"status": "WAIT", "plan": "B",
+                    "reason": "Precomputed swing cache is restricted to validated replay"}
+        try:
+            all_swing_highs, all_swing_lows = _precomputed_swings
+            if not isinstance(all_swing_highs, list) or not isinstance(all_swing_lows, list):
+                raise ValueError
+            if any(not isinstance(item, tuple) or len(item) != 2
+                   or not isinstance(item[0], int) or not isinstance(item[1], (int, float))
+                   for item in all_swing_highs + all_swing_lows):
+                raise ValueError
+        except (TypeError, ValueError):
+            return {"status": "WAIT", "plan": "B", "reason": "Invalid precomputed swing cache"}
     high_indices = [index for index, _ in all_swing_highs]
     low_indices = [index for index, _ in all_swing_lows]
     first_possible_breakout = max(5, latest_index - retest_window)
@@ -519,7 +534,7 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
                          max_stop_points: float = 11.0,
-                         _validation_token=None) -> dict:
+                         _validation_token=None, _precomputed_swings=None) -> dict:
     """Run Plan B through the same MTF, structural-stop, risk and lifecycle gates."""
     from friday2_core import atr, ema, detect_supply_demand_zones, detect_order_blocks, risk_gate, signal_lifecycle
 
@@ -556,7 +571,10 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
     if not bullish and not bearish:
         return {"status": "WAIT", "plan": "B", "reason": "M15/H1 trend and EMA20 slope are not aligned"}
 
-    detected = detect_plan_b(m5, m5_atr, _validation_token=_validation_token)
+    detected = detect_plan_b(
+        m5, m5_atr, _validation_token=_validation_token,
+        _precomputed_swings=_precomputed_swings,
+    )
     if detected.get("status") != "CANDIDATE":
         return detected
     direction = detected["direction"]
