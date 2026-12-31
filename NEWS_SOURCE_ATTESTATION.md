@@ -34,11 +34,11 @@ The following primary sources publish schedules for their own releases. They pro
 | U.S. Census Bureau | Census economic-indicator release schedule. | https://www.census.gov/economic-indicators/calendar-listview.html |
 | OMB / Office of Information and Regulatory Affairs | Principal Federal Economic Indicators schedule for 2027; directs users to issuing agencies for further information. | https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf |
 
-These schedules do not by themselves cover every Federal Reserve communication, Treasury announcement, unscheduled policy statement, geopolitical event, non-US event, or other catalyst relevant to gold. Some agency pages are human-readable schedules, not a unified machine-readable feed with a common schema and guaranteed update latency. A raw-source snapshot collector is implemented and has archived one successful four-source snapshot; event extraction, multi-agency reconciliation and an independent completeness monitor remain unimplemented.
+These schedules do not by themselves cover every Federal Reserve communication, Treasury announcement, unscheduled policy statement, geopolitical event, non-US event, or other catalyst relevant to gold. They remain separate agency schedules, not a unified calendar with guaranteed completeness or update latency. The snapshot pipeline now extracts limited source facts from the official BLS iCalendar, BEA schedule table and Census list-view calendar, while retaining the raw source documents and hashes. OMB remains a raw PDF archive only; no event extraction is claimed for it.
 
 ## 3. Official-source raw snapshot pipeline (implemented; not a trading feed)
 
-A read-only archiver now fetches and retains the raw BLS, BEA, Census and OMB 2027 schedule documents. It validates HTTPS host allowlists, same-host redirects, response status, content type, basic HTML/PDF signatures, non-empty bodies and an 8 MB per-source cap. Each source receives a UTC fetch timestamp, declared scope, byte count, Last-Modified metadata when supplied, and SHA-256 digest. The manifest explicitly records `NO_COMPLETENESS_CLAIM`, `EVENT_EXTRACTION=NOT_IMPLEMENTED`, and `trading_clearance=NEVER_GRANTED_BY_THIS_ARCHIVE`.
+A read-only archiver now fetches and retains five raw sources: the BLS 2027 HTML schedule, BLS official iCalendar feed, BEA 2027 schedule, Census economic-indicator calendar and OMB 2027 PFEI PDF. It validates HTTPS host allowlists, same-host redirects, response status, content type, basic HTML/PDF/iCalendar signatures, non-empty bodies and an 8 MB per-source cap. Each source receives a UTC fetch timestamp, declared scope, byte count, Last-Modified metadata when supplied, and SHA-256 digest. The manifest explicitly records `NO_COMPLETENESS_CLAIM` and `trading_clearance=NEVER_GRANTED_BY_THIS_ARCHIVE`.
 
 The first GitHub Actions execution on 2026-12-31 completed successfully:
 - Workflow run: `52949439712`.
@@ -47,7 +47,17 @@ The first GitHub Actions execution on 2026-12-31 completed successfully:
 - Source hashes were recorded in the run log and manifest.
 - The workflow is configured for manual, push and weekday schedule triggers. GitHub scheduled workflows run from the default branch; because this development PR remains unmerged, recurring scheduled execution is not yet active. Do not claim continuous monitoring until the workflow is present on the default branch and a scheduled run is verified.
 
-This pipeline is raw-source evidence preservation only. It does not parse release events, reconcile event families, validate impact levels, detect unscheduled announcements, or authorize entries. One successful snapshot is not proof of sustained availability or complete coverage.
+### Limited extraction and reconciliation (implemented; still not a trading feed)
+
+The BLS iCalendar parser extracted 309 events from the verified archive run. It supports UTC, explicit TZID, date-only events and the BLS feed's `US-Eastern` identifier. RRULE expansion is not implemented, and the feed's own scope is only most BLS national-office releases.
+
+The BEA parser extracted 50 rows, including three rows marked “To Be Announced”; those retain an unavailable date/time rather than receiving an invented timestamp. The Census parser extracted 164 rows using the page's date/time sort key. BEA and Census times remain source-local because the archived pages do not establish a timezone contract in the parser's evidence scope; no UTC conversion is performed.
+
+A provenance-preserving reconciliation artifact contains 523 records across the three parsed sources. It retains source IDs and SHA-256 hashes, flags possible same-title/same-date cross-source matches, and never silently merges them. In the verified snapshot, no possible-match groups were detected. OMB remains archived as raw PDF only.
+
+Latest verified archive workflow: `52956052894`; BLS 309, BEA 50, Census 164; reconciliation 523 events; source snapshot and extraction succeeded. The associated core push and PR CI runs also succeeded at commit `6ac1a6b7a08d14bae4c09639561549c278f889cf`.
+
+This pipeline is evidence preservation and limited schedule extraction only. It does not classify market impact, expand recurring rules, detect unscheduled announcements, establish complete XAUUSD event coverage, or authorize entries. One successful snapshot is not proof of sustained availability or complete coverage.
 
 ## 4. Existing code policy and identified risk
 
@@ -62,8 +72,8 @@ The prior global risk gate accepted a fresh `CLEAR` status without a separate co
 1. Define the event universe relevant to XAUUSD, including USD macro releases, Federal Reserve decisions/speeches, Treasury announcements and other explicitly justified catalysts.
 2. Establish authoritative source ownership for each event family and document update latency, timezone, revisions, cancellations and unscheduled-event handling.
 3. Build a source reconciliation process that fails closed on missing, stale, contradictory or malformed source data.
-4. Retain timestamped snapshots and source provenance to measure actual coverage and latency over a representative observation period.
-5. Independently compare the aggregator against primary-source schedules and post-release records; quantify omissions, timing errors and classification disagreements.
+4. Continue timestamped snapshots and source provenance over a representative observation period; one successful run is not enough to establish availability or latency.
+5. Independently compare the aggregator against primary-source schedules and post-release records; quantify omissions, timing errors and classification disagreements. The current 523-record reconciliation is a first snapshot only.
 6. Validate event selection and pre/post buffers against documented risk requirements and out-of-sample research. Do not assume 30/30 minutes is optimal.
 7. Add deterministic tests for stale sources, missing source families, moved/cancelled/tentative events, duplicate events, UTC/DST boundaries, source disagreement and empty-but-incomplete feeds.
 8. Record reviewer, evidence artifacts, approval scope and next review date before changing the default attestation guard.
@@ -75,7 +85,9 @@ The prior global risk gate accepted a fresh `CLEAR` status without a separate co
 - Official BLS/BEA/Census schedule pages: **CONTRACT VERIFIED within each agency's own published scope**.
 - Comprehensive multi-agency XAUUSD news coverage: **UNAVAILABLE / NOT ATTESTED**.
 - USD-only/high-impact selection and 30/30-minute buffers: **NOT ATTESTED**.
-- Historical news archive for replay: **UNAVAILABLE**.
+- One timestamped official-source snapshot and limited BLS/BEA/Census extraction: **VERIFIED FOR THAT RUN ONLY**.
+- OMB event extraction and recurring-rule expansion: **NOT IMPLEMENTED**.
+- Historical news archive suitable for replay / coverage-latency study: **UNAVAILABLE**.
 - New-entry authorization from news status: **BLOCKED until independent coverage attestation**.
 
 No paid provider or paid subscription has been introduced. No API keys or secrets are required by the existing free feed. Do not weaken the fail-closed gate merely to obtain a non-blocked scanner result.
