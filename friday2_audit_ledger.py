@@ -125,6 +125,7 @@ def append_scan_record(
     target = Path(path)
     record = build_scan_record(result, metadata, recorded_at)
     target.parent.mkdir(parents=True, exist_ok=True)
+    previous_hash = None
     if target.exists():
         try:
             lines = target.read_text(encoding="utf-8").splitlines()
