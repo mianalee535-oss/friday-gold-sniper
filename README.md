@@ -132,3 +132,9 @@ The detector is now wrapped by `analyze_plan_a_setup()`, which runs M5 sweep/dis
 - Latest core CI run for commit `ac5fe8adde7801b08aa74cc1c3960f1e65cd476c` completed successfully: **178 unit tests passed**.
 - These checks do not establish profitable performance or production readiness. Global session/news filters, trap lifecycle validation, representative walk-forward and out-of-sample stress tests, WhatsApp delivery, broker-confirmed position discovery, and a free AI chart-vision path remain incomplete.
 - The development PR remains unmerged and the existing `sniper.py` workflow remains isolated and unchanged. No live cutover is authorized by this status update.
+
+### Global session and news risk gate (development)
+
+`friday2_global_risk.py` adds a final fail-closed gate for new entries. It requires a verified OPEN session and a CLEAR high-impact-news status with a timezone-aware verification timestamp no older than 30 minutes. Closed sessions or active news block entries; missing, malformed, future-dated or stale context is UNAVAILABLE and also blocks entries. Existing-position monitoring remains independent.
+
+No economic-calendar provider is currently connected, and no session calendar has been configured. Therefore the preview currently supplies no verified context and **blocks all fresh candidates** at the global gate. This is intentional: the scanner must not assume that news is clear. A trusted free calendar/session source and its failure/retry behavior must be integrated and tested before the gate can authorize entries. This module is a safety control, not a claim that the news calendar is operational.
