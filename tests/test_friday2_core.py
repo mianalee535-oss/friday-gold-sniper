@@ -1,4 +1,7 @@
 import unittest
+import tempfile
+from pathlib import Path
+from friday2_state import load_state, save_state, record_signal, empty_state
 from datetime import datetime, timezone, timedelta
 
 from friday2_core import (
@@ -352,6 +355,66 @@ class Friday2CoreTests(unittest.TestCase):
     def test_structure_snapshot_not_ready_with_short_history(self):
         result = structure_snapshot([], "M15", 1.0)
         self.assertFalse(result["ready"])
+
+
+
+class Friday2StateTests(unittest.TestCase):
+    def test_missing_state_starts_empty(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = load_state(Path(folder) / "missing.json")
+            self.assertEqual(state, empty_state())
+
+    def test_record_signal_persists_and_detects_duplicate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            now = datetime(2026, 12, 31, 8, 0, tzinfo=timezone.utc)
+            first = record_signal(path, "0123456789abcdef", now)
+            second = record_signal(path, "0123456789abcdef", now)
+            self.assertEqual(first["status"], "RECORDED")
+            self.assertEqual(second["status"], "DUPLICATE")
+            self.assertEqual(len(load_state(path)["seen_signals"]), 1)
+
+    def test_signal_ids_are_validated(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ValueError):
+                record_signal(Path(folder) / "state.json", "not-a-signal")
+
+    def test_naive_timestamp_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ValueError):
+                record_signal(Path(folder) / "state.json", "0123456789abcdef",
+                              datetime(2026, 12, 31, 8, 0))
+
+    def test_corrupt_state_fails_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            path.write_text("{broken", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                record_signal(path, "0123456789abcdef")
+            self.assertEqual(path.read_text(encoding="utf-8"), "{broken")
+
+    def test_save_rejects_invalid_state_without_replacing_previous(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            save_state(path, empty_state())
+            with self.assertRaises(ValueError):
+                save_state(path, {"schema_version": 99, "seen_signals": []})
+            self.assertEqual(load_state(path), empty_state())
+
+    def test_history_is_bounded_to_latest_500_ids(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            state = empty_state()
+            state["seen_signals"] = [
+                {"signal_id": f"{i:016x}", "recorded_at": "2026-12-31T08:00:00+00:00"}
+                for i in range(500)
+            ]
+            save_state(path, state)
+            result = record_signal(path, "ffffffffffffffff")
+            saved = load_state(path)["seen_signals"]
+            self.assertEqual(result["stored_count"], 500)
+            self.assertEqual(saved[0]["signal_id"], "0000000000000001")
+            self.assertEqual(saved[-1]["signal_id"], "ffffffffffffffff")
 
 
 if __name__ == "__main__":
