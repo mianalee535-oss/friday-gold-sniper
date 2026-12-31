@@ -558,3 +558,23 @@ The plan-performance replay implementation and its tests were present at code co
 - The recurring post-test `npx` error is still present in both logs: `CalledProcessError: Command '['npx']' returned non-zero exit status 1.` The Python test command reports `OK`; the extra process source is still not identified and is not declared fixed.
 
 **Updated decision:** Plan-separated candidate-to-OHLC-exit replay is **IMPLEMENTED / UNIT-TESTED / PUSH-CI-VERIFIED / PR-CI-VERIFIED** for the tested scope. This does not mean the real 2026 archive has been replayed plan-by-plan; no historical Plan A/B/C performance result is asserted here. The 50% TP1 partial is a research-model assumption, not broker-attested. Costs, session completeness, news gates, broker execution, portfolio overlap and live approval remain outside the verified scope. Live trading remains **NOT APPROVED**.
+
+
+## 27. Bounded Plan A/B/C historical replay CLI and workflow integration — 2026-12-31
+
+**Implementation on `friday-2.0-dev`:**
+- Added `friday2_plan_performance_cli.py` to load the strict schema-v1 XAUUSD archive using `load_replay_dataset()`; it requires validated M5/M15/H1 source IDs and an attested BID/ASK/MID price-side label before plan replay.
+- The CLI runs four explicitly bounded samples at the start of Q1/Q2/Q3/Q4 (default one day each). It restricts candidate decision timestamps to each sample and uses the existing independent Plan A/B/C candidate-to-M5-OHLC-exit simulator.
+- Each fold exports per-plan summaries, candidate diagnostics and the complete per-plan trade ledgers, including signal, exit path and M5/M15/H1 provenance. OPEN and UNAVAILABLE paths remain separate from closed trades.
+- The report explicitly states that these are bounded samples, not full-year holdouts; no portfolio netting, broker fills, costs, session calendar or live approval are modelled. The 50% TP1 partial fraction remains a research assumption.
+- Added CLI tests for four fold windows, output/fail-closed flags, invalid sample windows and missing/unknown timeframe provenance.
+- Optimized causal replay slicing: each M5/M15/H1 archive is now timestamp-validated once, and binary search locates the closed-candle prefix for each M5 decision instead of reparsing the entire archive for every decision. Existing candle-close and ordering safeguards are retained.
+- Wired the CLI into `.github/workflows/friday2-history-backtest.yml` and its uploaded artifact; added the CLI to core compile checks.
+
+**CI verification:**
+- The first test pass found a fixture mismatch after the trade-ledger output was added: the mocked replay response omitted the new `trades` key. This was a test fixture defect, not a runtime result; it was corrected in commit `cb2179e39b13a4064b5b3000a1e71cfe6ba559aa`.
+- Latest push core run [52983772208](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983772208) and PR core run [52983779924](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983779924) both ran **329 Python unit tests; all passed**. Both run job steps reported success.
+- The recurring post-test `npx` error remains in the log output despite the Python suite reporting `OK`: `CalledProcessError: Command '['npx']' returned non-zero exit status 1.` Its originating process remains unidentified and **UNRESOLVED**.
+- Historical workflow run [52983613404](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983613404) was observed in progress at the Dukascopy download step when this section was written. Additional push-triggered runs [52983644416](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983644416) and [52983698048](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983698048) were also queued/in progress. No completed archive artifact or Plan A/B/C historical results had yet been verified. One earlier run [52983545958](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983545958) failed because the workflow step was initially written with literal escaped newline characters; the workflow formatting was corrected before the later runs.
+
+**Attestation decision:** The bounded plan replay CLI, provenance checks, artifact wiring and optimized causal slicing are **IMPLEMENTED**; the current core test suite is **329/329 PASS on push and PR**. The real archive replay and its artifact remain **PENDING** until a history workflow run completes successfully. No plan-specific profitability, full-year holdout performance or live readiness is asserted. `main`, production `sniper.py` and the unmerged PR state remain unchanged; live trading remains **NOT APPROVED**.
