@@ -755,3 +755,20 @@ The follow-up one-day sample for 2026-01-05 through 2026-01-06 exclusive complet
 This is one full observed UTC calendar-day sample, not a multi-day or seasonal spread study. It does not establish all-session completeness, broker equivalence, commission, slippage, financing, fill/rejection behavior, or a suitable backtest cost model. No spread costs were applied to strategy results. Live trading remains **NOT APPROVED**.
 
 For contrast, the first Jan 1 sample only covered 23:00–23:59 UTC, showing that requested date boundaries alone are not proof of full-day coverage. The study now records observed span and observed UTC dates; every future sample must be checked for those fields before interpretation.
+
+
+## 39. Plan B full-archive swing-cache optimization — 2026-12-31
+
+The Plan B replay previously recomputed `swing_points()` across the entire growing M5 prefix for every M5 decision. The replay now computes confirmed swing highs/lows once over the validated full M5 archive and passes that immutable cache to Plan B. Causality is preserved because each breakout's original cutoff excludes swing indices that could not yet have their two right-hand confirmation candles at that decision. The Plan B detector only accepts this cache when called through the private replay validation path; ordinary standalone detector calls still calculate and validate their own swing points.
+
+Regression coverage compares cached and uncached Plan B results for every prefix of a dataset with future candles appended, and asserts the candidate replay computes the full-archive swing cache exactly once.
+
+- Plan B cache support: `3687da0caf2fdc6f70c3001b9936aa4397141f0d`.
+- Prefix-equivalence regression: `8f648bc0be82b9bae4bb6e2552798e4278b55b98`.
+- Replay one-time cache regression: `cf11e49a078add5a6d08c8bfd4aa1b49dbae1aca`.
+- Core PR CI [52992882169](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992882169): **SUCCESS**, 343 Python tests passed; no npx diagnostic in inspected logs.
+- Core push CI [52992875487](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992875487): pending at documentation time; do not mark push verification complete until inspected.
+- Read-only scanner workflow [52992826083](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992826083): **SUCCESS** for the code commit that introduced Plan B cache support; all scan, journal/cache, and artifact-upload steps succeeded.
+- New historical workflow [52992838634](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992838634) started against the optimized replay commit and was still downloading the four-timeframe archive at the last check. It has not yet measured full replay runtime or produced a plan replay artifact.
+
+The cache is a semantics-preserving optimization supported by prefix-equivalence tests. **No end-to-end speedup is claimed** until the new historical workflow completes. Existing stuck/slow historical runs remain unresolved and their unfinished outputs are not treated as results. Live trading remains **NOT APPROVED**.
