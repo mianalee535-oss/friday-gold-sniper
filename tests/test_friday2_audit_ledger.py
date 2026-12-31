@@ -89,6 +89,31 @@ class AuditLedgerTests(unittest.TestCase):
                 append_scan_record(path, {"status": "NO_TRADE"},
                                    {"github_run_id": "804", "github_run_attempt": "1"})
 
+    def test_legacy_unhashed_record_is_preserved_and_chained_forward(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.jsonl"
+            legacy = build_scan_record({"status": "WAIT", "reason": "legacy"})
+            path.write_text(json.dumps(legacy) + "\\n", encoding="utf-8")
+            result = append_scan_record(
+                path, {"status": "NO_TRADE"},
+                {"github_run_id": "805", "github_run_attempt": "1"})
+            self.assertEqual(result["status"], "APPENDED")
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            self.assertNotIn("record_hash", rows[0])
+            self.assertIsNone(rows[1]["previous_record_hash"])
+
+    def test_truncated_tail_fails_closed_without_silent_repair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "interrupted.jsonl"
+            append_scan_record(path, {"status": "WAIT"},
+                               {"github_run_id": "806", "github_run_attempt": "1"})
+            original = path.read_bytes()
+            path.write_bytes(original + b'{"schema_version":')
+            with self.assertRaisesRegex(ValueError, "corrupt JSONL"):
+                append_scan_record(path, {"status": "NO_TRADE"},
+                                   {"github_run_id": "807", "github_run_attempt": "1"})
+            self.assertEqual(path.read_bytes(), original + b'{"schema_version":')
+
     def test_naive_timestamp_rejected(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             build_scan_record({"status": "WAIT"}, recorded_at=datetime(2026, 12, 31))
