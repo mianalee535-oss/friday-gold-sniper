@@ -62,8 +62,10 @@ def parse_closed_candles(raw: list[dict], now: datetime, interval_minutes: int) 
     for row in raw:
         try:
             stamp = datetime.fromisoformat(str(row["datetime"]).replace("Z", "+00:00"))
+            # The scanner explicitly requests UTC from Twelve Data. A naive
+            # timestamp is ambiguous and must not be silently treated as UTC.
             if stamp.tzinfo is None:
-                stamp = stamp.replace(tzinfo=timezone.utc)
+                continue
             candle = Candle(
                 time=stamp.isoformat(),
                 open=float(row["open"]),
@@ -537,7 +539,8 @@ def signal_lifecycle(signal: dict, now: datetime, seen_signal_ids: Optional[list
     try:
         candle_time = datetime.fromisoformat(str(signal["candle_time"]).replace("Z", "+00:00"))
         if candle_time.tzinfo is None:
-            candle_time = candle_time.replace(tzinfo=timezone.utc)
+            return {"status": "REJECTED",
+                    "reason": "Signal candle timestamp must include a timezone"}
         age = (now - candle_time).total_seconds() / 60
         numeric = [float(signal[k]) for k in ("entry", "stop", "target1")]
         if not all(v == v and abs(v) != float("inf") for v in numeric):
