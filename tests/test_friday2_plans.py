@@ -51,6 +51,13 @@ class PlanCTests(unittest.TestCase):
         result = detect_plan_c(rows)
         self.assertEqual(result["status"], "WAIT")
 
+    def test_confirmed_range_breakout_deactivates_plan_c_and_marks_plan_b_eligible(self):
+        rows = self.range_rows()
+        rows.append(self.candle(8, 0, 2010, 2013, 2009, 2012))
+        result = detect_plan_c(rows)
+        self.assertEqual(result["status"], "INACTIVE")
+        self.assertEqual(result["next_plan_eligible"], "B")
+
     def test_range_width_outside_limits_rejected(self):
         rows = [
             self.candle(4, 0, 2000, 2025, 1999, 2010),
