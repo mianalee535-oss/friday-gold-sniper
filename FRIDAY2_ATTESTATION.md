@@ -143,3 +143,21 @@ The following values are present in code but no authoritative source can establi
 - Plan C labels 08:00–12:00 Asia/Muscat as its range window. No evidence currently establishes that this is the correct or advantageous session definition for the intended XAUUSD strategy. Treat the timezone conversion mechanics as software behavior only, not market-session attestation.
 - The current EMA function is seeded with the arithmetic mean of the first period values, then uses the conventional (2/(n+1)) recurrence. Formula-level consistency does not attest that EMA20 is a useful filter on M5/M15/H1/H4.
 
+
+
+## 7. Historical backtest evidence and applicability
+
+The repository's `FRIDAY2_VALIDATION.md` records four quarterly Dukascopy BID-side samples (2026 Q1–Q4): 541 closed trades, 40.48% win rate, +0.0388R gross expectancy, +20.9879R gross total and 35.1716R maximum drawdown, with four unresolved trades excluded. The report also records negative expectancy in Q3 (-0.0071R) and Q4 (-0.0658R), and a cost sensitivity in which an assumed 0.20-point round-trip cost changes combined expectancy to -0.0115R.
+
+**Interpretation:** This is weak and deteriorating historical evidence, not attestation of an edge. The aggregate gross expectancy is thin, recent quarters are negative, and even a hypothetical small cost assumption reverses the aggregate result. Costs are scenarios, not measured broker spread, commission or slippage. Do not describe the strategy as profitable or production-ready.
+
+### Backtest scope limitations found in source
+
+- `friday2_backtest.py` calls only the baseline `analyze_xauusd_setup()` engine. It does not replay the integrated Plan A/B/C engines, H4 coordination, CHAOS_SHIELD, trap blocking, cross-plan arbitration, economic-news gate, or broker-specific session gate. Therefore these statistics do **not** validate the full current F.R.I.D.A.Y. 2.0 pipeline.
+- The workflow downloads Dukascopy BID candles only. It cannot establish executable ASK entry/exit prices, historical spread, commissions, slippage, broker fills, or the user's broker's price equivalence.
+- The current cost grid (0.00, 0.05, 0.10, 0.20, 0.30, 0.50 points) is explicitly hypothetical. It is not evidence that these are realistic cost levels.
+- The test uses a fixed 48-M5-candle (four-hour) exit lookahead, 120-M5 warmup, non-overlapping simulated positions and stop-first same-candle ambiguity. These are simulation assumptions; their suitability is NOT ATTESTED.
+- The historical report lists Actions run IDs and summary statistics, but this audit has not independently re-downloaded and re-computed every original artifact. Treat reported results as repository-recorded evidence pending reproducibility check.
+
+**Status:** Historical backtest method has useful safeguards against higher-timeframe look-ahead (HTF candles are admitted only after their close), but full strategy validation is NOT ATTESTED. A dedicated end-to-end replay of the exact integrated pipeline, with broker-relevant costs and out-of-sample data, is still required. Keep `live_trading_approved=false`.
+
