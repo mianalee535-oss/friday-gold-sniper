@@ -71,6 +71,100 @@ def _automatic_liquidity_levels(prior: list[Candle], tolerance: float) -> list[d
     return list(unique.values())
 
 
+
+def detect_plan_c(candles: list[Candle],
+                  range_start: str = "08:00",
+                  range_end: str = "12:00",
+                  timezone_name: str = "Asia/Muscat",
+                  edge_tolerance: float = 0.30,
+                  min_range_points: float = 1.0,
+                  max_range_points: float = 20.0) -> dict:
+    """Detect a closed-candle rejection from the completed Asian session range.
+
+    The range is built from candles whose local start times fall in
+    [range_start, range_end). Entries are considered only after range_end.
+    BUY requires a bullish lower-edge rejection; SELL requires a bearish
+    upper-edge rejection. This detector is analysis-only, not execution.
+    """
+    from datetime import time as wall_time
+    from zoneinfo import ZoneInfo
+
+    if not _valid_candles(candles):
+        return {"status": "WAIT", "plan": "C", "reason": "Invalid or insufficient closed candles"}
+    try:
+        start_parts = [int(x) for x in range_start.split(":")]
+        end_parts = [int(x) for x in range_end.split(":")]
+        if (len(start_parts) != 2 or len(end_parts) != 2
+                or not 0 <= start_parts[0] <= 23 or not 0 <= start_parts[1] <= 59
+                or not 0 <= end_parts[0] <= 23 or not 0 <= end_parts[1] <= 59):
+            raise ValueError
+        start_time, end_time = wall_time(*start_parts), wall_time(*end_parts)
+        tz = ZoneInfo(timezone_name)
+    except (ValueError, TypeError, KeyError):
+        return {"status": "WAIT", "plan": "C", "reason": "Invalid session time or timezone"}
+    if start_time >= end_time:
+        return {"status": "WAIT", "plan": "C", "reason": "Session start must precede session end"}
+    numeric = (edge_tolerance, min_range_points, max_range_points)
+    if any(not isinstance(v, (int, float)) or isinstance(v, bool)
+           or v != v or abs(v) == float("inf") for v in numeric):
+        return {"status": "WAIT", "plan": "C", "reason": "Invalid range thresholds"}
+    if edge_tolerance < 0 or min_range_points <= 0 or max_range_points < min_range_points:
+        return {"status": "WAIT", "plan": "C", "reason": "Invalid range threshold configuration"}
+
+    latest_stamp = datetime.fromisoformat(candles[-1].time.replace("Z", "+00:00")).astimezone(tz)
+    if latest_stamp.timetz().replace(tzinfo=None) < end_time:
+        return {"status": "WAIT", "plan": "C", "reason": "Asian range has not completed yet"}
+    session_rows = []
+    for candle in candles:
+        local = datetime.fromisoformat(candle.time.replace("Z", "+00:00")).astimezone(tz)
+        if local.date() == latest_stamp.date() and start_time <= local.timetz().replace(tzinfo=None) < end_time:
+            session_rows.append(candle)
+    if len(session_rows) < 4:
+        return {"status": "WAIT", "plan": "C", "reason": "At least four closed candles are required inside the Asian range"}
+    range_high = max(c.high for c in session_rows)
+    range_low = min(c.low for c in session_rows)
+    width = range_high - range_low
+    if width < min_range_points or width > max_range_points:
+        return {"status": "WAIT", "plan": "C", "reason": "Asian range width is outside configured limits",
+                "range_points": round(width, 3)}
+    latest = candles[-1]
+    if datetime.fromisoformat(latest.time.replace("Z", "+00:00")).astimezone(tz).date() != latest_stamp.date():
+        return {"status": "WAIT", "plan": "C", "reason": "Latest candle is not on the range session date"}
+    body = abs(latest.close - latest.open)
+    lower_wick = min(latest.open, latest.close) - latest.low
+    upper_wick = latest.high - max(latest.open, latest.close)
+    midpoint = (range_high + range_low) / 2.0
+    if (latest.low <= range_low + edge_tolerance and latest.close > range_low
+            and latest.close < midpoint and latest.close > latest.open
+            and lower_wick >= max(body, 0.01)):
+        return {
+            "status": "CANDIDATE", "plan": "C", "direction": "BUY",
+            "entry": round(latest.close, 2), "range_high": round(range_high, 2),
+            "range_low": round(range_low, 2), "range_midpoint": round(midpoint, 2),
+            "target1": round(midpoint, 2), "invalidation": round(latest.low, 2),
+            "range_points": round(width, 3), "range_candles": len(session_rows),
+            "rejection_candle": latest.time, "session_date": latest_stamp.date().isoformat(),
+            "session_timezone": timezone_name,
+            "note": "Asian lower-edge rejection candidate; stop/risk, MTF and global gates still required."
+        }
+    if (latest.high >= range_high - edge_tolerance and latest.close < range_high
+            and latest.close > midpoint and latest.close < latest.open
+            and upper_wick >= max(body, 0.01)):
+        return {
+            "status": "CANDIDATE", "plan": "C", "direction": "SELL",
+            "entry": round(latest.close, 2), "range_high": round(range_high, 2),
+            "range_low": round(range_low, 2), "range_midpoint": round(midpoint, 2),
+            "target1": round(midpoint, 2), "invalidation": round(latest.high, 2),
+            "range_points": round(width, 3), "range_candles": len(session_rows),
+            "rejection_candle": latest.time, "session_date": latest_stamp.date().isoformat(),
+            "session_timezone": timezone_name,
+            "note": "Asian upper-edge rejection candidate; stop/risk, MTF and global gates still required."
+        }
+    return {"status": "WAIT", "plan": "C",
+            "reason": "No confirmed Asian range-edge rejection on latest closed candle",
+            "range_high": round(range_high, 2), "range_low": round(range_low, 2),
+            "range_midpoint": round(midpoint, 2), "range_points": round(width, 3)}
+
 def detect_plan_a(candles: list[Candle], atr_value: float,
                   levels: Optional[list[dict]] = None,
                   min_body_fraction: float = 0.50,
