@@ -119,7 +119,7 @@ class AuditLedgerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "missed.jsonl"
             previous = {
-                "scan_time": "2026-12-31T00:00:00+00:00",
+                "scan_time": "2026-12-31T00:02:00+00:00",
                 "status": "NO_TRADE",
                 "jaal_control_analysis": {
                     "jaal_map": {"last_closed_m5": {
@@ -136,13 +136,13 @@ class AuditLedgerTests(unittest.TestCase):
                 path, previous, {"github_run_id": "901", "github_run_attempt": "1"})
             self.assertEqual(first["status"], "APPENDED")
             current = {
-                "scan_time": "2026-12-31T00:15:00+00:00",
+                "scan_time": "2026-12-31T00:17:00+00:00",
                 "status": "NO_TRADE",
                 "jaal_control_analysis": {
                     "jaal_map": {"recent_m5_window": [
-                        {"time": "2026-12-31T00:05:00+00:00", "high": 103, "low": 99, "close": 102},
-                        {"time": "2026-12-31T00:10:00+00:00", "high": 105, "low": 101, "close": 104},
-                        {"time": "2026-12-31T00:15:00+00:00", "high": 104, "low": 100, "close": 103},
+                        {"time": "2026-12-31T00:00:00+00:00", "high": 103, "low": 99, "close": 102},
+                        {"time": "2026-12-31T00:05:00+00:00", "high": 105, "low": 101, "close": 104},
+                        {"time": "2026-12-31T00:10:00+00:00", "high": 104, "low": 100, "close": 103},
                     ]},
                     "entry_evaluation": {"candidates": []},
                 },
