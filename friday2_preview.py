@@ -18,6 +18,7 @@ from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
 from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, analyze_plan_c_setup
 from friday2_chaos import assess_market_chaos
 from friday2_traps import detect_trap
+from friday2_arbitration import arbitrate_candidates
 
 
 def main() -> int:
@@ -88,6 +89,24 @@ def main() -> int:
             plan_a_candles, scan_time, seen_signal_ids=seen_ids
         )
         result["position_monitoring"] = position_monitoring
+        # Cross-plan arbitration runs before signal persistence. Multiple
+        # simultaneous candidates are rejected until a priority model is
+        # calibrated with historical evidence.
+        arbitration = arbitrate_candidates({
+            "baseline": result,
+            "plan_a": result["plan_a_analysis"],
+            "plan_b": result["plan_b_analysis"],
+            "plan_c": result["plan_c_analysis"],
+        })
+        result["cross_plan_arbitration"] = arbitration
+        if arbitration.get("status") == "NO_TRADE":
+            result["status"] = "NO_TRADE"
+            result["reason"] = "CROSS_PLAN_ARBITRATION: " + arbitration["reason"]
+            for plan_key in ("plan_a_analysis", "plan_b_analysis", "plan_c_analysis"):
+                plan_result = result.get(plan_key, {})
+                if plan_result.get("status") == "CANDIDATE":
+                    plan_result["status"] = "NO_TRADE"
+                    plan_result["reason"] = result["reason"]
         # New entries fail closed whenever the volatility shield is triggered
         # or cannot be evaluated. Existing position monitoring remains active.
         if chaos_shield.get("status") != "CLEAR":
