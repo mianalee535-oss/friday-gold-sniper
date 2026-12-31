@@ -100,6 +100,30 @@ class PreviewRunnerTests(unittest.TestCase):
         self.assertEqual(result["plan_b_analysis"]["deduplication"], "RECORDED")
 
     @patch.dict(os.environ, {}, clear=True)
+    @patch("friday2_preview.load_state", return_value={"seen_signals": []})
+    @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
+    @patch("friday2_preview.analyze_twelvedata_payloads",
+           return_value={"status": "WAIT", "reason": "No baseline setup"})
+    @patch("friday2_preview.analyze_plan_a_setup",
+           return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
+    @patch("friday2_preview.analyze_plan_b_setup",
+           return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
+    @patch("friday2_preview.record_signal",
+           side_effect=[{"status": "RECORDED"}, {"status": "DUPLICATE"}])
+    def test_same_signal_from_plan_a_and_b_is_emitted_once(
+            self, record, plan_b, plan_a, analyze, fetch, load):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(friday2_preview.main(), 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["plan_a_analysis"]["status"], "CANDIDATE")
+        self.assertEqual(result["plan_b_analysis"]["status"], "DUPLICATE")
+        self.assertEqual(result["plan_b_analysis"]["deduplication"], "DUPLICATE")
+        self.assertIn("already recorded", result["plan_b_analysis"]["reason"])
+        self.assertEqual(record.call_count, 2)
+
+
+    @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", side_effect=ValueError("corrupt state"))
     def test_corrupt_state_fails_closed(self, load):
         output = io.StringIO()
