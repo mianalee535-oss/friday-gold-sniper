@@ -66,6 +66,11 @@ def parse_closed_candles(raw: list[dict], now: datetime, interval_minutes: int) 
             # timestamp is ambiguous and must not be silently treated as UTC.
             if stamp.tzinfo is None:
                 continue
+            raw_values = (row["open"], row["high"], row["low"], row["close"])
+            # Reject JSON booleans before float conversion; bool is an int
+            # subclass in Python and must never be treated as a market price.
+            if any(isinstance(value, bool) for value in raw_values):
+                continue
             candle = Candle(
                 time=stamp.isoformat(),
                 open=float(row["open"]),
