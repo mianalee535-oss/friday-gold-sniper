@@ -78,19 +78,22 @@ def parse_fomc_calendar(
     calendar_text = _text(calendar_raw)
     revision_text = _text(revision_raw) if revision_raw is not None else ""
     policy_text = _text(time_policy_raw) if time_policy_raw is not None else ""
-    if "2027 FOMC Meetings" not in calendar_text:
+    calendar_flat = " ".join(calendar_text.split())
+    revision_flat = " ".join(revision_text.split())
+    policy_flat = " ".join(policy_text.split())
+    if "2027 FOMC Meetings" not in calendar_flat:
         raise FOMCUnavailable("2027 FOMC calendar section missing")
-    if "tentative until confirmed at the meeting immediately preceding it" not in calendar_text:
+    if "tentative until confirmed at the meeting immediately preceding it" not in calendar_flat:
         raise FOMCUnavailable("FOMC tentative-status note missing")
-    if "revised tentative schedule" not in revision_text.lower():
+    if "revised tentative schedule" not in revision_flat.lower():
         raise FOMCUnavailable("2027 revised FOMC schedule attestation missing")
-    if "except the October 26-27 meeting" not in revision_text:
+    if "except the October 26-27 meeting" not in revision_flat:
         raise FOMCUnavailable("October strategy-meeting exception not verified")
-    if "second day of each meeting" not in revision_text:
+    if "second day of each meeting" not in revision_flat:
         raise FOMCUnavailable("FOMC decision-day rule not verified")
-    if "2 p.m. Eastern Time on the second day of each regularly scheduled meeting" not in policy_text:
+    if "2 p.m. Eastern Time on the second day of each regularly scheduled meeting" not in policy_flat:
         raise FOMCUnavailable("FOMC policy-statement Eastern time rule missing")
-    if "2:30 p.m. Eastern Time the same day" not in policy_text:
+    if "2:30 p.m. Eastern Time the same day" not in policy_flat:
         raise FOMCUnavailable("FOMC press-conference Eastern time rule missing")
 
     lines = calendar_text.splitlines()
@@ -151,7 +154,7 @@ def parse_fomc_calendar(
             f'{meeting["month_name"]} {meeting["start_date"].day}-'
             f'{meeting["end_date"].day}'
         )
-        if expected_fragment not in revision_text:
+        if expected_fragment not in revision_flat:
             raise FOMCUnavailable("Calendar and revised FOMC schedule dates conflict")
 
     events = []
