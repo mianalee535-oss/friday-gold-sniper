@@ -156,7 +156,8 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
                 json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             event_extraction = {"status": "EXTRACTED_LIMITED_FIELDS",
                                 "source_id": "bls_official_ical", "event_count": len(events),
-                                "limitations": ["RRULE expansion not implemented",
+                                "limitations": ["No event-level RRULE/RDATE/EXDATE occurred in this snapshot; future event recurrence fails closed",
+                                                "BLS US-Eastern VTIMEZONE transition RRULEs are validated before timezone conversion",
                                                 "No impact classification",
                                                 "BLS feed is not a complete US economic calendar"]}
         except Exception as exc:
