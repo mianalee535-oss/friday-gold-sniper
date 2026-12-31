@@ -711,3 +711,15 @@ The causal Plan A/B/C candidate replay now records total candidate-replay elapse
 - The historical workflow [52991699745](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52991699745), which checked out the updated replay code before timing instrumentation, had completed download, archive conversion and coverage/provenance validation, and was still in the baseline backtest step at the last check. It has not yet produced Plan A/B/C timing measurements or an artifact.
 
 The optimization work now has tests for single-pass swing calculation, latest-day Plan C range extraction, strict archive OHLC validation, and replay validation reuse. Actual seven-day end-to-end runtime and per-plan timing remain **PENDING** until a current historical workflow completes and uploads its artifact. No measured speedup is claimed. Live trading remains **NOT APPROVED**.
+
+
+## 36. Dukascopy-node candle/tick data contract review — 2026-12-31
+
+The official dukascopy-node v1.52.0 documentation was reviewed to separate verified data-format semantics from assumptions about session coverage:
+
+- Output-format documentation states candle timestamps are Unix milliseconds in UTC and mark the start of the candle; candle OHLC fields correspond to the selected BID or ASK side. Tick rows contain both askPrice and bidPrice, plus askVolume and bidVolume. Source: https://www.dukascopy-node.app/output-formats (reviewed 2026-12-31).
+- CLI documentation states `priceType` selects `bid` or `ask`; tick mode includes both sides. Source: https://www.dukascopy-node.app/config/cli (reviewed 2026-12-31).
+- The provider's backtesting guide says weekends have no data, holidays can be quiet, and candles can be requested as BID or ASK; it also advises checking data rather than filling expected gaps. Source: https://www.dukascopy-node.app/download-free-forex-tick-data (reviewed 2026-12-31).
+- Date/time documentation confirms the UTC timestamp semantics and explicit IANA timezone conversion behavior. Source: https://www.dukascopy-node.app/custom-date-format-and-timezone-conversion (reviewed 2026-12-31).
+
+**Applicability:** This supports the archive's declared UTC candle-start and BID-side semantics for the pinned dukascopy-node client. It also establishes that the client has an ASK candle option and tick output containing both sides in its documented general contract. It does not prove that every requested XAUUSD tick interval is available, that the historical feed has no missing ticks, or that Dukascopy quotes match the user's broker. Current historical workflow still downloads BID candles only; no ASK/tick archive or spread measurement has been produced. Weekend/holiday guidance is generic and is not a complete XAUUSD trading-session calendar. Session-complete coverage remains **NOT ATTESTED**. A separate instrument-specific tick availability/coverage audit and paired tick-spread study would be required before using any measured cost assumption.
