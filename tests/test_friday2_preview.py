@@ -22,7 +22,7 @@ def fresh_payload():
              "low": 1999, "close": 2001}
     # Provider order is oldest-first; scanner must select max timestamp.
     return {timeframe: [dict(old), dict(fresh)]
-            for timeframe in ("M5", "M15", "H1")}
+            for timeframe in ("M5", "M15", "H1", "H4")}
 
 
 class PreviewRunnerTests(unittest.TestCase):
