@@ -28,7 +28,7 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 
 - This branch produces analysis candidates and alerts only. It does not place broker orders.
 - Partial-profit and reversal monitoring never executes trades or silently moves stops/targets.
-- The new core is **not yet connected to the existing live `sniper.py` workflow**.
+- The new core remains isolated from the existing live `sniper.py` workflow; this is intentional until a reviewed production cutover.
 - Do not run the existing live/manual workflow as a test.
 - The pull request must remain unmerged until the new core is reviewed and validated.
 - No paid APIs or new paid dependencies are required.
@@ -59,4 +59,4 @@ GitHub Actions runs the same test suite on pushes to `friday-2.0-dev` and pull r
 
 ### Detector limitations
 
-Supply/demand and order-block outputs are deterministic technical candidates, not guaranteed institutional levels or discretionary ICT interpretations. They require further historical validation and tuning before any live use. AI visual chart interpretation is still a separate, unimplemented integration task.
+Supply/demand and order-block outputs are deterministic technical candidates, not guaranteed institutional levels or discretionary ICT interpretations. They require further historical validation and tuning before any live use. AI visual chart/screenshot interpretation is still unimplemented. No free vision model/runtime has been configured in this GitHub Actions environment, so the core does not pretend to interpret chart images.
