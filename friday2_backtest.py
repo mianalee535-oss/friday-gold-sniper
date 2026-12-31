@@ -131,8 +131,6 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
             continue
         if end_utc and decision_time >= end_utc:
             break
-        if index < next_available_index:
-            continue
         history = {"M5": m5[max(0, index - warmup_m5 + 1):index + 1]}
         for tf, minutes in (("M15", 15), ("H1", 60)):
             latest_closed_start = decision_time - timedelta(minutes=minutes)
@@ -145,6 +143,10 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
             history, decision_time, max_stop_points=max_stop_points
         )
         if decision.get("status") != "CANDIDATE":
+            continue
+        # Keep evaluating all decisions inside the requested window, but do
+        # not open overlapping candidates while the prior exit horizon is active.
+        if index < next_available_index:
             continue
         candidates += 1
         signal = decision["signal"]
