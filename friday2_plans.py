@@ -116,10 +116,17 @@ def detect_plan_c(candles: list[Candle],
     if latest_stamp.timetz().replace(tzinfo=None) < end_time:
         return {"status": "WAIT", "plan": "C", "reason": "Asian range has not completed yet"}
     session_rows = []
-    for candle in candles:
+    # Candles are already validated as strictly chronological. Walk backward
+    # only through the latest local calendar day and stop at its boundary;
+    # older history cannot belong to this completed session. Reverse once to
+    # restore the original chronological order used by interval validation.
+    for candle in reversed(candles):
         local = datetime.fromisoformat(candle.time.replace("Z", "+00:00")).astimezone(tz)
+        if local.date() < latest_stamp.date():
+            break
         if local.date() == latest_stamp.date() and start_time <= local.timetz().replace(tzinfo=None) < end_time:
             session_rows.append(candle)
+    session_rows.reverse()
     if len(session_rows) < 4:
         return {"status": "WAIT", "plan": "C", "reason": "At least four closed candles are required inside the Asian range"}
     if expected_interval_minutes is not None:
