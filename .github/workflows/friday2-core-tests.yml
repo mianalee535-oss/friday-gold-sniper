@@ -21,4 +21,4 @@ jobs:
         with:
           python-version: "3.11"
       - name: Run core unit tests
-        run: python -m compileall -q friday2_core.py friday2_global_risk.py friday2_news.py friday2_arbitration.py friday2_chaos.py friday2_traps.py friday2_preview.py friday2_state.py friday2_positions.py friday2_monitor.py friday2_timeframes.py friday2_plans.py friday2_duka_live.py friday2_replay.py && python -m unittest discover -s tests -v
+        run: python -m compileall -q friday2_core.py friday2_global_risk.py friday2_news.py friday2_arbitration.py friday2_chaos.py friday2_traps.py friday2_preview.py friday2_state.py friday2_positions.py friday2_monitor.py friday2_timeframes.py friday2_plans.py friday2_duka_live.py friday2_replay.py friday2_replay_pipeline.py && python -m unittest discover -s tests -v
