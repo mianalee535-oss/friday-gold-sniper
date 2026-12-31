@@ -88,6 +88,9 @@ class OfficialNewsArchiveTests(unittest.TestCase):
                              "EXTRACTED_LIMITED_FIELDS")
             self.assertEqual(manifest["additional_event_extractions"]["census_schedule_2027"]["status"],
                              "EXTRACTED_LIMITED_FIELDS")
+            self.assertEqual(manifest["event_reconciliation"]["status"],
+                             "RECONCILED_AVAILABLE_SOURCES")
+            self.assertEqual(manifest["event_reconciliation"]["event_count"], 3)
             root = Path(tmp) / "20261231T120000Z"
             saved = json.loads((root / "manifest.json").read_text())
             self.assertEqual(len(saved["sources"]), len(SOURCES))
