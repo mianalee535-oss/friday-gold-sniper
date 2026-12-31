@@ -347,6 +347,17 @@ class PlanBTests(unittest.TestCase):
         self.assertEqual(result["signal"]["timeframe"], "M5")
         self.assertIn("signal_id", result)
 
+    def test_swing_points_are_computed_once_for_all_causal_breakout_prefixes(self):
+        from unittest.mock import patch
+        import friday2_plans
+
+        rows = self.make_buy(delay=20)
+        original = friday2_plans.swing_points
+        with patch("friday2_plans.swing_points", wraps=original) as counted:
+            result = detect_plan_b(rows, 1.0)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(counted.call_count, 1)
+
     def test_invalid_retest_window_fails_closed(self):
         self.assertEqual(detect_plan_b(self.make_buy(), 1.0, retest_window=21)["status"], "WAIT")
 
