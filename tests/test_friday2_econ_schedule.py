@@ -45,6 +45,39 @@ class OfficialEconomicScheduleTests(unittest.TestCase):
         self.assertIsNone(event["timestamp"])
         self.assertIsNone(event["timezone"])
 
+
+    def test_census_exact_release_families_receive_eastern_timezone_attestation(self):
+        rows = [
+            (b"U.S. International Trade in Goods and Services",
+             b"202701070830", b"8:30 AM"),
+            (b"Advance Economic Indicators Report (International Trade, Retail, & Wholesale)",
+             b"202701270830", b"8:30 AM"),
+            (b"Preliminary U.S. Imports for Consumption of Steel Products",
+             b"202701271000", b"10:00 AM"),
+        ]
+        raw = b"<table>" + b"".join(
+            b"<tr><td>" + title + b"</td><td sorttable_customkey=\"" + key +
+            b"\">date</td><td>" + clock + b"</td><td>period</td></tr>"
+            for title, key, clock in rows
+        ) + b"</table>"
+        events = parse_census_schedule(
+            raw, "https://www.census.gov/economic-indicators/calendar-listview.html"
+        )
+        self.assertEqual(len(events), 3)
+        for event in events:
+            self.assertEqual(event["timezone"], "America/New_York")
+            self.assertIsNotNone(event["timestamp"])
+            self.assertEqual(event["time_basis"], "OFFICIAL_SOURCE_EASTERN_TIME")
+            self.assertEqual(event["timezone_attestation"]["evidence_url"],
+                             "https://www.census.gov/foreign-trade/schedule.html")
+
+    def test_census_known_family_time_conflict_fails_closed(self):
+        raw = (b'<tr><td>U.S. International Trade in Goods and Services</td>'
+               b'<td sorttable_customkey="202701071000">January 7, 2027</td>'
+               b'<td>10:00 AM</td><td>November 2026</td></tr>')
+        with self.assertRaises(ScheduleUnavailable):
+            parse_census_schedule(raw, "https://www.census.gov/")
+
     def test_census_display_time_conflict_fails_closed(self):
         raw = (b'<tr><td>Construction Spending</td>'
                b'<td sorttable_customkey="202701041000">January 4, 2027</td>'
