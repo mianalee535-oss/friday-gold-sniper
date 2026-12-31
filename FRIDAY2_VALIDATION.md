@@ -8,7 +8,7 @@
 - Walk-forward evaluation; higher-timeframe candles are admitted only after their close.
 - 120 M5 candles of warm-up and 48 M5 candles (four hours) of exit look-ahead.
 - Non-overlapping simulated trades; same-candle stop/target ambiguity is resolved stop-first.
-- All completed samples use zero assumed spread/slippage cost. These are gross BID-side simulations, not broker-fill results.
+- All completed samples use zero assumed spread/slippage cost. These are gross BID-side simulations, not broker-fill results. The backtest report now also emits an automatic six-point cost-sensitivity grid (0.00, 0.05, 0.10, 0.20, 0.30 and 0.50 XAUUSD points), recalculated from each trade's gross R and actual simulated stop distance.
 - OPEN trades are excluded from closed-trade win rate and expectancy.
 
 ## Completed samples
@@ -50,7 +50,7 @@ The combined trades were re-evaluated with hypothetical round-trip costs deducte
 | 0.30 points | -0.0366R |
 | 0.50 points | -0.0868R |
 
-An assumed 0.20-point round-trip cost makes the combined expectancy negative. Actual broker costs have not been measured.
+An assumed 0.20-point round-trip cost makes the combined expectancy negative. Actual broker costs have not been measured. The automatic per-run grid is a diagnostic only; it does not estimate the broker's actual spread, commissions or slippage.
 
 ## Limitations and next checks
 
