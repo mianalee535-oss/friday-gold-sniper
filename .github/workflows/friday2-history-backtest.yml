@@ -14,12 +14,12 @@ on:
       date_from:
         description: "Start date (UTC, inclusive)"
         required: true
-        default: "2026-10-01"
+        default: "2026-01-01"
         type: string
       date_to:
         description: "End date (UTC, exclusive)"
         required: true
-        default: "2026-12-31"
+        default: "2027-01-01"
         type: string
       cost_points:
         description: "Assumed round-trip cost in XAUUSD price points (0 = gross)"
@@ -33,7 +33,7 @@ permissions:
 jobs:
   historical-backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       DATE_FROM: ${{ inputs.date_from || '2026-10-01' }}
       DATE_TO: ${{ inputs.date_to || '2026-12-31' }}
@@ -62,8 +62,8 @@ jobs:
           start, end = date.fromisoformat(os.environ["DATE_FROM"]), date.fromisoformat(os.environ["DATE_TO"])
           if start >= end:
               raise SystemExit("DATE_FROM must be earlier than DATE_TO")
-          if (end - start).days > 120:
-              raise SystemExit("Maximum single-run history window is 120 days")
+          if (end - start).days > 366:
+              raise SystemExit("Maximum single-run history window is 366 days")
           cost = float(os.environ["COST_POINTS"])
           if cost < 0 or cost != cost or cost == float("inf"):
               raise SystemExit("COST_POINTS must be finite and non-negative")
