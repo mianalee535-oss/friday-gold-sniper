@@ -230,7 +230,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
                 "event_count": reconciled["event_count"],
                 "possible_cross_source_match_groups": len(reconciled["possible_cross_source_matches"]),
                 "limitations": ["Possible matches are flagged, not merged",
-                                "No timezone normalization", "No impact classification",
+                                "No universal timezone normalization; only source-attested event families receive UTC timestamps", "No impact classification",
                                 "No trading clearance"],
             }
     except Exception as exc:
