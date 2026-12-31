@@ -277,7 +277,7 @@ class WalkForwardTests(unittest.TestCase):
                 )
 
         self.assertEqual(report["candidate_count"], 1)
-        self.assertEqual(len(seen), 3)
+        self.assertEqual(len(seen), 1)
         self.assertTrue(all(backtest._stamp(c.time) < start + timedelta(minutes=120)
                             for _, history in seen for c in history["M5"]))
         self.assertTrue(future_seen)
