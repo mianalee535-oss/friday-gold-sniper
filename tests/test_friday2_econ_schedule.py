@@ -76,7 +76,17 @@ class OfficialEconomicScheduleTests(unittest.TestCase):
                b'<td sorttable_customkey="202701071000">January 7, 2027</td>'
                b'<td>10:00 AM</td><td>November 2026</td></tr>')
         with self.assertRaises(ScheduleUnavailable):
-            parse_census_schedule(raw, "https://www.census.gov/")
+            parse_census_schedule(
+                raw, "https://www.census.gov/economic-indicators/calendar-listview.html"
+            )
+
+    def test_census_timezone_attestation_does_not_apply_to_other_source_urls(self):
+        raw = (b'<tr><td>U.S. International Trade in Goods and Services</td>'
+               b'<td sorttable_customkey="202701070830">January 7, 2027</td>'
+               b'<td>8:30 AM</td><td>November 2026</td></tr>')
+        event = parse_census_schedule(raw, "https://www.census.gov/other-calendar.html")[0]
+        self.assertIsNone(event["timezone"])
+        self.assertIsNone(event["timestamp"])
 
     def test_census_display_time_conflict_fails_closed(self):
         raw = (b'<tr><td>Construction Spending</td>'
