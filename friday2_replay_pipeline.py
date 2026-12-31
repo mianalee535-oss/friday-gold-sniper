@@ -25,6 +25,7 @@ def evaluate_replay_gates(
     news_checked_at: str | None,
     decision_time: datetime,
     h4_context: dict | None = None,
+    news_coverage_attested: bool = False,
 ) -> dict:
     """Apply preview-equivalent arbitration, chaos, trap and global gates.
 
@@ -73,6 +74,7 @@ def evaluate_replay_gates(
     global_risk = assess_global_risk(
         decision_time, session_status=session_status, news_status=news_status,
         news_checked_at=news_checked_at,
+        news_coverage_attested=news_coverage_attested,
     )
     trace.append({"gate": "GLOBAL_RISK", "status": global_risk["status"],
                   "reason": global_risk["reason"]})
