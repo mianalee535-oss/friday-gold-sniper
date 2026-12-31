@@ -93,7 +93,7 @@ class AuditLedgerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "legacy.jsonl"
             legacy = build_scan_record({"status": "WAIT", "reason": "legacy"})
-            path.write_text(json.dumps(legacy) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(legacy) + "\n", encoding="utf-8")
             result = append_scan_record(
                 path, {"status": "NO_TRADE"},
                 {"github_run_id": "805", "github_run_attempt": "1"})
