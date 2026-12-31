@@ -1035,12 +1035,12 @@ During the post-hardening scanner run [53021281332](https://github.com/mianalee5
 
 - Added independent `friday2_jaal.py`; scanner now includes `jaal_control_analysis` in every full scan record.
 - Pre-maps prior UTC-day PDH/PDL when the supplied M5 history actually contains the prior day.
-- Maps causally confirmed M15 swing highs/lows and EQH/EQL using only closed candles.
+- Maps causally confirmed M15 swing highs/lows and EQH/EQL using only closed candles; the active map is capped at the nearest eight levels per side, with PDH/PDL reserved when available.
 - Adds active M15 supply/demand zone edges as separate mapped levels. Break/flip and sweep/reversal are evaluated as alternative scenarios at each mapped level.
 - Evaluates both AGGRESSIVE (displacement-body midpoint limit hypothesis) and CONFIRMED (retest/rejection) candidates.
 - BUY and SELL scenarios are both evaluated. If opposing-direction candidates occur in the same scan, all such candidates are marked `BLOCKED_AMBIGUOUS_TWO_WAY`; no side is silently preferred.
 - Each candidate includes entry, structural stop from the trigger candle, nearest mapped target magnet(s) where available, source level, setup, entry model and candle timestamp.
-- The existing append-only scan ledger preserves the complete Jaal map and candidate diagnostics. All outputs remain `RESEARCH_ONLY` and `actionable=false`.
+- The existing append-only scan ledger preserves the complete Jaal map and candidate diagnostics. It also computes a cautious scan-to-scan market-movement audit using the prior scan close and the intervening M5 OHLC window. All outputs remain `RESEARCH_ONLY` and `actionable=false`.
 
 ### Provisional parameters and explicit limitations
 
@@ -1049,14 +1049,14 @@ During the post-hardening scanner run [53021281332](https://github.com/mianalee5
 - PDH/PDL are omitted and listed as missing when the prior UTC day is outside the supplied M5 history. The current live fetch window may not contain a full prior day; therefore PDH/PDL availability is not guaranteed yet.
 - Structural targets are nearest mapped levels, not calibrated TP probabilities. No probability number is emitted.
 - No position management, partial close or break-even action is connected to this research engine.
-- Retrospective missed-move attribution (market movement, captured movement, and FILTER/GATE/LOCATION/DELAY root cause) is **NOT YET IMPLEMENTED**. The current ledger captures scan-time maps and candidates, but cannot infer fills or assign a verified root cause. Do not claim missed-move audit complete.
+- The initial missed-move audit measures upside/downside/range movement between consecutive scans, counts prior Jaal candidates, and can label a documented global-gate block as `GATE`. When no prior candidate exists, it deliberately reports `FILTER_LOCATION_DELAY_UNRESOLVED` rather than guessing which filter/location/timing caused the miss. Actual captured points remain null because no order/fill integration exists. Therefore this is a scan-to-scan movement audit, **not yet a complete root-cause or execution-capture audit**.
 - No 30+30 sample has been collected. The 30 aggressive and 30 confirmed comparison remains a future evaluation milestone.
 - News and broker-session gates remain unavailable/unattested. All Jaal candidates are research-only; no actionable signal is permitted.
 
 ### Verification
 
-- Core test run `53028583161`: SUCCESS, 366 tests passed, including Jaal midpoint-entry, target-buffer, ambiguity guard, invalid timestamp and no-candidate cases.
-- Core compile-and-test run `53028596063`: SUCCESS, 366 tests passed; compile list includes `friday2_jaal.py`.
+- Core test run `53028770084`: SUCCESS, 368 tests passed, including Jaal midpoint-entry, target-buffer, compact map, missing prior-day fail-closed, ambiguity guard, invalid timestamp, no-candidate and missed-move/no-fill honesty cases.
+- PR core test run `53028776494`: SUCCESS, 368 tests passed.
 - An earlier assertion expected the wrong SELL target-side buffer (94.99 rather than 95.01); the assertion was corrected and the complete suite rerun successfully.
-- Scanner workflow and PR CI verification are still tracked separately; this section does not claim those are complete.
+- Scanner workflow run `53028758294` was still in progress at the last check; end-to-end ledger persistence with the new missed-move audit remains pending verification.
 - `main`, production `sniper.py`, and PR #1 merge state are outside this change. PR #1 remains open/unmerged.
