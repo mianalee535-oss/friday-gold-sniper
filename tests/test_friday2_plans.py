@@ -2,7 +2,73 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
-from friday2_plans import detect_plan_a, detect_plan_b
+from friday2_plans import detect_plan_a, detect_plan_b, detect_plan_c
+
+
+class PlanCTests(unittest.TestCase):
+    @staticmethod
+    def candle(hour, minute, opn, high, low, close):
+        # Muscat 08:00 is 04:00 UTC.
+        stamp = datetime(2026, 1, 5, hour, minute, tzinfo=timezone.utc).isoformat()
+        return Candle(stamp, opn, high, low, close)
+
+    def range_rows(self):
+        return [
+            self.candle(4, 0, 2004, 2008, 2002, 2006),
+            self.candle(5, 0, 2006, 2010, 2004, 2008),
+            self.candle(6, 0, 2008, 2009, 2001, 2003),
+            self.candle(7, 0, 2003, 2007, 2000, 2005),
+        ]
+
+    def test_buy_lower_edge_rejection_targets_midpoint(self):
+        rows = self.range_rows()
+        rows.append(self.candle(8, 0, 2002, 2004, 1999.8, 2003))
+        result = detect_plan_c(rows)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["direction"], "BUY")
+        self.assertEqual(result["range_high"], 2010)
+        self.assertEqual(result["range_low"], 2000)
+        self.assertEqual(result["range_midpoint"], 2005)
+        self.assertEqual(result["target1"], 2005)
+        self.assertEqual(result["session_timezone"], "Asia/Muscat")
+
+    def test_sell_upper_edge_rejection_targets_midpoint(self):
+        rows = self.range_rows()
+        rows.append(self.candle(8, 0, 2008, 2010.2, 2006, 2007))
+        result = detect_plan_c(rows)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["direction"], "SELL")
+        self.assertEqual(result["target1"], 2005)
+
+    def test_range_not_complete_before_noon_muscat(self):
+        result = detect_plan_c(self.range_rows())
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("not completed", result["reason"])
+
+    def test_touch_without_rejection_does_not_qualify(self):
+        rows = self.range_rows()
+        rows.append(self.candle(8, 0, 2002, 2008, 1999.8, 2007))
+        result = detect_plan_c(rows)
+        self.assertEqual(result["status"], "WAIT")
+
+    def test_range_width_outside_limits_rejected(self):
+        rows = [
+            self.candle(4, 0, 2000, 2025, 1999, 2010),
+            self.candle(5, 0, 2010, 2011, 2000, 2005),
+            self.candle(6, 0, 2005, 2010, 2001, 2006),
+            self.candle(7, 0, 2006, 2010, 2000, 2005),
+            self.candle(8, 0, 2002, 2004, 1999, 2003),
+        ]
+        result = detect_plan_c(rows)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("width", result["reason"])
+
+    def test_invalid_session_configuration_fails_closed(self):
+        result = detect_plan_c(self.range_rows() + [self.candle(8, 0, 2002, 2004, 1999, 2003)],
+                               range_start="12:00", range_end="08:00")
+        self.assertEqual(result["status"], "WAIT")
+
+
 
 
 class PlanATests(unittest.TestCase):
