@@ -829,7 +829,8 @@ def evaluate_trade_path(direction: str, entry: float, stop: float,
     """
     levels = (entry, stop, target1, target2, partial_fraction)
     if direction not in ("BUY", "SELL") or not all(
-            isinstance(v, (int, float)) and v == v and abs(v) != float("inf")
+            isinstance(v, (int, float)) and not isinstance(v, bool)
+            and v == v and abs(v) != float("inf")
             for v in levels):
         return {"status": "INVALID", "reason": "Invalid direction or numeric levels"}
     if not 0 < partial_fraction < 1:
@@ -841,11 +842,22 @@ def evaluate_trade_path(direction: str, entry: float, stop: float,
     if not isinstance(future_candles, list):
         return {"status": "INVALID", "reason": "future_candles must be a list"}
     seen_times = set()
+    previous_datetime = None
     for candle in future_candles:
         if (not isinstance(candle, Candle) or not isinstance(candle.time, str)
                 or not candle.time or candle.time in seen_times):
             return {"status": "INVALID", "reason": "Invalid or duplicate future candle"}
         seen_times.add(candle.time)
+        try:
+            candle_datetime = datetime.fromisoformat(candle.time.replace("Z", "+00:00"))
+        except ValueError:
+            candle_datetime = None  # Opaque labels are retained for unit-level callers.
+        if candle_datetime is not None:
+            if candle_datetime.tzinfo is None or (
+                previous_datetime is not None and candle_datetime <= previous_datetime
+            ):
+                return {"status": "INVALID", "reason": "Future candles must be timezone-aware and chronological"}
+        previous_datetime = candle_datetime
         prices = (candle.open, candle.high, candle.low, candle.close)
         if not all(
             isinstance(value, (int, float)) and not isinstance(value, bool)
