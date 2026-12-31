@@ -569,8 +569,8 @@ def signal_lifecycle(signal: dict, now: datetime, seen_signal_ids: Optional[list
         ):
             raise ValueError("price levels must be numeric")
         numeric = [float(value) for value in raw_levels]
-        if not all(v == v and abs(v) != float("inf") for v in numeric):
-            raise ValueError("non-finite levels")
+        if not all(v == v and abs(v) != float("inf") and v > 0 for v in numeric):
+            raise ValueError("price levels must be finite and positive")
     except (TypeError, ValueError, OverflowError):
         return {"status": "REJECTED", "reason": "Invalid candle time or price levels"}
     if age < 0:
