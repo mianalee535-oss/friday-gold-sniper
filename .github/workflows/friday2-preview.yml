@@ -7,6 +7,7 @@ on:
     paths:
       - "friday2_core.py"
       - "friday2_global_risk.py"
+      - "friday2_news.py"
       - "friday2_preview.py"
       - "friday2_duka_live.py"
       - "friday2_duka_live.mjs"
