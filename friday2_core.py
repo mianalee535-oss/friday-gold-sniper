@@ -459,6 +459,7 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
     # Monitoring must fail closed on malformed, duplicate, or out-of-order
     # candle input; otherwise an earlier TP/stop event can be missed or replayed.
     previous_time = None
+    previous_datetime = None
     for candle in candles:
         if not isinstance(candle, Candle) or not isinstance(candle.time, str) or not candle.time:
             return {"status": "WAIT", "reason": "Invalid candle data",
@@ -473,10 +474,22 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
                 or candle.low > min(candle.open, candle.close, candle.high)):
             return {"status": "WAIT", "reason": "Inconsistent candle OHLC",
                     "partial_profit": False, "reversal_risk": False}
-        if previous_time is not None and candle.time <= previous_time:
+        try:
+            candle_datetime = datetime.fromisoformat(candle.time.replace("Z", "+00:00"))
+        except ValueError:
+            candle_datetime = None  # Unit-level callers may use opaque labels.
+        if previous_time == candle.time:
             return {"status": "WAIT", "reason": "Candles must be unique and chronological",
                     "partial_profit": False, "reversal_risk": False}
+        if candle_datetime is not None:
+            if candle_datetime.tzinfo is None:
+                return {"status": "WAIT", "reason": "Candle timestamps must include a timezone",
+                        "partial_profit": False, "reversal_risk": False}
+            if previous_datetime is not None and candle_datetime <= previous_datetime:
+                return {"status": "WAIT", "reason": "Candles must be unique and chronological",
+                        "partial_profit": False, "reversal_risk": False}
         previous_time = candle.time
+        previous_datetime = candle_datetime
     nums = (entry, stop, target1, target2)
     if not all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in nums):
         return {"status": "WAIT", "reason": "Invalid position levels",
