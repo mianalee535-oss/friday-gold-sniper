@@ -1,0 +1,160 @@
+"""Archive raw official US economic-release schedule sources for audit.
+
+This module deliberately does not parse events or declare a calendar complete.
+A missing, stale, redirected-off-domain, oversized or failed source is UNAVAILABLE.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+
+SOURCES = {
+    "bls_schedule_2027": {
+        "url": "https://www.bls.gov/schedule/2027/",
+        "host": "www.bls.gov",
+        "scope": "BLS published release schedule only",
+        "kind": "html",
+    },
+    "bea_schedule_2027": {
+        "url": "https://www.bea.gov/news/schedule/next-year",
+        "host": "www.bea.gov",
+        "scope": "BEA published release schedule only",
+        "kind": "html",
+    },
+    "census_schedule_2027": {
+        "url": "https://www.census.gov/economic-indicators/calendar-listview.html",
+        "host": "www.census.gov",
+        "scope": "Census economic indicator schedule only",
+        "kind": "html",
+    },
+    "omb_pfei_2027": {
+        "url": "https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf",
+        "host": "www.whitehouse.gov",
+        "scope": "OMB principal federal economic indicators schedule only",
+        "kind": "pdf",
+    },
+}
+MAX_SOURCE_BYTES = 8_000_000
+DEFAULT_TIMEOUT_SECONDS = 20
+
+
+def _safe_content_type(value: str) -> bool:
+    value = (value or "").lower()
+    return "text/html" in value or "application/pdf" in value
+
+
+def fetch_source(name: str, spec: dict, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+                 opener=None, fetched_at: datetime | None = None) -> tuple[dict, bytes | None]:
+    """Fetch one allowlisted source and return manifest row plus raw bytes."""
+    now = fetched_at or datetime.now(timezone.utc)
+    row = {
+        "source_id": name,
+        "url": spec["url"],
+        "scope": spec["scope"],
+        "fetched_at": now.astimezone(timezone.utc).isoformat(),
+        "status": "UNAVAILABLE",
+        "sha256": None,
+        "bytes": 0,
+        "content_type": None,
+        "last_modified": None,
+        "reason": None,
+    }
+    try:
+        parsed = urlparse(spec["url"])
+        if parsed.scheme != "https" or parsed.hostname != spec["host"]:
+            raise ValueError("Configured source URL is not HTTPS on its allowlisted host")
+        if not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0:
+            raise ValueError("Invalid source fetch timeout")
+        request = urllib.request.Request(
+            spec["url"],
+            headers={"Accept": "text/html,application/pdf", "User-Agent": "FRIDAY2-source-audit/1.0"},
+        )
+        open_url = opener or urllib.request.urlopen
+        with open_url(request, timeout=timeout_seconds) as response:
+            status = getattr(response, "status", 200)
+            final_url = response.geturl()
+            final = urlparse(final_url)
+            if status != 200:
+                raise ValueError("HTTP status is not 200")
+            if final.scheme != "https" or final.hostname != spec["host"]:
+                raise ValueError("Source redirected outside its allowlisted HTTPS host")
+            headers = response.headers
+            content_type = headers.get("Content-Type", "")
+            if not _safe_content_type(content_type):
+                raise ValueError("Unexpected source content type")
+            body = response.read(MAX_SOURCE_BYTES + 1)
+            if len(body) > MAX_SOURCE_BYTES:
+                raise ValueError("Source exceeds maximum archive size")
+            if not body:
+                raise ValueError("Source returned an empty body")
+            expected = b"%PDF-" if spec["kind"] == "pdf" else b"<!doctype html"
+            if spec["kind"] == "pdf" and not body.startswith(expected):
+                raise ValueError("PDF signature validation failed")
+            if spec["kind"] == "html":
+                prefix = body.lstrip()[:256].lower()
+                if b"<html" not in prefix and b"<!doctype html" not in prefix:
+                    raise ValueError("HTML document signature validation failed")
+            row.update({
+                "status": "ARCHIVED",
+                "sha256": hashlib.sha256(body).hexdigest(),
+                "bytes": len(body),
+                "content_type": content_type,
+                "last_modified": headers.get("Last-Modified"),
+                "final_url": final_url,
+            })
+            return row, body
+    except Exception as exc:
+        row["reason"] = str(exc)[:300]
+        return row, None
+
+
+def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+                    opener=None, fetched_at: datetime | None = None) -> dict:
+    """Save source bytes and manifest. Any missing source keeps overall status partial."""
+    now = fetched_at or datetime.now(timezone.utc)
+    stamp = now.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    target = Path(output_dir) / stamp
+    target.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for name, spec in SOURCES.items():
+        row, body = fetch_source(name, spec, timeout_seconds, opener, now)
+        if body is not None:
+            (target / f"{name}.{'pdf' if spec['kind'] == 'pdf' else 'html'}").write_bytes(body)
+        rows.append(row)
+    archived = sum(row["status"] == "ARCHIVED" for row in rows)
+    manifest = {
+        "schema_version": 1,
+        "fetched_at": now.astimezone(timezone.utc).isoformat(),
+        "status": "COMPLETE_SNAPSHOT" if archived == len(rows) else "PARTIAL_UNAVAILABLE",
+        "source_count": len(rows),
+        "archived_count": archived,
+        "sources": rows,
+        "trading_clearance": "NEVER_GRANTED_BY_THIS_ARCHIVE",
+        "event_extraction": "NOT_IMPLEMENTED",
+        "coverage_claim": "NO_COMPLETENESS_CLAIM",
+    }
+    (target / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", default="official_news_archive")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
+    args = parser.parse_args()
+    manifest = archive_sources(args.output_dir, args.timeout)
+    print(json.dumps(manifest, indent=2))
+    return 0 if manifest["status"] == "COMPLETE_SNAPSHOT" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
