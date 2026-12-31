@@ -8,8 +8,8 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 5:16 PM (Muscat)",
-    "live_price": 3554.32,
+    "updated_at": "31 Dec 2026 5:31 PM (Muscat)",
+    "live_price": 3554.7,
     "atr": 5.43,
     "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
@@ -33,7 +33,7 @@
       3556.06,
       3556.24
     ],
-    "killzone": false,
+    "killzone": true,
     "entry": null,
     "sl": null,
     "tp1": null,
@@ -171,5 +171,5 @@
       "score": 9
     }
   ],
-  "early_alert_key": "SELL-3547.48-2026-12-30"
+  "early_alert_key": "SELL-3557.71-2026-12-31"
 }
