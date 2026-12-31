@@ -33,6 +33,12 @@ class Friday2CoreTests(unittest.TestCase):
                 "low": 0, "close": 8}]
         self.assertEqual(parse_closed_candles(raw, now, 15), [])
 
+    def test_parse_rejects_naive_provider_timestamp(self):
+        now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+        raw = [{"datetime": "2026-01-01 12:00:00", "open": 2000,
+                "high": 2001, "low": 1999, "close": 2000}]
+        self.assertEqual(parse_closed_candles(raw, now, 15), [])
+
     def test_parse_rejects_invalid_interval(self):
         now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
         for interval in (0, -5, 1.5, True):
@@ -321,6 +327,15 @@ class Friday2CoreTests(unittest.TestCase):
                   "entry": 2000, "stop": 1990, "target1": 2015,
                   "candle_time": "2026-01-01T12:00:00Z"}
         self.assertEqual(signal_lifecycle(signal, now)["status"], "EXPIRED")
+
+    def test_signal_lifecycle_rejects_naive_candle_timestamp(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        signal = {"symbol": "XAUUSD", "timeframe": "M15", "direction": "BUY",
+                  "entry": 2000, "stop": 1990, "target1": 2015,
+                  "candle_time": "2026-01-01 12:00:00"}
+        result = signal_lifecycle(signal, now)
+        self.assertEqual(result["status"], "REJECTED")
+        self.assertIn("must include a timezone", result["reason"])
 
     def test_signal_lifecycle_rejects_non_xauusd(self):
         now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
