@@ -351,8 +351,11 @@ class PlanCIntegrationTests(unittest.TestCase):
         m5 = []
         for i in range(48):
             stamp = start + timedelta(minutes=5*i)
-            m5.append(Candle(stamp.isoformat(), 2004.0, 2010.0 if i == 1 else 2008.0,
-                             2000.0 if i == 2 else 2002.0, 2005.0))
+            if i >= 34:
+                m5.append(Candle(stamp.isoformat(), 2000.4, 2001.0, 2000.0, 2000.5))
+            else:
+                m5.append(Candle(stamp.isoformat(), 2004.0, 2010.0 if i == 1 else 2008.0,
+                                 2000.0 if i == 2 else 2002.0, 2005.0))
         m5.append(Candle((start + timedelta(hours=4)).isoformat(),
                          2000.4, 2000.6, 1999.8, 2000.5))
 
