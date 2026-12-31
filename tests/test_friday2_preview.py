@@ -66,8 +66,9 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
     @patch("friday2_preview.analyze_twelvedata_payloads",
            return_value={"status": "CANDIDATE", "signal_id": "0123456789abcdef"})
+    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch("friday2_preview.record_signal", return_value={"status": "RECORDED"})
-    def test_candidate_is_persisted(self, record, analyze, fetch, load):
+    def test_candidate_is_persisted(self, record, analyze, fetch, load, chaos):
         self.assertEqual(friday2_preview.main(), 0)
         record.assert_called_once_with(
             ".friday2_signal_history.json", "0123456789abcdef"
@@ -83,12 +84,13 @@ class PreviewRunnerTests(unittest.TestCase):
            return_value={"status": "CANDIDATE", "signal_id": "aaaaaaaaaaaaaaaa"})
     @patch("friday2_preview.analyze_plan_b_setup",
            return_value={"status": "CANDIDATE", "signal_id": "bbbbbbbbbbbbbbbb"})
+    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch("friday2_preview.record_signal",
            side_effect=lambda path, signal_id: {
                "status": "RECORDED", "signal_id": signal_id
            })
     def test_plan_a_and_b_candidates_are_persisted(
-            self, record, plan_b, plan_a, analyze, fetch, load):
+            self, record, plan_b, plan_a, analyze, fetch, load, chaos):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(friday2_preview.main(), 0)
@@ -108,10 +110,11 @@ class PreviewRunnerTests(unittest.TestCase):
            return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
     @patch("friday2_preview.analyze_plan_b_setup",
            return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
+    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch("friday2_preview.record_signal",
            side_effect=[{"status": "RECORDED"}, {"status": "DUPLICATE"}])
     def test_same_signal_from_plan_a_and_b_is_emitted_once(
-            self, record, plan_b, plan_a, analyze, fetch, load):
+            self, record, plan_b, plan_a, analyze, fetch, load, chaos):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(friday2_preview.main(), 0)
@@ -138,6 +141,27 @@ class PreviewRunnerTests(unittest.TestCase):
     def test_provider_download_failure_fails_closed(self, fetch, load):
         self.assertEqual(friday2_preview.main(), 1)
 
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch("friday2_preview.load_state", return_value={"seen_signals": []})
+    @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
+    @patch("friday2_preview.analyze_twelvedata_payloads",
+           return_value={"status": "CANDIDATE", "signal_id": "dddddddddddddddd"})
+    @patch("friday2_preview.analyze_plan_a_setup",
+           return_value={"status": "CANDIDATE", "signal_id": "eeeeeeeeeeeeeeee"})
+    @patch("friday2_preview.record_signal")
+    @patch("friday2_preview.assess_market_chaos",
+           return_value={"status": "CHAOS", "reason": "abnormal volatility"})
+    def test_chaos_shield_blocks_new_candidates_but_keeps_scan_successful(
+            self, chaos, record, plan_a, analyze, fetch, load):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(friday2_preview.main(), 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["status"], "NO_TRADE")
+        self.assertEqual(result["plan_a_analysis"]["status"], "NO_TRADE")
+        self.assertEqual(result["chaos_shield"]["status"], "CHAOS")
+        record.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
