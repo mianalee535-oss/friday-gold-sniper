@@ -16,6 +16,7 @@ from friday2_state import load_state, record_signal
 from friday2_monitor import monitor_open_positions
 from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
 from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, analyze_plan_c_setup
+from friday2_chaos import assess_market_chaos
 
 
 def main() -> int:
@@ -54,6 +55,8 @@ def main() -> int:
                 "freshness_limits_minutes": max_age_minutes,
             }, indent=2, default=str))
             return 1
+        m5_closed_for_chaos = parse_closed_candles(raw["M5"], scan_time, intervals["M5"])
+        chaos_shield = assess_market_chaos(m5_closed_for_chaos)
         h4_candles = parse_closed_candles(raw["H4"], scan_time, intervals["H4"])
         h4_context = build_h4_context(h4_candles)
         position_path = os.environ.get("FRIDAY2_POSITION_STATE_PATH", ".friday2_position_history.json")
@@ -64,6 +67,7 @@ def main() -> int:
             raw, scan_time, seen_signal_ids=seen_ids
         )
         result["market_data"] = market_data
+        result["chaos_shield"] = chaos_shield
         result["higher_timeframe_context"] = {"H4": h4_context}
         result["multi_timeframe_coordination"] = coordinate_h4_with_setup(result, h4_context)
         plan_a_candles = {
@@ -81,6 +85,21 @@ def main() -> int:
             plan_a_candles, scan_time, seen_signal_ids=seen_ids
         )
         result["position_monitoring"] = position_monitoring
+        # New entries fail closed whenever the volatility shield is triggered
+        # or cannot be evaluated. Existing position monitoring remains active.
+        if chaos_shield.get("status") != "CLEAR":
+            blocked = []
+            if result.get("status") == "CANDIDATE":
+                result["status"] = "NO_TRADE"
+                result["reason"] = "CHAOS_SHIELD: " + chaos_shield.get("reason", "Market conditions unavailable")
+                blocked.append("baseline")
+            for plan_key in ("plan_a_analysis", "plan_b_analysis", "plan_c_analysis"):
+                plan_result = result.get(plan_key, {})
+                if plan_result.get("status") == "CANDIDATE":
+                    plan_result["status"] = "NO_TRADE"
+                    plan_result["reason"] = "CHAOS_SHIELD: " + chaos_shield.get("reason", "Market conditions unavailable")
+                    blocked.append(plan_result.get("plan", plan_key))
+            result["chaos_shield"]["blocked_candidates"] = blocked
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
                 state_path, result["signal_id"]
