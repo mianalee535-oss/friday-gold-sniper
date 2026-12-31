@@ -60,7 +60,7 @@ def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
                            if "release-title" in attrs.lower()), None)
         if date_cell is None or title_cell is None:
             continue
-        date_match = re.search(r"<div\\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
+        date_match = re.search(r"<div\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
                                 date_cell, flags=re.I | re.S)
         date_text = _clean(date_match.group(1)) if date_match else ""
         title = _clean(title_cell)
@@ -77,7 +77,7 @@ def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
                 raise ScheduleUnavailable("Unsupported BEA release date format") from exc
         else:
             raise ScheduleUnavailable("BEA row missing release date")
-        time_match = re.search(r"<small\\b[^>]*>(.*?)</small>", date_cell, flags=re.I | re.S)
+        time_match = re.search(r"<small\b[^>]*>(.*?)</small>", date_cell, flags=re.I | re.S)
         local_time = _clean(time_match.group(1)) if time_match else None
         if local_time and local_time.lower().startswith("to be announced"):
             local_time = None
