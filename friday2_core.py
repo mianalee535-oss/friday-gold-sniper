@@ -838,6 +838,24 @@ def evaluate_trade_path(direction: str, entry: float, stop: float,
         return {"status": "INVALID", "reason": "BUY levels are not ordered"}
     if direction == "SELL" and not target2 < target1 < entry < stop:
         return {"status": "INVALID", "reason": "SELL levels are not ordered"}
+    if not isinstance(future_candles, list):
+        return {"status": "INVALID", "reason": "future_candles must be a list"}
+    seen_times = set()
+    for candle in future_candles:
+        if (not isinstance(candle, Candle) or not isinstance(candle.time, str)
+                or not candle.time or candle.time in seen_times):
+            return {"status": "INVALID", "reason": "Invalid or duplicate future candle"}
+        seen_times.add(candle.time)
+        prices = (candle.open, candle.high, candle.low, candle.close)
+        if not all(
+            isinstance(value, (int, float)) and not isinstance(value, bool)
+            and value == value and abs(value) != float("inf") and value > 0
+            for value in prices
+        ):
+            return {"status": "INVALID", "reason": "Invalid future candle prices"}
+        if (candle.high < max(candle.open, candle.close, candle.low)
+                or candle.low > min(candle.open, candle.close, candle.high)):
+            return {"status": "INVALID", "reason": "Inconsistent future candle OHLC"}
     risk = abs(entry - stop)
     t1_r = abs(target1 - entry) / risk
     t2_r = abs(target2 - entry) / risk
