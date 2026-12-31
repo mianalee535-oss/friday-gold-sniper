@@ -150,3 +150,14 @@ The same per-timeframe object is required for M15, H1 and H4, with matching inte
 **Tests:** Four tests cover sequential invocation, as-of candle slicing, replay-local duplicate state, missing context pass-through, invalid context and required callback. CI compilation includes the runner.
 
 **Remaining boundary:** This runner is an orchestration API, not a source of historical evidence. It cannot create a trusted session/news archive; absent context remains fail-closed. Its eligibility counters are diagnostic only. Future exit simulation, full real-data run, execution costs, walk-forward validation and attestation remain outstanding.
+
+
+## 13. Conservative exit-path simulation increment (2026-12-31)
+
+**Implemented:** `friday2_exit_simulation.py` adds an auditable exit simulator for a frozen signal and subsequent M5 OHLC candles. It records TP1 partial realization, remaining exposure, TP2 closure, stop closure and unresolved/open horizon outcomes in an event ledger. The future-candle list must begin strictly after the signal candle timestamp and be timezone-aware, chronological, finite and OHLC-consistent.
+
+**Ambiguity rule:** If a candle touches the stop and one or more profit targets, the stop is processed first. If TP1 and TP2 are both reached without a stop touch, TP1 is booked first and TP2 closes the remainder. An open horizon is not forcibly liquidated; any already-realized TP1 fraction remains reported separately from the open remainder.
+
+**Tests:** Dedicated tests cover BUY/SELL TP2, TP1-then-stop, same-candle stop-first ambiguity, open horizon, strict post-signal chronology, malformed levels/timestamps/OHLC and explicit non-broker execution labeling. CI compiles the new module and runs the full test suite.
+
+**Boundary:** Outcomes are idealized gross R diagnostics only. The simulator does not model gap-through stop fills, intrabar ordering beyond the conservative rule, spread, ASK/BID conversion, commission, swaps, slippage, broker execution or position sizing. No historical archive has yet been run through this module, and no performance or live-trading claim follows.
