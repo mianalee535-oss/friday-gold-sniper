@@ -1026,3 +1026,37 @@ All research records remain RESEARCH_ONLY / NOT_ACTIONABLE. No real-trade signal
 ### Concurrent branch-update recovery follow-up
 
 During the post-hardening scanner run [53021281332](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/53021281332), market scanning and artifact upload succeeded, but the ledger commit push failed because a documentation commit advanced the dev branch after the workflow's fetch/rebase and before its push (GitHub rejected the expected old branch SHA). This is a distinct race from a conventional non-fast-forward caught before rebase. The workflow commit step now retries fetch + rebase + push up to five times with increasing short delays. This retry path is implemented but remains **END-TO-END UNVERIFIED** until a later scanner run completes its ledger commit step. The failed run's scan artifact was uploaded; do not count it as a committed ledger record.
+
+## 56. Jaal Control two-sided research MVP — initial implementation
+
+**Scope approved:** small research-first increment only. Probability calibration and regime classification are explicitly deferred. No production promotion or live-entry permission.
+
+### Implemented on `friday-2.0-dev`
+
+- Added independent `friday2_jaal.py`; scanner now includes `jaal_control_analysis` in every full scan record.
+- Pre-maps prior UTC-day PDH/PDL when the supplied M5 history actually contains the prior day.
+- Maps causally confirmed M15 swing highs/lows and EQH/EQL using only closed candles.
+- Adds active M15 supply/demand zone edges as separate mapped levels. Break/flip and sweep/reversal are evaluated as alternative scenarios at each mapped level.
+- Evaluates both AGGRESSIVE (displacement-body midpoint limit hypothesis) and CONFIRMED (retest/rejection) candidates.
+- BUY and SELL scenarios are both evaluated. If opposing-direction candidates occur in the same scan, all such candidates are marked `BLOCKED_AMBIGUOUS_TWO_WAY`; no side is silently preferred.
+- Each candidate includes entry, structural stop from the trigger candle, nearest mapped target magnet(s) where available, source level, setup, entry model and candle timestamp.
+- The existing append-only scan ledger preserves the complete Jaal map and candidate diagnostics. All outputs remain `RESEARCH_ONLY` and `actionable=false`.
+
+### Provisional parameters and explicit limitations
+
+- Displacement body threshold 0.35 × current M5 SMA-ATR; level tolerance 0.15 × M5/M15 SMA-ATR (with 0.01 floor); stop buffer 0.01 price units. These are implementation hypotheses, **NOT STRATEGY-ATTESTED**.
+- The engine does not claim a broker-valid limit fill, actual spread/slippage, or executable BID/ASK price. No order is placed.
+- PDH/PDL are omitted and listed as missing when the prior UTC day is outside the supplied M5 history. The current live fetch window may not contain a full prior day; therefore PDH/PDL availability is not guaranteed yet.
+- Structural targets are nearest mapped levels, not calibrated TP probabilities. No probability number is emitted.
+- No position management, partial close or break-even action is connected to this research engine.
+- Retrospective missed-move attribution (market movement, captured movement, and FILTER/GATE/LOCATION/DELAY root cause) is **NOT YET IMPLEMENTED**. The current ledger captures scan-time maps and candidates, but cannot infer fills or assign a verified root cause. Do not claim missed-move audit complete.
+- No 30+30 sample has been collected. The 30 aggressive and 30 confirmed comparison remains a future evaluation milestone.
+- News and broker-session gates remain unavailable/unattested. All Jaal candidates are research-only; no actionable signal is permitted.
+
+### Verification
+
+- Core test run `53028583161`: SUCCESS, 366 tests passed, including Jaal midpoint-entry, target-buffer, ambiguity guard, invalid timestamp and no-candidate cases.
+- Core compile-and-test run `53028596063`: SUCCESS, 366 tests passed; compile list includes `friday2_jaal.py`.
+- An earlier assertion expected the wrong SELL target-side buffer (94.99 rather than 95.01); the assertion was corrected and the complete suite rerun successfully.
+- Scanner workflow and PR CI verification are still tracked separately; this section does not claim those are complete.
+- `main`, production `sniper.py`, and PR #1 merge state are outside this change. PR #1 remains open/unmerged.
