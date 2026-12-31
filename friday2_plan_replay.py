@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from time import perf_counter
 
-from friday2_core import Candle, swing_points
+from friday2_core import Candle, ema_prefix_series, swing_points
 from friday2_plans import (
     _REPLAY_VALIDATION_TOKEN,
     analyze_plan_a_setup,
@@ -103,6 +103,13 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
     # Precompute over the archive once; each decision's breakout-index cutoff
     # below excludes any swing that was not confirmed as of that decision.
     plan_b_swing_cache = swing_points(candles_by_timeframe["M5"])
+    # EMA20 is recursive from the original SMA seed. Build its exact value
+    # for every prefix once so each decision and each plan reuses the same
+    # current/previous M15 and H1 EMA values.
+    ema_prefix_cache = {
+        tf: ema_prefix_series([c.close for c in candles_by_timeframe[tf]], 20)
+        for tf in ("M15", "H1")
+    }
     ledgers = {plan: [] for plan in PLAN_ANALYZERS}
     for m5_candle in candles_by_timeframe["M5"]:
         decision_time = _stamp(m5_candle.time) + timedelta(minutes=5)
@@ -115,6 +122,14 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
             cutoff = decision_time.astimezone(timezone.utc) - timedelta(minutes=minutes)
             stop = bisect_right(stamps_by_tf[tf], cutoff)
             sliced[tf] = candles_by_timeframe[tf][:stop]
+        ema_context = {}
+        for tf in ("M15", "H1"):
+            count = len(sliced[tf])
+            series = ema_prefix_cache[tf]
+            ema_context[tf] = (
+                series[count - 1] if count >= 1 else None,
+                series[count - 2] if count >= 2 else None,
+            )
         for plan, analyzer in PLAN_ANALYZERS.items():
             analyzer_started = perf_counter()
             if plan == "B" and analyzer is PLAN_ANALYZERS["B"]:
@@ -122,10 +137,14 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
                     sliced, decision_time,
                     _validation_token=_REPLAY_VALIDATION_TOKEN,
                     _precomputed_swings=plan_b_swing_cache,
+                    _precomputed_ema=ema_context,
                 )
             else:
-                result = analyzer(sliced, decision_time,
-                                  _validation_token=_REPLAY_VALIDATION_TOKEN)
+                result = analyzer(
+                    sliced, decision_time,
+                    _validation_token=_REPLAY_VALIDATION_TOKEN,
+                    _precomputed_ema=ema_context,
+                )
             analyzer_elapsed[plan] += perf_counter() - analyzer_started
             if not isinstance(result, dict):
                 result = {"status": "INVALID_RESULT", "reason": "Analyzer returned non-dict"}
