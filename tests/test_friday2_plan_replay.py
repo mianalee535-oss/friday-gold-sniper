@@ -33,12 +33,14 @@ class CausalSliceTests(unittest.TestCase):
 class PlanReplayTests(unittest.TestCase):
     def test_all_plans_receive_only_closed_timeframe_slices(self):
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
         def rows(minutes, count):
             return [
                 Candle((start + timedelta(minutes=minutes * i)).isoformat(),
                        100, 101, 99, 100)
                 for i in range(count)
             ]
+
         data = {"M5": rows(5, 3), "M15": rows(15, 2), "H1": rows(60, 2)}
         observed = {"A": [], "B": [], "C": []}
 
@@ -67,7 +69,23 @@ class PlanReplayTests(unittest.TestCase):
                 for closes in close_times.values():
                     self.assertTrue(all(close <= decision for close in closes))
 
-    def test_real_plan_analyzers_are_invoked_without_signature_mismatch(self):\n        start = datetime(2026, 1, 1, tzinfo=timezone.utc)\n        def rows(minutes, count):\n            return [\n                Candle((start + timedelta(minutes=minutes * i)).isoformat(),\n                       100 + i * 0.01, 101 + i * 0.01, 99 + i * 0.01, 100 + i * 0.01)\n                for i in range(count)\n            ]\n        data = {"M5": rows(5, 30), "M15": rows(15, 30), "H1": rows(60, 30)}\n        report = run_plan_candidate_replay(data)\n        self.assertEqual(set(report["summaries"]), {"A", "B", "C"})\n        self.assertTrue(all(report["summaries"][p]["decision_count"] == 30 for p in "ABC"))\n        self.assertFalse(report["performance_evaluated"])\n\n    def test_no_candidate_plan_is_not_evaluated_not_zero_loss(self):
+    def test_real_plan_analyzers_are_invoked_without_signature_mismatch(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        def rows(minutes, count):
+            return [
+                Candle((start + timedelta(minutes=minutes * i)).isoformat(),
+                       100 + i * 0.01, 101 + i * 0.01, 99 + i * 0.01, 100 + i * 0.01)
+                for i in range(count)
+            ]
+
+        data = {"M5": rows(5, 30), "M15": rows(15, 30), "H1": rows(60, 30)}
+        report = run_plan_candidate_replay(data)
+        self.assertEqual(set(report["summaries"]), {"A", "B", "C"})
+        self.assertTrue(all(report["summaries"][p]["decision_count"] == 30 for p in "ABC"))
+        self.assertFalse(report["performance_evaluated"])
+
+    def test_no_candidate_plan_is_not_evaluated_not_zero_loss(self):
         data = {"M5": [], "M15": [], "H1": []}
         report = run_plan_candidate_replay(data)
         for plan in "ABC":
