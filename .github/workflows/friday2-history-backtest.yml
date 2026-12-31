@@ -90,7 +90,7 @@ jobs:
           print(json.dumps({k: report.get(k) for k in (
               "status", "candidate_count", "tested_trades", "closed_trades",
               "win_rate_pct", "expectancy_r", "total_r", "max_drawdown_r",
-              "assumed_round_trip_cost_points"
+              "assumed_round_trip_cost_points", "cost_sensitivity"
           )}, indent=2))
           PY
 
