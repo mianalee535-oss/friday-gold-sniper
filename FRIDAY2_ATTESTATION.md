@@ -767,8 +767,11 @@ Regression coverage compares cached and uncached Plan B results for every prefix
 - Prefix-equivalence regression: `8f648bc0be82b9bae4bb6e2552798e4278b55b98`.
 - Replay one-time cache regression: `cf11e49a078add5a6d08c8bfd4aa1b49dbae1aca`.
 - Core PR CI [52992882169](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992882169): **SUCCESS**, 343 Python tests passed; no npx diagnostic in inspected logs.
-- Core push CI [52992875487](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992875487): pending at documentation time; do not mark push verification complete until inspected.
+- Core push CI [52992875487](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992875487): **SUCCESS**, 343 Python tests passed; no npx diagnostic in inspected logs.
 - Read-only scanner workflow [52992826083](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992826083): **SUCCESS** for the code commit that introduced Plan B cache support; all scan, journal/cache, and artifact-upload steps succeeded.
 - New historical workflow [52992838634](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992838634) started against the optimized replay commit and was still downloading the four-timeframe archive at the last check. It has not yet measured full replay runtime or produced a plan replay artifact.
 
 The cache is a semantics-preserving optimization supported by prefix-equivalence tests. **No end-to-end speedup is claimed** until the new historical workflow completes. Existing stuck/slow historical runs remain unresolved and their unfinished outputs are not treated as results. Live trading remains **NOT APPROVED**.
+
+
+**Latest attestation documentation CI:** the update to section 39 was committed as `7c47601548e913a35cd0909a071fcb278ac47f09`. Push [52992954527](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992954527) and PR [52992963837](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992963837) both completed successfully with 343 Python tests; inspected logs contained no npx diagnostic.
