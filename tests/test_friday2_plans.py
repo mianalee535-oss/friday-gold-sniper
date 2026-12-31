@@ -20,6 +20,18 @@ class PlanCTests(unittest.TestCase):
             self.candle(7, 0, 2003, 2007, 2000, 2005),
         ]
 
+    def test_plan_c_ignores_older_local_days_when_building_latest_session(self):
+        old_day = Candle(
+            datetime(2026, 1, 4, 4, 0, tzinfo=timezone.utc).isoformat(),
+            2100, 2200, 1900, 2150
+        )
+        rows = [old_day] + self.range_rows()
+        rows.append(self.candle(8, 0, 2002, 2004, 1999.8, 2003))
+        result = detect_plan_c(rows)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["range_high"], 2010)
+        self.assertEqual(result["range_low"], 2000)
+
     def test_buy_lower_edge_rejection_targets_midpoint(self):
         rows = self.range_rows()
         rows.append(self.candle(8, 0, 2002, 2004, 1999.8, 2003))
