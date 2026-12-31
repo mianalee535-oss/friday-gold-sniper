@@ -39,6 +39,41 @@ class WalkForwardTests(unittest.TestCase):
                         {"status": "TP2", "realized_r": 1.75}, 10, cost
                     )
 
+    def test_cost_model_rejects_invalid_risk_distance(self):
+        for risk in (0, -1, float("nan"), float("inf"), True):
+            with self.subTest(risk=risk):
+                with self.assertRaises(ValueError):
+                    backtest._apply_cost_model(
+                        {"status": "STOP", "realized_r": -1.0},
+                        risk_points=risk, cost_points=0.1,
+                    )
+
+    def test_cost_model_rejects_nonfinite_or_boolean_realized_r(self):
+        for realized in (float("nan"), float("inf"), True, "bad"):
+            with self.subTest(realized=realized):
+                with self.assertRaises(ValueError):
+                    backtest._apply_cost_model(
+                        {"status": "TP2", "realized_r": realized},
+                        risk_points=10, cost_points=0.1,
+                    )
+
+    def test_cost_model_preserves_zero_cost_result(self):
+        original = {"status": "TP2", "realized_r": 1.75}
+        result = backtest._apply_cost_model(original, risk_points=10, cost_points=0)
+        self.assertEqual(result["realized_r"], 1.75)
+        self.assertEqual(result["cost_r"], 0.0)
+        self.assertEqual(original, {"status": "TP2", "realized_r": 1.75})
+
+    def test_dataset_rejects_nonpositive_and_nonfinite_prices(self):
+        base = {"datetime": "2026-01-01T00:00:00Z", "open": 2000,
+                "high": 2002, "low": 1998, "close": 2001}
+        for field, value in (("open", 0), ("low", -1), ("close", float("inf"))):
+            raw = {tf: [dict(base)] for tf in ("M5", "M15", "H1")}
+            raw["M5"][0][field] = value
+            with self.subTest(field=field, value=value):
+                with self.assertRaisesRegex(ValueError, "invalid OHLC"):
+                    backtest._parse_dataset(raw)
+
     def test_requires_all_three_timeframes(self):
         with self.assertRaises(ValueError):
             backtest.walk_forward_backtest({"M5": [], "M15": []})
