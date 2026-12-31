@@ -113,3 +113,139 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
         "summaries": summaries,
         "ledgers": ledgers,
     }
+
+
+
+def _plan_performance_summary(trades: list[dict]) -> dict:
+    """Summarize only fully closed, non-UNAVAILABLE OHLC paths."""
+    closed = [row for row in trades if row["exit"]["status"] in
+              ("TP2", "STOP", "TP1_THEN_STOP")]
+    unavailable = sum(row["exit"]["status"] == "UNAVAILABLE" for row in trades)
+    open_count = sum(row["exit"]["status"] == "OPEN" for row in trades)
+    values = [float(row["exit"]["realized_r"]) for row in closed]
+    wins = sum(value > 0 for value in values)
+    losses = sum(value < 0 for value in values)
+    equity = peak = max_drawdown = 0.0
+    for value in values:
+        equity += value
+        peak = max(peak, equity)
+        max_drawdown = max(max_drawdown, peak - equity)
+    return {
+        "status": "EVALUATED" if trades else "NOT_EVALUATED",
+        "candidate_count": len(trades),
+        "closed_trade_count": len(closed),
+        "open_horizon_count": open_count,
+        "unavailable_path_count": unavailable,
+        "win_count": wins,
+        "loss_count": losses,
+        "win_rate_pct": round(100.0 * wins / len(closed), 2) if closed else None,
+        "expectancy_r": round(sum(values) / len(values), 4) if closed else None,
+        "total_realized_r": round(sum(values), 4) if closed else None,
+        "max_drawdown_r": round(max_drawdown, 4) if closed else None,
+        "performance_interpretable": bool(closed) and unavailable == 0,
+    }
+
+
+def run_plan_performance_replay(
+    candles_by_timeframe: dict[str, list[Candle]],
+    start: datetime | None = None,
+    end: datetime | None = None,
+    provenance: dict | None = None,
+    partial_fraction: float = 0.5,
+) -> dict:
+    """Run independent Plan A/B/C candidates through the conservative M5 exit model.
+
+    Each candidate is evaluated independently from its own signal candle. This
+    is not a portfolio simulation: overlapping signals are not netted, capital
+    constraints are not applied, and costs/broker fills are not modelled.
+    """
+    from friday2_exit_simulation import simulate_exit_path
+
+    if provenance is not None and not isinstance(provenance, dict):
+        raise ValueError("provenance must be an object when supplied")
+    candidate_report = run_plan_candidate_replay(candles_by_timeframe, start, end)
+    m5 = candles_by_timeframe["M5"]
+    index_by_time = {_stamp(candle.time): index for index, candle in enumerate(m5)}
+    provenance_by_tf = (provenance or {}).get("provenance", {})
+    plan_trades: dict[str, list[dict]] = {plan: [] for plan in PLAN_ANALYZERS}
+    seen: dict[str, set[str]] = {plan: set() for plan in PLAN_ANALYZERS}
+
+    for plan, rows in candidate_report["ledgers"].items():
+        for row in rows:
+            if row["status"] != "CANDIDATE":
+                continue
+            result = row["result"]
+            signal = result.get("signal") if isinstance(result, dict) else None
+            if not isinstance(signal, dict):
+                plan_trades[plan].append({
+                    "plan": plan, "decision_time": row["decision_time"],
+                    "status": "INVALID_SIGNAL", "exit": {
+                        "status": "UNAVAILABLE",
+                        "reason": "Candidate did not include a validated signal object",
+                        "realized_r": 0.0, "events": [],
+                    },
+                })
+                continue
+            signal_id = row.get("signal_id")
+            if isinstance(signal_id, str) and signal_id in seen[plan]:
+                continue
+            if isinstance(signal_id, str):
+                seen[plan].add(signal_id)
+            signal_stamp = _stamp(signal.get("candle_time"))
+            signal_index = index_by_time.get(signal_stamp)
+            decision_stamp = _stamp(row["decision_time"])
+            if (signal_index is None or signal_stamp + timedelta(minutes=5) != decision_stamp):
+                exit_result = {
+                    "status": "UNAVAILABLE",
+                    "reason": "Candidate signal candle does not match its causal M5 decision candle",
+                    "realized_r": 0.0, "events": [],
+                }
+            else:
+                future = m5[signal_index + 1:]
+                if end is not None:
+                    cutoff = end.astimezone(timezone.utc)
+                    future = [c for c in future
+                              if _stamp(c.time) + timedelta(minutes=5) <= cutoff]
+                try:
+                    exit_result = simulate_exit_path(
+                        signal, future, partial_fraction=partial_fraction
+                    )
+                except (TypeError, ValueError) as exc:
+                    exit_result = {
+                        "status": "UNAVAILABLE",
+                        "reason": f"Exit simulation rejected candidate: {exc}",
+                        "realized_r": 0.0, "events": [],
+                    }
+            plan_trades[plan].append({
+                "plan": plan,
+                "signal_id": signal_id,
+                "decision_time": row["decision_time"],
+                "signal": signal,
+                "source_provenance": {
+                    "M5": provenance_by_tf.get("M5"),
+                    "M15": provenance_by_tf.get("M15"),
+                    "H1": provenance_by_tf.get("H1"),
+                },
+                "exit": exit_result,
+            })
+
+    summaries = {
+        plan: _plan_performance_summary(trades)
+        for plan, trades in plan_trades.items()
+    }
+    return {
+        "schema_version": 1,
+        "mode": "INDEPENDENT_PLAN_OHLC_EXIT_RESEARCH_ONLY",
+        "partial_fraction_assumption": partial_fraction,
+        "costs_modelled": False,
+        "broker_execution_modelled": False,
+        "overlapping_candidates_independently_evaluated": True,
+        "portfolio_performance_evaluated": False,
+        "live_trading_approved": False,
+        "summaries": summaries,
+        "trades": plan_trades,
+        "candidate_diagnostics": candidate_report["summaries"],
+        "provenance": provenance or {
+            "status": "UNAVAILABLE_NOT_SUPPLIED",
+        },
+    }
