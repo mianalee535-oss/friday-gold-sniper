@@ -64,6 +64,12 @@ class PlanReplayTests(unittest.TestCase):
         self.assertFalse(report["performance_evaluated"])
         self.assertFalse(report["live_trading_approved"])
         self.assertEqual([report["summaries"][p]["decision_count"] for p in "ABC"], [3, 3, 3])
+        self.assertGreaterEqual(report["replay_elapsed_seconds"], 0)
+        for plan in "ABC":
+            self.assertGreaterEqual(report["summaries"][plan]["analyzer_elapsed_seconds"], 0)
+            self.assertGreaterEqual(
+                report["summaries"][plan]["average_analyzer_ms_per_decision"], 0
+            )
         for plan in "ABC":
             for decision, close_times in observed[plan]:
                 for closes in close_times.values():
