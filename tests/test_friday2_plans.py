@@ -1,8 +1,54 @@
 import unittest
 from datetime import datetime, timedelta, timezone
+import random
+
+from friday2_core import detect_order_blocks, detect_supply_demand_zones
+from friday2_plans import _nearest_plan_a_opposing_zone
 
 from friday2_core import Candle
 from friday2_plans import detect_plan_a, detect_plan_b, detect_plan_c
+
+
+class PlanAOpposingZoneOptimizationTests(unittest.TestCase):
+    def test_suffix_index_matches_legacy_nearest_zone_selection(self):
+        for seed in range(20):
+            rng = random.Random(seed)
+            rows = []
+            price = 2000.0
+            for index in range(180):
+                opn = price
+                close = opn + rng.uniform(-2.0, 2.0)
+                high = max(opn, close) + rng.uniform(0.0, 1.5)
+                low = min(opn, close) - rng.uniform(0.0, 1.5)
+                stamp = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=15 * index)
+                rows.append(Candle(stamp.isoformat(), opn, high, low, close))
+                price = close
+
+            atr_value = 2.0
+            zones = (detect_supply_demand_zones(rows, "M15", atr_value)
+                     + detect_order_blocks(rows, "M15", atr_value))
+            for direction, entry in (("BUY", 2000.0), ("SELL", 2000.0)):
+                if direction == "BUY":
+                    eligible = [z for z in zones if z.kind in ("SUPPLY", "BEAR_OB")
+                                and not z.invalidated and z.low > entry]
+                    expected = min(eligible, key=lambda z: z.low) if eligible else None
+                else:
+                    eligible = [z for z in zones if z.kind in ("DEMAND", "BULL_OB")
+                                and not z.invalidated and z.high < entry]
+                    expected = max(eligible, key=lambda z: z.high) if eligible else None
+                actual = _nearest_plan_a_opposing_zone(rows, "M15", atr_value,
+                                                       direction, entry)
+                if expected is None:
+                    self.assertIsNone(actual, (seed, direction))
+                else:
+                    self.assertIsNotNone(actual, (seed, direction))
+                    self.assertEqual(
+                        (actual.kind, actual.low, actual.high, actual.formed_at,
+                         actual.confirmed_at),
+                        (expected.kind, expected.low, expected.high, expected.formed_at,
+                         expected.confirmed_at),
+                        (seed, direction),
+                    )
 
 
 class PlanCTests(unittest.TestCase):
