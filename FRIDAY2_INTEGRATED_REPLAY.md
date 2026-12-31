@@ -170,3 +170,12 @@ The same per-timeframe object is required for M15, H1 and H4, with matching inte
 **Reporting boundary:** The aggregate is gross realized R from the idealized OHLC path only. The 50% TP1 partial fraction is an explicit research default marked NOT_ATTESTED, not a production setting. BID/ASK conversion, spread, commissions, swaps, slippage, gaps and broker fills remain unavailable. This integration must not be interpreted as broker-executable performance or live approval.
 
 **Tests added:** An end-to-end runner fixture confirms future bars begin after the signal close and that a TP1/TP2 path is counted once; a blocked decision is confirmed not to trigger exit simulation. Full CI is required before this increment is verified.
+
+
+## 15. Gap-aware exit replay (2026-12-31)
+
+**Implemented:** The exit simulator now requires contiguous five-minute bars beginning immediately after the frozen signal candle. If the first expected bar or any later M5 interval is missing, the outcome becomes `UNAVAILABLE`, not `OPEN` or a fabricated stop/target result. The report includes the exact gap endpoints and elapsed minutes. If TP1 was already reached before a gap, its realized diagnostic R and remaining exposure are preserved, while the final path remains unresolved.
+
+**Fail-closed rationale:** The archive loader reports gaps but does not have an attested provider/broker session calendar. The simulator therefore cannot distinguish a valid weekend/daily closure from missing historical data. Rather than infer closures, it blocks the final exit-path classification at the first gap. This conservative policy may mark legitimate market closures unavailable until a calendar is independently attested.
+
+**Tests added:** A gap immediately after the signal returns UNAVAILABLE; a gap after TP1 preserves the partial realization but does not invent a final outcome. Full CI verification is required.
