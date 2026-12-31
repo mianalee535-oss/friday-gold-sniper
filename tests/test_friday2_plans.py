@@ -194,6 +194,16 @@ class PlanBTests(unittest.TestCase):
         result = detect_plan_b(rows, 1.0)
         self.assertEqual(result["status"], "WAIT")
 
+
+    def test_plan_b_integration_fails_closed_without_mtf_history(self):
+        from friday2_plans import analyze_plan_b_setup
+        now = datetime(2026, 2, 1, 1, 0, tzinfo=timezone.utc)
+        result = analyze_plan_b_setup(
+            {"M5": self.make_buy(), "M15": [], "H1": []}, now
+        )
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("21 closed candles", result["reason"])
+
     def test_invalid_retest_window_fails_closed(self):
         self.assertEqual(detect_plan_b(self.make_buy(), 1.0, retest_window=21)["status"], "WAIT")
 
