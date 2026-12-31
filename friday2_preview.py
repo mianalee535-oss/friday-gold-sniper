@@ -15,7 +15,7 @@ from friday2_core import analyze_twelvedata_payloads, parse_closed_candles
 from friday2_state import load_state, record_signal
 from friday2_monitor import monitor_open_positions
 from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
-from friday2_plans import analyze_plan_a_setup
+from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup
 
 
 def main() -> int:
@@ -71,6 +71,9 @@ def main() -> int:
             for tf in ("M5", "M15", "H1")
         }
         result["plan_a_analysis"] = analyze_plan_a_setup(
+            plan_a_candles, scan_time, seen_signal_ids=seen_ids
+        )
+        result["plan_b_analysis"] = analyze_plan_b_setup(
             plan_a_candles, scan_time, seen_signal_ids=seen_ids
         )
         result["position_monitoring"] = position_monitoring
