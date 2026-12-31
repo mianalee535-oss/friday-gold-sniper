@@ -958,3 +958,22 @@ The order-block search retains the existing five-candle lookback, 1.2 ATR impuls
 A deterministic randomized equivalence test compares the optimized nearest opposing zone with the previous full `detect_supply_demand_zones()` + `detect_order_blocks()` selection across 20 generated 180-candle histories, for both BUY and SELL. Core push run [53006939485](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/53006939485) completed **SUCCESS**; its inspected job log reports **352 tests passed**, including `test_suffix_index_matches_legacy_nearest_zone_selection`. The log contained no traceback, test failure, or earlier npx CalledProcessError diagnostic.
 
 This verifies equivalence on the deterministic test corpus and CI behavior; it is not yet a measured historical runtime improvement. A fresh historical Plan A/B/C benchmark on this exact optimized head is still required before reporting speedup. Historical benchmark execution remains separate from unit-test verification. PR #1 remains open/unmerged, production `main` and `sniper.py` remain untouched, and live trading remains **NOT APPROVED**.
+
+
+## 54. Forward-test scope freeze and recurring-runner constraints — 2026-12-31
+
+The user approved the following operating contract for the next phase:
+
+1. Freeze and audit the current strategy/model before changing entry, exit, confirmation, or plan thresholds. The audited development baseline is commit `a8bd7a4d4f3301bb784005a3dbdca07821485a8f`; this is a code baseline, not a claim that the model is production-ready.
+2. Forward-test on live candles in research/record-only mode until both the trading-session gate and news gate are independently verified. Any unavailable critical gate remains fail-closed. Candidate diagnostics may be retained for research, but no actionable trade signal may be issued while a critical gate is unavailable.
+3. Do not implement Telegram delivery. The user will specify a notification channel later; no channel is selected or authorized yet.
+4. Preserve production `sniper.py` and do not merge PR #1 without the user's explicit approval.
+5. After safety-gate verification and the later user-selected notification delivery implementation, collect at least 30 forward-test signals before making a reliability assessment. Thirty is an initial evaluation threshold, not statistical proof or a guarantee.
+
+Read-only audit of `.github/workflows/friday2-preview.yml` on `friday-2.0-dev` found that it currently has `workflow_dispatch` and selected-path `push` triggers, but no `schedule` trigger. The scanner runs `python friday2_preview.py`, persists a bounded signal-ID deduplication state and position journal through Actions cache, and uploads `friday2-result.json` as a seven-day artifact. The signal state stores IDs/timestamps, not a complete append-only record of every candidate, blocked candidate, and NO_TRADE decision. Therefore persistent research-grade signal logging is not yet implemented.
+
+A recurring GitHub Actions schedule cannot be made operational by adding a cron trigger only to the development-branch copy: GitHub scheduled workflows run from the repository's default branch. The repository default branch is `main`, while the user has explicitly required `main` and production `sniper.py` to remain untouched and PR #1 to remain unmerged without approval. No supported workflow-dispatch action is exposed through the connected GitHub tools. Accordingly, no schedule was added and no recurring run is claimed. A safe recurring-runner route must be established without changing production main (or must be separately approved by the user); until then the scanner remains manual / selected-push only.
+
+Current scanner source also explicitly sets `session_status="UNAVAILABLE"` when assessing global risk. This is an intentional fail-closed condition, not a transient green light. The scanner does call the economic-news provider, but its status and coverage still require independent attestation. Candidate/blocked diagnostic retention must be separated from actionable signal issuance before forward testing can be considered operational.
+
+This section records scope and blockers only; it does not claim recurring scheduling, complete persistent logging, session/news attestation, notification delivery, or forward testing has been completed. No production code or main-branch file was changed by this documentation update.
