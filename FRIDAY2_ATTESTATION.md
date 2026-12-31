@@ -117,6 +117,7 @@ The following values are present in code but no authoritative source can establi
 | Breakout/retest fixed tolerance | 0.05 price points | NOT ATTESTED |
 | Trap tolerance | 0.10 ATR with 0.01 floor | NOT ATTESTED |
 | Trap lookback / retest window | 40 / 20 candles by default | NOT ATTESTED |
+| Data freshness limits | M5 20 min; M15 45 min; H1 180 min; H4 600 min | NOT ATTESTED; broad operational thresholds have no provider/broker publication-latency evidence |
 | CHAOS_SHIELD baseline/watch | 20 / 3 candles | NOT ATTESTED |
 | CHAOS spike / expansion / gap multiples | 3.0x / 2.5x / 1.5x | NOT ATTESTED |
 | Plan C Asian range time and range bounds | 08:00–12:00 Asia/Muscat; 0.30-point edge tolerance; 1.0–20.0-point range width; 48 contiguous M5 candles | NOT ATTESTED; these are code constants, not proof of a market-session definition or optimal thresholds |
@@ -160,4 +161,16 @@ The repository's `FRIDAY2_VALIDATION.md` records four quarterly Dukascopy BID-si
 - The historical report lists Actions run IDs and summary statistics, but this audit has not independently re-downloaded and re-computed every original artifact. Treat reported results as repository-recorded evidence pending reproducibility check.
 
 **Status:** Historical backtest method has useful safeguards against higher-timeframe look-ahead (HTF candles are admitted only after their close), but full strategy validation is NOT ATTESTED. A dedicated end-to-end replay of the exact integrated pipeline, with broker-relevant costs and out-of-sample data, is still required. Keep `live_trading_approved=false`.
+
+
+
+### Live scanner observation from the ATR documentation/test commit
+
+The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b49643f2bebdad6e65f6a`:
+- M5/M15/H1/H4 feed parsing and analysis completed; no fresh candidate was produced.
+- CHAOS_SHIELD and trap diagnostics returned CLEAR for that scan, but their thresholds remain NOT ATTESTED.
+- H4 context reported BEARISH and remained informational only.
+- Economic news returned CLEAR from one provider, but global risk remained UNAVAILABLE because verified broker session status is missing. `allow_new_entries=false`.
+- The scanner reported H1 candle age 96.2 minutes and H4 age 276.2 minutes. Both were accepted under current configured limits (180 and 600 minutes); those limits are NOT ATTESTED and the run does not prove those delays are appropriate.
+- Position-journal cache save emitted a non-fatal warning because the optional journal file did not exist when there were no positions. Scan artifact upload succeeded; this is a workflow hygiene item, not a Python test failure.
 
