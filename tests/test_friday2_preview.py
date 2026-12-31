@@ -40,6 +40,8 @@ class PreviewRunnerTests(unittest.TestCase):
         record.assert_not_called()
         fetch.assert_called_once_with()
         result = json.loads(output.getvalue())
+        self.assertIn("H4", result["market_data"])
+        self.assertEqual(result["higher_timeframe_context"]["H4"]["status"], "UNAVAILABLE")
         self.assertEqual(result["market_data"]["M5"]["raw_candles"], 2)
         self.assertEqual(result["market_data"]["M5"]["closed_candles"], 2)
         self.assertLessEqual(result["market_data"]["M5"]["latest_age_minutes"], 20)
