@@ -123,7 +123,7 @@ def main() -> int:
             return 1
         print(json.dumps(result, indent=2, default=str))
         return 0 if result.get("status") in {
-            "CANDIDATE", "WAIT", "DUPLICATE", "EXPIRED", "REJECTED", "SKIP"
+            "CANDIDATE", "WAIT", "DUPLICATE", "EXPIRED", "REJECTED", "SKIP", "NO_TRADE"
         } else 1
     except (subprocess.SubprocessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
         print(json.dumps({
