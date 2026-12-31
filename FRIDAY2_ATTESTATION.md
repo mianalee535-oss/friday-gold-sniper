@@ -506,3 +506,27 @@ The separate Plan A/B/C detector and integration wrappers exist in `friday2_plan
 This section is an implementation contract, not a claim that the replay harness has been implemented. The existing `friday2_backtest.py` remains a baseline generic-core backtest and must not be relabelled as Plan A/B/C performance. The current plan fixture tests are not historical validation. Plan-specific empirical performance remains **NOT EVALUATED** until the above harness, tests, and a reproducible chronological data run exist.
 
 No strategy thresholds, session defaults, plan enablement, production code, or live-trading gates were changed by this contract review. `main` and production `sniper.py` remain untouched; live trading remains **NOT APPROVED**.
+
+
+## 24. Plan-separated causal candidate replay implementation review — 2026-12-31
+
+**Code reviewed:** `friday2_plan_replay.py`, `friday2_plans.py`, and `tests/test_friday2_plan_replay.py` on `friday-2.0-dev`.
+
+**Implemented and unit-tested:**
+- A separate candidate-only replay module invokes the real Plan A, Plan B and Plan C integration wrappers independently at each M5 candle close.
+- For each decision, the replay constructs M5/M15/H1 slices and includes only candles whose full timeframe interval has closed by that decision timestamp. Timestamps are normalized to UTC for comparison.
+- Input candle ordering and uniqueness are checked by the causal slice helper; timezone-naive decision times and unsupported intervals are rejected.
+- Each plan has a separate decision ledger and summary. WAIT/blocked/other statuses are retained; no-candidate runs are labelled `NOT_EVALUATED`, while evaluated runs with no candidates are labelled `EVALUATED_NO_CANDIDATES`.
+- Tests exercise the real analyzer wrappers, verify causal slices across all three timeframes, verify forming/future candles are excluded, reject naive and duplicate/out-of-order timestamps, and preserve the no-candidate distinction.
+- The replay output explicitly sets `performance_evaluated=false` and `live_trading_approved=false`.
+
+**Verified CI:** Commit `a4fa0ddebf96f8f2757543161d967ec1de71cf57` had 323 Python unit tests pass; push run [52979361047](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52979361047) and PR run [52979369645](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52979369645) both reported success.
+
+**Remaining limitations — NOT COMPLETE:**
+- The current harness is candidate diagnostics only; it does not run the exit simulator, calculate per-plan realized trade statistics, or produce chronological plan-specific P&L folds.
+- The ledger retains the plan, decision timestamp, result and signal fields returned by the wrapper, but does not yet bind each decision to an independently verified archive/source provenance record.
+- The existing real-analyzer test confirms wrapper invocation and no signature mismatch, but its synthetic fixture does not prove that historical candidates occur or that any plan has a trading edge.
+- Session/news gates and broker execution assumptions remain subject to their separate attestations. No unavailable session, news, ASK, spread, commission, slippage or fill input is inferred.
+- The recurring `npx` CalledProcessError observed after Python tests in the CI logs remains **UNRESOLVED**; the checked workflow has no explicit `npx` step, and its originating process has not been identified.
+
+**Attestation decision:** The causal, plan-separated candidate replay implementation is **IMPLEMENTED / UNIT-TESTED / CI-VERIFIED** for the scope above. Plan-specific historical performance and execution realism remain **NOT EVALUATED / NOT ATTESTED**. Section 23's broader requirements for exit simulation, trade statistics, provenance, and chronological holdouts remain open. No trading parameters or live gates were changed. `main` and production `sniper.py` remain untouched; live trading remains **NOT APPROVED**.
