@@ -99,3 +99,10 @@ python friday2_backtest.py historical_xauusd.json --cost-points 0.0
 ### Persistent position monitoring journal
 
 `friday2_positions.py` adds a dependency-free, alert-only JSON journal for positions supplied by a reviewed caller. It validates direction and ordered entry/SL/TP levels, records TP1 partial-profit and reversal warnings, marks SL/TP2 touches terminal, and creates deterministic event IDs so reprocessing the same candle after a restart does not duplicate an alert. It fails closed on corrupt history, caps retained positions/events, and uses atomic replacement. Like the signal store, it is single-writer and must be called under a shared run lock if multiple processes may write. It does not connect to a broker, infer an actual filled position, send WhatsApp messages, or execute/modify orders. Unit tests cover persistence, duplicate suppression, terminal-state handling and invalid input.
+
+
+### Closed-candle position monitoring integration
+
+`friday2_monitor.py` connects the existing `monitor_position()` engine to `friday2_positions.py`. On each read-only preview scan it processes only newly closed M5 candles for positions already registered in the journal, records TP1/SL/TP2/reversal events, and advances a last-processed-candle checkpoint. The preview workflow restores and saves the journal through GitHub Actions cache between runs. TP1 is retained as a separate event even if a later candle in the same batch reaches SL or TP2; terminal positions are not reprocessed. The scanner output includes a `position_monitoring` summary.
+
+This remains alert-only. A position must first be registered from a trusted, confirmed fill source; the current preview does not connect to a broker account or automatically discover open positions. It does not send WhatsApp alerts or execute/modify orders. The workflow is push/manual-dispatch driven and is not scheduled. Do not treat the cache as a broker-grade transactional database; concurrent writers are not supported. The integration is tested with synthetic closed candles, including TP1-then-stop ordering and restart/replay behavior.
