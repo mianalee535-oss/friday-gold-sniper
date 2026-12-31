@@ -167,8 +167,32 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
             for label, items in sorted(groups.items())
         }
 
+    # Recalculate a fixed cost grid from each trade's gross R and actual
+    # simulated stop distance. This avoids rerunning the strategy and makes
+    # the fragility of a small edge visible in every report.
+    cost_sensitivity = []
+    for scenario_cost in (0.0, 0.05, 0.10, 0.20, 0.30, 0.50):
+        scenario_results = []
+        for item in results:
+            if item.get("status") not in {"STOP", "TP1_THEN_STOP", "TP2"}:
+                continue
+            gross = item.get("gross_realized_r", item.get("realized_r"))
+            risk_points = abs(float(item["entry"]) - float(item["stop"]))
+            adjusted = dict(item)
+            adjusted["realized_r"] = round(float(gross) - scenario_cost / risk_points, 4)
+            scenario_results.append(adjusted)
+        scenario_summary = summarize_backtest_results(scenario_results)
+        cost_sensitivity.append({
+            "round_trip_cost_points": scenario_cost,
+            "closed_trades": scenario_summary.get("closed_trades", 0),
+            "expectancy_r": scenario_summary.get("expectancy_r"),
+            "total_r": scenario_summary.get("total_r"),
+            "max_drawdown_r": scenario_summary.get("max_drawdown_r"),
+        })
+
     summary.update({
         "performance_by_trigger": grouped_performance("trigger_kind"),
+        "cost_sensitivity": cost_sensitivity,
         "performance_by_utc_hour": grouped_performance("signal_hour_utc"),
         "candidate_count": candidates,
         "tested_trades": len(results),
