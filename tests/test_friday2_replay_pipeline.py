@@ -28,7 +28,7 @@ class ReplayPipelineTests(unittest.TestCase):
         self.trap = {"status": "CLEAR", "entry_block": False}
         self.kw = dict(session_status="OPEN", news_status="CLEAR",
                        news_checked_at="2026-06-01T11:55:00+00:00",
-                       decision_time=self.now)
+                       decision_time=self.now, news_coverage_attested=True)
 
     def test_single_candidate_passes_all_verified_fixture_gates(self):
         plans = empty_plans()
