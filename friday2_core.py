@@ -111,6 +111,25 @@ def ema(values: list[float], period: int) -> Optional[float]:
     return value
 
 
+def ema_prefix_series(values: list[float], period: int) -> list[Optional[float]]:
+    """Return the existing EMA definition for every chronological prefix.
+
+    Each populated index is exactly ema(values[:index + 1], period), using
+    the same initial SMA seed and recurrence. Intended for causal replay
+    caches so repeated prefixes do not rescan all earlier values.
+    """
+    result: list[Optional[float]] = [None] * len(values)
+    if period <= 0 or len(values) < period:
+        return result
+    k = 2.0 / (period + 1.0)
+    value = sum(values[:period]) / period
+    result[period - 1] = value
+    for index in range(period, len(values)):
+        value = values[index] * k + value * (1.0 - k)
+        result[index] = value
+    return result
+
+
 def atr(candles: list[Candle], period: int = 14) -> Optional[float]:
     """Return the simple moving average of the last `period` True Ranges.
 
