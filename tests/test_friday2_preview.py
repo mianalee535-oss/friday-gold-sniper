@@ -13,10 +13,16 @@ import friday2_preview
 
 
 def fresh_payload():
-    stamp = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
-    candle = {"datetime": stamp, "open": 2000, "high": 2002,
-              "low": 1999, "close": 2001}
-    return {timeframe: [dict(candle)] for timeframe in ("M5", "M15", "H1")}
+    now = datetime.now(timezone.utc)
+    old_stamp = (now - timedelta(hours=2)).isoformat()
+    fresh_stamp = (now - timedelta(minutes=15)).isoformat()
+    old = {"datetime": old_stamp, "open": 1998, "high": 2000,
+           "low": 1997, "close": 1999}
+    fresh = {"datetime": fresh_stamp, "open": 2000, "high": 2002,
+             "low": 1999, "close": 2001}
+    # Provider order is oldest-first; scanner must select max timestamp.
+    return {timeframe: [dict(old), dict(fresh)]
+            for timeframe in ("M5", "M15", "H1")}
 
 
 class PreviewRunnerTests(unittest.TestCase):
@@ -34,8 +40,9 @@ class PreviewRunnerTests(unittest.TestCase):
         record.assert_not_called()
         fetch.assert_called_once_with()
         result = json.loads(output.getvalue())
-        self.assertEqual(result["market_data"]["M5"]["raw_candles"], 1)
-        self.assertEqual(result["market_data"]["M5"]["closed_candles"], 1)
+        self.assertEqual(result["market_data"]["M5"]["raw_candles"], 2)
+        self.assertEqual(result["market_data"]["M5"]["closed_candles"], 2)
+        self.assertLessEqual(result["market_data"]["M5"]["latest_age_minutes"], 20)
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
