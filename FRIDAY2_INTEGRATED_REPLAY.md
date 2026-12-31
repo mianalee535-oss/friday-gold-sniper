@@ -204,3 +204,14 @@ A regression test confirms one validation pass per supplied timeframe across a c
 The checked-in read-only fetch adapter requests up to 180 M5, 180 M15, 120 H1 and 120 H4 provider rows. The integrated replay engine caps already-as-of detector inputs to those operational limits, and the timeline supports the same explicit per-timeframe caps to avoid copying the entire growing historical prefix at every M5 decision. This is input-size parity with the live fetch configuration, not an attested strategy lookback or a calibrated threshold. Because historical archives contain closed candles, exact counts may be below the provider's requested raw-row maximum.
 
 Tests cover cap application, invalid cap maps and the engine's as-of input windows. Core CI passed **274 tests** on commit `3cf641c77d26012ae3adb89042ca7385abbd3842` (push and PR). The real integrated diagnostic workflow is still pending; no performance or live-readiness claim follows.
+
+
+## 19. Verified 2026 archive and integrated diagnostic — run 52947018833
+
+The historical workflow completed successfully and uploaded the four-timeframe XAUUSD BID archive, baseline report, quarterly stress report and integrated diagnostic. Coverage: M5 87,586; M15 29,196; H1 8,663; H4 2,169. The requested interval was 2026-01-01 through 2027-01-01 exclusive; the final M5 candle is 2026-12-31 10:15 UTC, so the final calendar day is partial. Session/holiday interpretation is NOT_ASSESSED.
+
+Annual baseline: 551 candidates, 547 closed, 40.77% wins, gross expectancy +0.0447R, max drawdown 33.4292R. Hypothetical 0.20-point cost reduces expectancy to -0.0055R. The quarterly holdouts show Q1 +0.0812R, Q2 +0.1896R, Q3 +0.0065R and Q4 -0.0544R gross; at the same assumed cost they are +0.0423R, +0.1415R, -0.0436R and -0.1140R respectively. Folds reset position-lock state and must not be summed as a continuous portfolio; Q4 is partial.
+
+The actual integrated engines ran four one-day samples (287/288 decisions each). Eligible decisions were zero in all windows because historical session/news evidence was unavailable; global risk was UNAVAILABLE throughout. No exit signals or execution simulation were produced. This confirms fail-closed wiring, not strategy profitability.
+
+The uploaded artifact is `friday2-xauusd-backtest-52947018833` (14-day retention). Broker costs/fills, session calendar, historical news, threshold attestation and full-year complete Q4 data remain unavailable. Live trading remains blocked.
