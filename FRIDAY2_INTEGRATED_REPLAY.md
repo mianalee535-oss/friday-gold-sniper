@@ -161,3 +161,12 @@ The same per-timeframe object is required for M15, H1 and H4, with matching inte
 **Tests:** Dedicated tests cover BUY/SELL TP2, TP1-then-stop, same-candle stop-first ambiguity, open horizon, strict post-signal chronology, malformed levels/timestamps/OHLC and explicit non-broker execution labeling. CI compiles the new module and runs the full test suite.
 
 **Boundary:** Outcomes are idealized gross R diagnostics only. The simulator does not model gap-through stop fills, intrabar ordering beyond the conservative rule, spread, ASK/BID conversion, commission, swaps, slippage, broker execution or position sizing. No historical archive has yet been run through this module, and no performance or live-trading claim follows.
+
+
+## 14. Exit simulation wired into integrated replay (2026-12-31)
+
+**Implemented (diagnostic only):** `run_integrated_replay()` now freezes each gate-eligible selected signal and evaluates only M5 candles whose starts are at or after that decision's M5 close. The exit simulator is called once per unique selected signal ID; blocked decisions do not receive an exit path. Each decision carries its own exit outcome, and the replay summary separates closed, open and unavailable outcomes.
+
+**Reporting boundary:** The aggregate is gross realized R from the idealized OHLC path only. The 50% TP1 partial fraction is an explicit research default marked NOT_ATTESTED, not a production setting. BID/ASK conversion, spread, commissions, swaps, slippage, gaps and broker fills remain unavailable. This integration must not be interpreted as broker-executable performance or live approval.
+
+**Tests added:** An end-to-end runner fixture confirms future bars begin after the signal close and that a TP1/TP2 path is counted once; a blocked decision is confirmed not to trigger exit simulation. Full CI is required before this increment is verified.
