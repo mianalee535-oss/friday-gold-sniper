@@ -390,3 +390,37 @@ No broker-specific cost or execution setting is enabled by this review.
 **Attestation decision:** Parser-level integrity safeguards are verified by code review and the existing CI tests, but historical archive coverage is **PARTIAL / NOT SESSION-ATTESTED**. Do not describe monthly presence as gap-free history, do not infer market closures, and do not treat source metadata as proof of immutable provider provenance. Before using the archive for stronger validation, independently establish the provider's instrument/session calendar, preserve original download artifacts and checksums, and validate interval coverage against that calendar for all four timeframes.
 
 No parser, trading gate, session threshold, provider setting or broker-specific execution setting was changed by this review. `live_trading_approved=false` remains unchanged.
+
+
+## 20. Full-year 2026 historical baseline and integrated replay execution (2026-12-31)
+
+**Workflow:** [F.R.I.D.A.Y. 2.0 Historical Gold Backtest, run 52966019882](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52966019882)  
+**Commit:** `086e1633d33b4d5d00a6423ae35e1b563903c342`  
+**Artifact:** `friday2-xauusd-backtest-52966019882` (3,881,357 bytes; SHA-256 `691cc6b9928f11beaa30b07068d31961843c175f89b967e61485b1e425db3f86`; retention through 2027-01-14).
+
+### Workflow verification
+
+All workflow steps completed successfully: requested-date validation; free Dukascopy XAUUSD BID downloads; conversion to strict replay archive; four-timeframe coverage/provenance validation; walk-forward baseline; bounded integrated engine diagnostics; and artifact upload. The workflow's structural coverage check confirms M5, M15, H1 and H4 each span the requested 2026 window and contain at least one candle in each requested calendar month. This does **not** establish gap-free/session-complete history or broker equivalence.
+
+### Baseline result (assumed round-trip cost = 0.0 XAUUSD price points)
+
+- Status: `READY`; 551 candidates tested; 547 closed trades; 4 unresolved.
+- Win rate: 40.77%; expectancy: +0.0447R; total: +24.4756R; maximum drawdown: 33.4292R.
+- Hypothetical cost sensitivity reduces expectancy to +0.0322R at 0.05 points, +0.0197R at 0.10, -0.0053R at 0.20, -0.0303R at 0.30 and -0.0804R at 0.50 (values from the workflow report).
+
+### Chronological quarterly holdouts
+
+| Fold | Closed trades | Win rate | Expectancy | Total R | Max drawdown R | Result |
+|---|---:|---:|---:|---:|---:|---|
+| Q1 | 100 | 41.00% | +0.0812R | +8.1190R | 8.3410R | Positive at zero assumed cost; +0.5-point sensitivity is negative |
+| Q2 | 141 | 45.39% | +0.1896R | +26.7368R | 8.7423R | Positive across tested 0.0–0.5 assumed costs |
+| Q3 | 148 | 40.54% | +0.0065R | +0.9623R | 13.6377R | Turns negative at 0.05 assumed cost |
+| Q4 | 158 | 37.34% | -0.0544R | -8.5940R | 24.3608R | Negative even at zero assumed cost |
+
+Method reported by workflow: four chronological quarter holdouts, fixed parameters, no in-sample tuning, and each fold excludes future candles. The fold-to-fold deterioration and cost sensitivity show that the aggregate positive zero-cost result is not robust evidence of a durable edge. These costs are hypothetical price-point deductions, not measured broker spread, commission, slippage, financing or fill behavior.
+
+### Integrated engine diagnostic
+
+The one-day bounded integrated diagnostic completed with 287 decisions. All 287 were blocked or had no candidate; eligible decisions were zero. Global-risk status was `UNAVAILABLE` for all 287 decisions because historical session/news coverage context was not attested. The diagnostic completed successfully and preserved fail-closed behavior; it did not validate signal profitability or permit execution.
+
+**Attestation decision:** Workflow and artifact execution are VERIFIED for this run. Historical market-data coverage remains structural/partial, execution costs remain hypothetical, strategy edge remains NOT ESTABLISHED, and live trading remains `NOT APPROVED`. Do not use this report to enable live orders or promote current strategy thresholds to approved settings.
