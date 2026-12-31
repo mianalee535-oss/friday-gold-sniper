@@ -133,6 +133,8 @@ jobs:
               "win_rate_pct", "expectancy_r", "total_r", "max_drawdown_r",
               "assumed_round_trip_cost_points", "cost_sensitivity"
           )}, indent=2))
+          folds = json.load(open("quarterly-stress-report.json", encoding="utf-8"))
+          print(json.dumps({"quarterly_holdouts": folds["folds"], "method": folds["method"], "live_trading_approved": folds["live_trading_approved"]}, indent=2))
           PY
 
       - name: Upload historical data and replay provenance
@@ -142,6 +144,7 @@ jobs:
           path: |
             historical_xauusd.json
             replay_xauusd.json
-            backtest-report.json\n            quarterly-stress-report.json
+            backtest-report.json
+            quarterly-stress-report.json
           if-no-files-found: error
           retention-days: 14
