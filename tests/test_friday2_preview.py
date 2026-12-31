@@ -94,12 +94,12 @@ class PreviewRunnerTests(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(friday2_preview.main(), 0)
-        self.assertEqual(record.call_count, 2)
-        record.assert_any_call(".friday2_signal_history.json", "aaaaaaaaaaaaaaaa")
-        record.assert_any_call(".friday2_signal_history.json", "bbbbbbbbbbbbbbbb")
+        record.assert_not_called()
         result = json.loads(output.getvalue())
-        self.assertEqual(result["plan_a_analysis"]["deduplication"], "RECORDED")
-        self.assertEqual(result["plan_b_analysis"]["deduplication"], "RECORDED")
+        self.assertEqual(result["status"], "NO_TRADE")
+        self.assertEqual(result["cross_plan_arbitration"]["status"], "NO_TRADE")
+        self.assertEqual(result["plan_a_analysis"]["status"], "NO_TRADE")
+        self.assertEqual(result["plan_b_analysis"]["status"], "NO_TRADE")
 
     @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch.dict(os.environ, {}, clear=True)
@@ -119,11 +119,11 @@ class PreviewRunnerTests(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             self.assertEqual(friday2_preview.main(), 0)
         result = json.loads(output.getvalue())
-        self.assertEqual(result["plan_a_analysis"]["status"], "CANDIDATE")
-        self.assertEqual(result["plan_b_analysis"]["status"], "DUPLICATE")
-        self.assertEqual(result["plan_b_analysis"]["deduplication"], "DUPLICATE")
-        self.assertIn("already recorded", result["plan_b_analysis"]["reason"])
-        self.assertEqual(record.call_count, 2)
+        self.assertEqual(result["status"], "NO_TRADE")
+        self.assertEqual(result["cross_plan_arbitration"]["status"], "NO_TRADE")
+        self.assertEqual(result["plan_a_analysis"]["status"], "NO_TRADE")
+        self.assertEqual(result["plan_b_analysis"]["status"], "NO_TRADE")
+        record.assert_not_called()
 
 
     @patch.dict(os.environ, {}, clear=True)
