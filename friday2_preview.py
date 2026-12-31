@@ -15,7 +15,7 @@ from friday2_core import analyze_twelvedata_payloads, parse_closed_candles
 from friday2_state import load_state, record_signal
 from friday2_monitor import monitor_open_positions
 from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
-from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, detect_plan_c
+from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, analyze_plan_c_setup
 
 
 def main() -> int:
@@ -77,7 +77,9 @@ def main() -> int:
             plan_a_candles, scan_time, seen_signal_ids=seen_ids
         )
         # Plan C raw detector is reported separately until MTF/risk integration is complete.
-        result["plan_c_analysis"] = detect_plan_c(plan_a_candles["M5"], expected_interval_minutes=5)
+        result["plan_c_analysis"] = analyze_plan_c_setup(
+            plan_a_candles, scan_time, seen_signal_ids=seen_ids
+        )
         result["position_monitoring"] = position_monitoring
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
@@ -85,7 +87,7 @@ def main() -> int:
             )["status"]
         # Persist independent strategy candidates as well as baseline signals.
         # Shared IDs intentionally deduplicate across plans.
-        for plan_key in ("plan_a_analysis", "plan_b_analysis"):
+        for plan_key in ("plan_a_analysis", "plan_b_analysis", "plan_c_analysis"):
             plan_result = result.get(plan_key, {})
             if plan_result.get("status") == "CANDIDATE" and plan_result.get("signal_id"):
                 dedup = record_signal(state_path, plan_result["signal_id"])
