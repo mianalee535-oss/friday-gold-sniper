@@ -87,7 +87,7 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
         decision_time = _stamp(m5_candle.time) + timedelta(minutes=5)
         if start is not None and decision_time < start.astimezone(timezone.utc):
             continue
-        if end is not None and decision_time > end.astimezone(timezone.utc):
+        if end is not None and decision_time >= end.astimezone(timezone.utc):
             continue
         sliced = {}
         for tf, minutes in TIMEFRAME_MINUTES.items():
