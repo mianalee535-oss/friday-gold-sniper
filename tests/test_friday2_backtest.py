@@ -73,7 +73,8 @@ class WalkForwardTests(unittest.TestCase):
             if len(seen) == 1:
                 return {"status": "CANDIDATE", "signal": {
                     "direction": "BUY", "entry": 2000, "stop": 1990,
-                    "target1": 2015, "target2": 2020}}
+                    "target1": 2015, "target2": 2020},
+                    "trigger": {"kind": "SELL_SIDE_SWEEP", "level": 1998}}
             return {"status": "WAIT"}
 
         with patch.object(backtest, "analyze_xauusd_setup", side_effect=fake_analyze):
@@ -88,6 +89,9 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(report["strategy_assessment"],
                          "POSITIVE_EXPECTANCY_BEFORE_COSTS")
         self.assertFalse(report["live_trading_approved"])
+        self.assertEqual(report["performance_by_trigger"]["SELL_SIDE_SWEEP"]["closed_trades"], 1)
+        self.assertEqual(report["performance_by_utc_hour"]["0"]["closed_trades"], 1)
+        self.assertEqual(report["results"][0]["trigger_level"], 1998)
         decision_time, history = seen[0]
         self.assertTrue(all(
             backtest._stamp(c.time) + timedelta(minutes=15) <= decision_time
