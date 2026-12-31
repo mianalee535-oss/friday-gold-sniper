@@ -23,7 +23,8 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
   - M5 needs a fresh liquidity sweep or breakout/retest confirmation.
   - Stop uses a confirmed M5 swing and must remain within the hard risk cap.
   - TP1 is set at 1.5R; TP2 is calculated at 2R by the risk gate.
-- Twelve Data payload adapter for M5, M15, and H1; it parses completed candles only.
+- Provider-neutral M5/M15/H1 OHLC analysis adapter; it parses completed candles only.
+- Free Dukascopy latest-candle adapter for XAUUSD BID prices using the documented `getRealTimeRates` API; the core independently rejects still-forming candles and malformed prices.
 
 ### Safety boundaries
 
@@ -40,13 +41,16 @@ friday2_state.py provides a dependency-free JSON state store for deterministic s
 
 ### Read-only market preview
 
-The optional `friday2_preview.py` runner fetches XAU/USD M5, M15, and H1 candles from Twelve Data, prints the core's candidate/WAIT result, and persists candidate IDs to the local signal-history file to prevent repeat candidates across process restarts. It reads the already-configured `TWELVEDATA_API_KEY` environment variable. It does not send WhatsApp messages or place orders. On an ephemeral GitHub Actions runner, the state file will not survive between separate runs unless a workflow explicitly persists it.
+The optional `friday2_preview.py` runner obtains recent XAUUSD BID candles for M5, M15, and H1 from Dukascopy via the free open-source `dukascopy-node` package. The Node dependency is installed by the development scanner workflow; no Twelve Data API key or paid service is required for this data path. The provider's latest candle may still be forming, so the Python core independently filters each candle by its close time before analysis. The runner prints the candidate/WAIT result and persists candidate IDs to the signal-history file. It does not send WhatsApp messages or place orders.
 
-Run it in an environment where the key is already configured:
+Install Node.js 22 and the pinned free package before running the preview locally:
 
 ```bash
+npm install --no-save --no-package-lock dukascopy-node@1.52.0
 python friday2_preview.py
 ```
+
+Dukascopy's real-time method is documented as experimental and may change in future package releases. It is a read-only market-data feed, not a broker execution connection. The scanner workflow reports provider errors or insufficient closed candles as failures rather than presenting an empty-data run as a healthy no-signal scan.
 
 ### Tests
 
