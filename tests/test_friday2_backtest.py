@@ -51,6 +51,17 @@ class WalkForwardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             backtest._parse_dataset(raw)
 
+    def test_dataset_rejects_boolean_ohlc_prices(self):
+        for key in ("open", "high", "low", "close"):
+            row = {"datetime": "2026-01-01T00:00:00Z",
+                   "open": "2000", "high": "2001",
+                   "low": "1999", "close": "2000"}
+            row[key] = True
+            raw = {tf: [row] for tf in ("M5", "M15", "H1")}
+            with self.subTest(field=key):
+                with self.assertRaisesRegex(ValueError, "boolean OHLC"):
+                    backtest._parse_dataset(raw)
+
     def test_dataset_rejects_duplicate_timestamps(self):
         row = {"datetime": "2026-01-01T00:00:00Z",
                "open": "2000", "high": "2001",
