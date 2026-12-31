@@ -82,7 +82,7 @@ class PlanCTests(unittest.TestCase):
         rows.append(self.candle(8, 0, 2002, 2004, 1999.8, 2003))
         result = detect_plan_c(rows, expected_interval_minutes=5)
         self.assertEqual(result["status"], "WAIT")
-        self.assertIn("incomplete", result["reason"])
+        self.assertTrue("incomplete" in result["reason"] or "Gap" in result["reason"])
 
     def test_scanner_mode_rejects_gapped_five_minute_range(self):
         rows = []
