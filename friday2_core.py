@@ -56,6 +56,8 @@ def parse_closed_candles(raw: list[dict], now: datetime, interval_minutes: int) 
     """
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
+    if not isinstance(interval_minutes, int) or isinstance(interval_minutes, bool) or interval_minutes <= 0:
+        raise ValueError("interval_minutes must be a positive integer")
     parsed = []
     for row in raw:
         try:
@@ -71,6 +73,10 @@ def parse_closed_candles(raw: list[dict], now: datetime, interval_minutes: int) 
             )
             values = (candle.open, candle.high, candle.low, candle.close)
             if not all(v == v and abs(v) != float("inf") for v in values):
+                continue
+            # XAUUSD OHLC quotes must be strictly positive; reject corrupt
+            # provider rows rather than allowing impossible prices downstream.
+            if any(v <= 0 for v in values):
                 continue
             if candle.low > min(candle.open, candle.close) or candle.high < max(candle.open, candle.close):
                 continue
