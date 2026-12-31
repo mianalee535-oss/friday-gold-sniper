@@ -18,6 +18,10 @@ class TickSpreadStudyTests(unittest.TestCase):
             date(2026, 1, 1), date(2026, 1, 2)
         )
         self.assertEqual(report["tick_count"], 3)
+        self.assertEqual(report["observed_span_seconds"], 120.0)
+        self.assertEqual(report["observed_utc_dates"], ["2026-01-01"])
+        self.assertEqual(report["time_window_coverage"],
+                         "OBSERVED_SPAN_ONLY_NOT_SESSION_ATTESTED")
         self.assertAlmostEqual(report["spread_price_points"]["median"], 0.2)
         self.assertAlmostEqual(report["spread_price_points"]["maximum"], 0.3)
         self.assertFalse(report["scope"]["broker_equivalence_attested"])
