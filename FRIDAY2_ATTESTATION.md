@@ -723,3 +723,24 @@ The official dukascopy-node v1.52.0 documentation was reviewed to separate verif
 - Date/time documentation confirms the UTC timestamp semantics and explicit IANA timezone conversion behavior. Source: https://www.dukascopy-node.app/custom-date-format-and-timezone-conversion (reviewed 2026-12-31).
 
 **Applicability:** This supports the archive's declared UTC candle-start and BID-side semantics for the pinned dukascopy-node client. It also establishes that the client has an ASK candle option and tick output containing both sides in its documented general contract. It does not prove that every requested XAUUSD tick interval is available, that the historical feed has no missing ticks, or that Dukascopy quotes match the user's broker. Current historical workflow still downloads BID candles only; no ASK/tick archive or spread measurement has been produced. Weekend/holiday guidance is generic and is not a complete XAUUSD trading-session calendar. Session-complete coverage remains **NOT ATTESTED**. A separate instrument-specific tick availability/coverage audit and paired tick-spread study would be required before using any measured cost assumption.
+
+
+## 37. First paired XAUUSD tick-spread sample — 2026-12-31
+
+A new research-only workflow downloaded one UTC calendar day of XAUUSD paired BID/ASK ticks with dukascopy-node v1.52.0 and produced artifact [friday2-xauusd-tick-spread-52992322491](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992322491). Artifact ID: `18340394992`; ZIP SHA-256: `8262534ef9eaa5abead0249f1ff94dc846cb88289eb2becbba235f8ba1c5ee01`; raw tick JSON SHA-256: `fe1238046f4681973c374666113352dc3a6553ccf211e7e9cb8c529fa1916fbc`; artifact retention through 2027-01-14.
+
+**Observed sample:** 7,245 paired ticks; first tick 2026-01-01 23:00:00.596 UTC; last tick 2026-01-01 23:59:58.401 UTC. The requested date range was 2026-01-01 through 2026-01-02 exclusive, but observed data span was only 3,597.805 seconds (about one hour), not a full day. Reason for the short window is not attested and must not be guessed.
+
+Feed spread distribution over only those observed ticks, in XAUUSD price points:
+- Mean: 1.405414
+- Median: 1.160000
+- P90: 2.297000
+- P95: 3.126400
+- P99: 3.930000
+- Maximum: 5.580000
+
+Raw tick data file size: 499,905 bytes. The report file is 753 bytes. These figures describe only this short Dukascopy-node sample; they are **not** representative full-session or all-day spreads, not a cost assumption, not broker-equivalent, and not applied to backtest P&L. Commission, slippage, financing, fills, and holiday/session coverage remain unmodelled/unattested.
+
+The XAUUSD instrument page in the dukascopy-node documentation lists tick data from 2003-05-05 and exposes paired bid/ask tick downloads, but the site states the tool is not affiliated with, endorsed, or vetted by Dukascopy Bank SA. Source: https://www.dukascopy-node.app/instrument/xauusd (reviewed 2026-12-31). The first sample's one-hour span demonstrates why date-range validation alone is not a session-coverage test.
+
+The study script now reports observed span and UTC dates, and the next automatic sample has been moved to 2026-01-05 through 2026-01-06 to avoid repeating the Jan 1 calendar date. That follow-up result is pending; it must be checked before any broader interpretation.
