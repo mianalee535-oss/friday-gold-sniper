@@ -406,7 +406,15 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
     found = []
     # A retest on the latest candle can only originate within the configured
     # retest window. Earlier breakout indices cannot qualify, so skip them.
-    # This preserves the rule while avoiding a quadratic historical scan.
+    # Confirmed swing points can be computed once: a swing at index k is
+    # confirmed only when its two right-hand candles exist. For a breakout at
+    # i, swing_points(candles[:i]) therefore contains exactly the full-series
+    # swing points with index < i - 2. Binary-search that causal prefix to
+    # preserve the original as-of rule without rescanning every prefix.
+    from bisect import bisect_left
+    all_swing_highs, all_swing_lows = swing_points(candles)
+    high_indices = [index for index, _ in all_swing_highs]
+    low_indices = [index for index, _ in all_swing_lows]
     first_possible_breakout = max(5, latest_index - retest_window)
     for i in range(first_possible_breakout, latest_index):
         breakout = candles[i]
@@ -417,7 +425,9 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
         breakout_location = (breakout.close - breakout.low) / breakout_range
         if breakout_body < float(atr_value) * float(breakout_body_atr):
             continue
-        prior_highs, prior_lows = swing_points(candles[:i])
+        confirmed_before_breakout = i - 2
+        prior_highs = all_swing_highs[:bisect_left(high_indices, confirmed_before_breakout)]
+        prior_lows = all_swing_lows[:bisect_left(low_indices, confirmed_before_breakout)]
         prior_close = candles[i - 1].close
         bullish_levels = [price for _, price in prior_highs
                           if prior_close <= price + tolerance
