@@ -76,13 +76,7 @@ class IntegratedReplayEngineTests(unittest.TestCase):
                 ("H1", 140, 60), ("H4", 140, 240),
             )
         }
-        with patch("friday2_replay_engine.analyze_xauusd_setup", return_value={"status": "WAIT"}) as base, \\
-             patch("friday2_replay_engine.analyze_plan_a_setup", return_value={"status": "WAIT"}) as a, \\
-             patch("friday2_replay_engine.analyze_plan_b_setup", return_value={"status": "WAIT"}) as b, \\
-             patch("friday2_replay_engine.analyze_plan_c_setup", return_value={"status": "WAIT"}) as c, \\
-             patch("friday2_replay_engine.assess_market_chaos", return_value={"status": "CLEAR"}), \\
-             patch("friday2_replay_engine.detect_trap", return_value={"status": "CLEAR", "entry_block": False}), \\
-             patch("friday2_replay_engine.build_h4_context", return_value={"status": "OK", "bias": "NEUTRAL"}) as h4:
+        with patch("friday2_replay_engine.analyze_xauusd_setup", return_value={"status": "WAIT"}) as base, patch("friday2_replay_engine.analyze_plan_a_setup", return_value={"status": "WAIT"}) as a, patch("friday2_replay_engine.analyze_plan_b_setup", return_value={"status": "WAIT"}) as b, patch("friday2_replay_engine.analyze_plan_c_setup", return_value={"status": "WAIT"}) as c, patch("friday2_replay_engine.assess_market_chaos", return_value={"status": "CLEAR"}), patch("friday2_replay_engine.detect_trap", return_value={"status": "CLEAR", "entry_block": False}), patch("friday2_replay_engine.build_h4_context", return_value={"status": "OK", "bias": "NEUTRAL"}) as h4:
             out = evaluate_integrated_decision(self.now, long_rows, {})
 
         expected_counts = {"M5": 180, "M15": 180, "H1": 120}
