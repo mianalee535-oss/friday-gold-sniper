@@ -345,3 +345,27 @@ Verification:
 - Historical backtest workflow run `52959500165` was still in progress at the time of this note; its completion is not claimed here.
 
 **Boundary:** This verifies development CI compatibility on the current GitHub-hosted runner. It does not change any strategy parameter, authorize production use, or approve live trading.
+
+
+## 7. Historical backtest and execution-cost realism review (2026-12-31)
+
+**Code reviewed:** `friday2_backtest.py` and `tests/test_friday2_backtest.py` on `friday-2.0-dev`.
+
+**Verified implementation facts:**
+- `walk_forward_backtest()` accepts one scalar `cost_points` input measured in XAUUSD price points. Its default is **0.0**, so a caller that omits the argument runs with zero assumed transaction cost.
+- The cost model subtracts `cost_points / risk_points` from realized R for closed simulated outcomes. It does not separately model entry/exit BID and ASK, variable spread, commission, slippage, financing/swap, partial-fill behavior, rejected orders, or broker-specific execution rules.
+- The report's sensitivity grid (0.00, 0.05, 0.10, 0.20, 0.30 and 0.50 price points) is a hypothetical scenario grid, not measured broker cost data.
+- The evaluator uses a documented stop-first assumption when stop and target are both touched within the same M5 candle. OHLC bars cannot establish the true intrabar sequence, so this is a conservative simulation convention, not a reconstruction of actual fills.
+- The code explicitly sets `live_trading_approved=False`. Its positive/negative expectancy labels describe computed results after the configured assumed cost; they are not approval or proof of a profitable strategy.
+- Existing unit tests verify cost arithmetic, invalid-input rejection, zero-cost behavior, chronological folds, and look-ahead boundaries. They do not establish broker execution equivalence or strategy edge.
+
+**Attestation decision:** The current backtest is a leakage-aware research simulator with a simplified assumed-cost deduction. It is **NOT an execution-realistic broker backtest**. Until the exact broker/account contract and official specifications are identified and independently attested, actual spread/commission/slippage/swap and order-fill behavior remain **UNAVAILABLE / NOT ATTESTED**. Do not infer these values, do not set a non-zero “broker cost” from the sensitivity grid, and do not approve live trading from a positive expectancy label.
+
+**Required evidence before execution-realistic validation:**
+1. Official broker XAUUSD contract specification for the exact account/server: symbol, contract size, tick size/value, volume step/minimum, trading sessions and stop/freeze restrictions.
+2. Broker-specific historical or recorded BID/ASK spread observations across liquid, illiquid and high-volatility periods.
+3. Official commission and financing/swap schedule applicable to the exact account type.
+4. Measured or conservatively justified slippage/fill assumptions, with order rejection and partial-fill behavior documented.
+5. Re-run walk-forward and out-of-sample tests with the attested cost model; retain data provenance, sample-size and sensitivity reporting.
+
+No broker-specific cost or execution setting is enabled by this review.
