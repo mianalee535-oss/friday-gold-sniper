@@ -371,8 +371,9 @@ class PlanBTests(unittest.TestCase):
         self.assertEqual(counted.call_count, 1)
 
     def test_precomputed_full_archive_swings_match_each_causal_prefix(self):
-        from friday2_core import swing_points
-        from friday2_plans import _REPLAY_VALIDATION_TOKEN
+        from friday2_plans import (
+            _REPLAY_VALIDATION_TOKEN, _build_plan_b_swing_cache,
+        )
 
         rows = self.make_buy(delay=20)
         # Add future bars that can confirm later swings. They must not alter
@@ -382,7 +383,7 @@ class PlanBTests(unittest.TestCase):
             rows.append(Candle(stamp.isoformat(), 103.0 + i * 0.1,
                                103.5 + i * 0.1, 102.5 + i * 0.1,
                                103.1 + i * 0.1))
-        cache = swing_points(rows)
+        cache = _build_plan_b_swing_cache(rows)
         for length in range(10, len(rows) + 1):
             prefix = rows[:length]
             expected = detect_plan_b(prefix, 1.0)
