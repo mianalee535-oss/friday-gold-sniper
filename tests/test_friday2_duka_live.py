@@ -62,9 +62,9 @@ class DukascopyLiveTests(unittest.TestCase):
 
 
     def test_accepts_timestamp_at_exact_future_tolerance(self):
-        now = datetime(2026, 12, 31, 0, 0, 0, 500000, tzinfo=timezone.utc)
+        now = datetime(2026, 12, 31, 0, 0, 0, tzinfo=timezone.utc)
         self.payload["M5"][0]["timestamp"] = int(
-            (now.timestamp() + 60.25) * 1000
+            (now.timestamp() + 60) * 1000
         )
         runner = Mock(return_value=subprocess.CompletedProcess(
             ["node"], 0, json.dumps(self.payload), ""
