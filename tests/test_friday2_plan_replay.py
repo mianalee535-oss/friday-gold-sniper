@@ -165,6 +165,43 @@ class PlanReplayTests(unittest.TestCase):
         self.assertTrue(all(report["summaries"][p]["decision_count"] == 30 for p in "ABC"))
         self.assertFalse(report["performance_evaluated"])
 
+    def test_bounded_replay_invokes_analyzers_only_inside_decision_window(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        def rows(minutes, count):
+            return [
+                Candle((start + timedelta(minutes=minutes * i)).isoformat(),
+                       100, 101, 99, 100)
+                for i in range(count)
+            ]
+
+        data = {"M5": rows(5, 20), "M15": rows(15, 20), "H1": rows(60, 20)}
+        observed = {plan: [] for plan in "ABC"}
+
+        def analyzer(plan):
+            def run(sliced, now, **kwargs):
+                observed[plan].append(now)
+                return {"status": "WAIT", "reason": "bounded fixture"}
+            return run
+
+        window_start = start + timedelta(minutes=30)
+        window_end = start + timedelta(minutes=45)
+        with patch("friday2_plan_replay.PLAN_ANALYZERS", {
+            plan: analyzer(plan) for plan in "ABC"
+        }):
+            report = run_plan_candidate_replay(
+                data, start=window_start, end=window_end
+            )
+
+        expected = [
+            start + timedelta(minutes=30),
+            start + timedelta(minutes=35),
+            start + timedelta(minutes=40),
+        ]
+        for plan in "ABC":
+            self.assertEqual(observed[plan], expected)
+            self.assertEqual(report["summaries"][plan]["decision_count"], 3)
+
     def test_end_boundary_is_exclusive(self):
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
         data = {
