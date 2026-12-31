@@ -190,8 +190,38 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
             except Exception as exc:
                 additional_extractions[source_id] = {
                     "status": "UNAVAILABLE", "event_count": 0, "reason": str(exc)[:300]}
+    reconciliation = {"status": "UNAVAILABLE", "source_count": 0, "event_count": 0,
+                      "reason": "No successfully extracted source payloads"}
+    try:
+        from friday2_news_reconcile import reconcile_event_sources
+        payload_files = {
+            "bls_official_ical": "bls_events.json",
+            "bea_schedule_2027": "bea_events.json",
+            "census_schedule_2027": "census_events.json",
+        }
+        payloads = {}
+        for source_id, filename in payload_files.items():
+            path = target / filename
+            if path.exists():
+                payloads[source_id] = json.loads(path.read_text(encoding="utf-8"))
+        if payloads:
+            reconciled = reconcile_event_sources(payloads)
+            (target / "news_event_reconciliation.json").write_text(
+                json.dumps(reconciled, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+            reconciliation = {
+                "status": "RECONCILED_AVAILABLE_SOURCES" if len(payloads) == 3 else "PARTIAL_SOURCES",
+                "source_count": reconciled["source_count"],
+                "event_count": reconciled["event_count"],
+                "possible_cross_source_match_groups": len(reconciled["possible_cross_source_matches"]),
+                "limitations": ["Possible matches are flagged, not merged",
+                                "No timezone normalization", "No impact classification",
+                                "No trading clearance"],
+            }
+    except Exception as exc:
+        reconciliation = {"status": "UNAVAILABLE", "source_count": 0,
+                          "event_count": 0, "reason": str(exc)[:300]}
     manifest = {
-        "schema_version": 3,
+        "schema_version": 4,
         "fetched_at": now.astimezone(timezone.utc).isoformat(),
         "status": "COMPLETE_SNAPSHOT" if archived == len(rows) else "PARTIAL_UNAVAILABLE",
         "source_count": len(rows),
@@ -200,6 +230,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
         "trading_clearance": "NEVER_GRANTED_BY_THIS_ARCHIVE",
         "event_extraction": event_extraction,
         "additional_event_extractions": additional_extractions,
+        "event_reconciliation": reconciliation,
         "coverage_claim": "NO_COMPLETENESS_CLAIM",
     }
     (target / "manifest.json").write_text(
