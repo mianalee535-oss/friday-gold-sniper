@@ -12,6 +12,7 @@ on:
       - "friday2_state.py"
       - "friday2_positions.py"
       - "friday2_monitor.py"
+      - "friday2_timeframes.py"
       - ".github/workflows/friday2-preview.yml"
 
 permissions:
