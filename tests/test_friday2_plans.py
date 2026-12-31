@@ -81,9 +81,7 @@ class PlanCTests(unittest.TestCase):
         rows = []
         start = datetime(2026, 1, 5, 4, 0, tzinfo=timezone.utc)
         for i in range(48):
-            if i == 12:
-                continue
-            stamp = start + timedelta(minutes=5*i)
+            stamp = start + timedelta(minutes=5*i + (1 if i == 12 else 0))
             rows.append(Candle(stamp.isoformat(), 2004, 2008, 2002, 2006))
         rows.append(self.candle(8, 0, 2002, 2004, 1999.8, 2003))
         result = detect_plan_c(rows, expected_interval_minutes=5)
