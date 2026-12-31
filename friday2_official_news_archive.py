@@ -153,7 +153,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
             payload = {"source_id": "bls_official_ical", "source_url": bls_row["url"],
                        "source_sha256": bls_row["sha256"], "events": events}
             (target / "bls_events.json").write_text(
-                json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+                json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             event_extraction = {"status": "EXTRACTED_LIMITED_FIELDS",
                                 "source_id": "bls_official_ical", "event_count": len(events),
                                 "limitations": ["RRULE expansion not implemented",
