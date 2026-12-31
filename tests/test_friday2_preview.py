@@ -74,7 +74,10 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", side_effect=ValueError("corrupt state"))
     def test_corrupt_state_fails_closed(self, load):
-        self.assertEqual(friday2_preview.main(), 1)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(friday2_preview.main(), 1)
+        self.assertEqual(json.loads(output.getvalue())["status"], "ERROR")
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
