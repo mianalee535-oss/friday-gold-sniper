@@ -39,6 +39,12 @@ class PreviewRunnerTests(unittest.TestCase):
         )
         self.news_patcher.start()
         self.addCleanup(self.news_patcher.stop)
+        self.ledger_patcher = patch(
+            "friday2_preview.append_scan_record",
+            return_value={"status": "APPENDED"},
+        )
+        self.ledger_patcher.start()
+        self.addCleanup(self.ledger_patcher.stop)
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
