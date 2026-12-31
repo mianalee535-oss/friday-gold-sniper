@@ -186,10 +186,22 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
                            "source_sha256": source_row["sha256"], "events": events}
                 (target / filename).write_text(
                     json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                timezone_attested = sum(
+                    isinstance(event.get("timezone_attestation"), dict)
+                    and event.get("timestamp") is not None for event in events
+                )
+                timezone_unattested = len(events) - timezone_attested
+                limitations = [
+                    "Timezone attestation applies only to exact official release families; remaining rows retain source-local time"
+                    if source_id == "census_schedule_2027"
+                    else "Timezone not established; local time retained",
+                    "No impact classification", "No trading clearance",
+                ]
                 additional_extractions[source_id] = {
                     "status": "EXTRACTED_LIMITED_FIELDS", "event_count": len(events),
-                    "limitations": ["Timezone not established; local time retained",
-                                    "No impact classification", "No trading clearance"]}
+                    "timezone_attested_event_count": timezone_attested,
+                    "timezone_unattested_event_count": timezone_unattested,
+                    "limitations": limitations}
             except Exception as exc:
                 additional_extractions[source_id] = {
                     "status": "UNAVAILABLE", "event_count": 0, "reason": str(exc)[:300]}
