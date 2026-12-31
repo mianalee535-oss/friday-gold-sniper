@@ -204,6 +204,51 @@ class PlanBTests(unittest.TestCase):
         self.assertEqual(result["status"], "WAIT")
         self.assertIn("21 closed candles", result["reason"])
 
+    def test_plan_b_integration_passes_bias_risk_and_lifecycle_gates(self):
+        from friday2_plans import analyze_plan_b_setup
+
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        m5 = []
+        for i in range(25):
+            close = 2000 + i * 0.5
+            m5.append(Candle((start + timedelta(minutes=5*i)).isoformat(),
+                             close - 0.1, close + 0.2, close - 0.2, close))
+        levels = [
+            (2012.0, 2012.4, 2011.8, 2012.2),
+            (2012.1, 2012.5, 2011.9, 2012.3),
+            (2012.5, 2013.0, 2012.2, 2012.8),
+            (2012.4, 2012.6, 2012.0, 2012.2),
+            (2012.2, 2012.5, 2011.9, 2012.1),
+            (2012.7, 2014.0, 2012.6, 2013.8),
+            (2013.0, 2013.7, 2012.5, 2013.4),
+        ]
+        for j, (opn, high, low, close) in enumerate(levels, start=25):
+            m5.append(Candle((start + timedelta(minutes=5*j)).isoformat(),
+                             opn, high, low, close))
+
+        def rising_trend(minutes, first):
+            rows = []
+            for i in range(30):
+                close = 2000 + i * 0.5
+                stamp = first + timedelta(minutes=minutes*i)
+                rows.append(Candle(stamp.isoformat(), close - 0.1,
+                                   close + 0.2, close - 0.2, close))
+            return rows
+
+        data = {
+            "M5": m5,
+            "M15": rising_trend(15, datetime(2025, 12, 31, 18, 45, tzinfo=timezone.utc)),
+            "H1": rising_trend(60, datetime(2025, 12, 30, 21, 0, tzinfo=timezone.utc)),
+        }
+        now = datetime(2026, 1, 1, 2, 45, tzinfo=timezone.utc)
+        result = analyze_plan_b_setup(data, now)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["direction"], "BUY")
+        self.assertEqual(result["risk_gate"]["status"], "READY")
+        self.assertLessEqual(result["risk_gate"]["risk_points"], 11.0)
+        self.assertEqual(result["signal"]["timeframe"], "M5")
+        self.assertIn("signal_id", result)
+
     def test_invalid_retest_window_fails_closed(self):
         self.assertEqual(detect_plan_b(self.make_buy(), 1.0, retest_window=21)["status"], "WAIT")
 
