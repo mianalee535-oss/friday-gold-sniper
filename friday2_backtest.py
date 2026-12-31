@@ -143,6 +143,15 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         "method": "walk-forward; closed candles only; stop-first same-candle assumption; net R after configured cost",
         "results": results,
     })
+    # A successful computation is not evidence that the strategy is profitable.
+    # Keep execution status separate from the measured performance assessment.
+    summary["strategy_assessment"] = (
+        "NO_EVIDENCE" if summary.get("closed_trades", 0) == 0
+        else "POSITIVE_EXPECTANCY_BEFORE_COSTS"
+        if summary.get("expectancy_r", 0) > 0
+        else "NEGATIVE_EXPECTANCY"
+    )
+    summary["live_trading_approved"] = False
     return summary
 
 
