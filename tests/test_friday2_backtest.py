@@ -1,0 +1,84 @@
+"""Tests for leakage-aware historical walk-forward evaluation."""
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+import friday2_backtest as backtest
+from friday2_core import Candle
+
+
+def series(start, count, minutes):
+    return [
+        Candle((start + timedelta(minutes=i * minutes)).isoformat(),
+               2000.0, 2002.0, 1998.0, 2001.0)
+        for i in range(count)
+    ]
+
+
+class WalkForwardTests(unittest.TestCase):
+    def test_rejects_invalid_lookahead_and_warmup(self):
+        data = {"M5": [], "M15": [], "H1": []}
+        with self.assertRaises(ValueError):
+            backtest.walk_forward_backtest(data, lookahead_m5=0)
+        with self.assertRaises(ValueError):
+            backtest.walk_forward_backtest(data, warmup_m5=20)
+
+    def test_requires_all_three_timeframes(self):
+        with self.assertRaises(ValueError):
+            backtest.walk_forward_backtest({"M5": [], "M15": []})
+
+    def test_dataset_rejects_naive_timestamps(self):
+        raw = {tf: [{"datetime": "2026-01-01T00:00:00",
+                     "open": "2000", "high": "2001",
+                     "low": "1999", "close": "2000"}]
+               for tf in ("M5", "M15", "H1")}
+        with self.assertRaises(ValueError):
+            backtest._parse_dataset(raw)
+
+    def test_dataset_rejects_duplicate_timestamps(self):
+        row = {"datetime": "2026-01-01T00:00:00Z",
+               "open": "2000", "high": "2001",
+               "low": "1999", "close": "2000"}
+        raw = {tf: [row, row] for tf in ("M5", "M15", "H1")}
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            backtest._parse_dataset(raw)
+
+    def test_higher_timeframe_data_is_closed_before_decision(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {
+            "M5": series(start, 24, 5),
+            "M15": series(start, 24, 15),
+            "H1": series(start, 24, 60),
+        }
+        seen = []
+
+        def fake_analyze(history, now, **kwargs):
+            seen.append((now, history))
+            if len(seen) == 1:
+                return {"status": "CANDIDATE", "signal": {
+                    "direction": "BUY", "entry": 2000, "stop": 1990,
+                    "target1": 2015, "target2": 2020}}
+            return {"status": "WAIT"}
+
+        with patch.object(backtest, "analyze_xauusd_setup", side_effect=fake_analyze):
+            with patch.object(backtest, "evaluate_trade_path",
+                              return_value={"status": "TP2", "realized_r": 1.75}):
+                report = backtest.walk_forward_backtest(
+                    data, warmup_m5=21, lookahead_m5=2
+                )
+
+        self.assertEqual(report["candidate_count"], 1)
+        self.assertEqual(report["closed_trades"], 1)
+        decision_time, history = seen[0]
+        self.assertTrue(all(
+            backtest._stamp(c.time) + timedelta(minutes=15) <= decision_time
+            for c in history["M15"]
+        ))
+        self.assertTrue(all(
+            backtest._stamp(c.time) + timedelta(minutes=60) <= decision_time
+            for c in history["H1"]
+        ))
+
+
+if __name__ == "__main__":
+    unittest.main()
