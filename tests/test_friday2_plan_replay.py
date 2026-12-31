@@ -75,6 +75,44 @@ class PlanReplayTests(unittest.TestCase):
                 for closes in close_times.values():
                     self.assertTrue(all(close <= decision for close in closes))
 
+    def test_precomputed_mtf_ema_preserves_each_plan_result(self):
+        from friday2_core import ema_prefix_series, swing_points
+        from friday2_plans import PLAN_ANALYZERS, _REPLAY_VALIDATION_TOKEN
+
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        def rows(minutes, count, base):
+            result = []
+            for i in range(count):
+                close = base + ((i * 7) % 19) * 0.13 + i * 0.015
+                stamp = start + timedelta(minutes=minutes * i)
+                result.append(Candle(stamp.isoformat(), close - 0.1,
+                                     close + 0.4, close - 0.5, close))
+            return result
+
+        data = {
+            "M5": rows(5, 180, 2000.0),
+            "M15": rows(15, 80, 2000.0),
+            "H1": rows(60, 80, 2000.0),
+        }
+        now = datetime(2026, 1, 5, tzinfo=timezone.utc)
+        ema_context = {}
+        for timeframe in ("M15", "H1"):
+            series = ema_prefix_series(
+                [c.close for c in data[timeframe]], 20
+            )
+            ema_context[timeframe] = (series[-1], series[-2])
+
+        for plan, analyzer in PLAN_ANALYZERS.items():
+            kwargs = {"_validation_token": _REPLAY_VALIDATION_TOKEN}
+            if plan == "B":
+                kwargs["_precomputed_swings"] = swing_points(data["M5"])
+            expected = analyzer(data, now, **kwargs)
+            actual = analyzer(
+                data, now, **kwargs, _precomputed_ema=ema_context
+            )
+            self.assertEqual(actual, expected, f"Plan {plan}")
+
     def test_replay_precomputes_plan_b_swings_once_for_all_decisions(self):
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
