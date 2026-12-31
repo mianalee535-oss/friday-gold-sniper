@@ -39,7 +39,9 @@ class PreviewRunnerTests(unittest.TestCase):
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
-    @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
+    @patch("friday2_preview.fetch_dukascopy_payloads", return_value={
+        "M5": [], "M15": [], "H1": []
+    })
     @patch("friday2_preview.analyze_twelvedata_payloads")
     def test_empty_data_is_rejected_before_strategy_analysis(self, analyze, fetch, load):
         output = io.StringIO()
@@ -52,9 +54,7 @@ class PreviewRunnerTests(unittest.TestCase):
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
-    @patch("friday2_preview.fetch_dukascopy_payloads", return_value={
-        "M5": [], "M15": [], "H1": []
-    })
+    @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
     @patch("friday2_preview.analyze_twelvedata_payloads",
            return_value={"status": "CANDIDATE", "signal_id": "0123456789abcdef"})
     @patch("friday2_preview.record_signal", return_value={"status": "RECORDED"})
