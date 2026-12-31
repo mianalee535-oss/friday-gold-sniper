@@ -19,6 +19,15 @@ class OfficialEconomicScheduleTests(unittest.TestCase):
         self.assertIsNone(event["timestamp"])
         self.assertIsNone(event["timezone"])
 
+    def test_bea_to_be_announced_release_keeps_date_unavailable(self):
+        raw = (b'<th>Year 2027</th><tr><td class="scheduled-date">'
+               b'<small>To Be Announced<br />November 2027</small></td>'
+               b'<td class="release-title">Outdoor Recreation Economic Statistics</td></tr>')
+        event = parse_bea_schedule(raw, "https://www.bea.gov/")[0]
+        self.assertIsNone(event["date"])
+        self.assertIsNone(event["local_time"])
+        self.assertEqual(event["schedule_status"], "TENTATIVE_DATE_UNAVAILABLE")
+
     def test_bea_missing_year_or_empty_table_fails_closed(self):
         with self.assertRaises(ScheduleUnavailable):
             parse_bea_schedule(b"<html><table></table></html>", "https://www.bea.gov/")
