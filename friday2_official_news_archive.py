@@ -165,11 +165,13 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
     additional_extractions = {}
     if archived:
         from friday2_econ_schedule import parse_bea_schedule, parse_census_schedule
+        from friday2_omb_pfei import parse_omb_pfei_pdf
         parser_specs = {
-            "bea_schedule_2027": ("bea_events.json", parse_bea_schedule),
-            "census_schedule_2027": ("census_events.json", parse_census_schedule),
+            "bea_schedule_2027": ("bea_events.json", "html", parse_bea_schedule),
+            "census_schedule_2027": ("census_events.json", "html", parse_census_schedule),
+            "omb_pfei_2027": ("omb_events.json", "pdf", parse_omb_pfei_pdf),
         }
-        for source_id, (filename, parser) in parser_specs.items():
+        for source_id, (filename, extension, parser) in parser_specs.items():
             source_row = next((row for row in rows if row["source_id"] == source_id), None)
             if not source_row or source_row["status"] != "ARCHIVED":
                 additional_extractions[source_id] = {
@@ -177,7 +179,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
                     "reason": "Official source snapshot unavailable"}
                 continue
             try:
-                source_file = target / (source_id + ".html")
+                source_file = target / (source_id + "." + extension)
                 events = parser(source_file.read_bytes(), source_row["url"])
                 payload = {"source_id": source_id, "source_url": source_row["url"],
                            "source_sha256": source_row["sha256"], "events": events}
@@ -198,6 +200,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
             "bls_official_ical": "bls_events.json",
             "bea_schedule_2027": "bea_events.json",
             "census_schedule_2027": "census_events.json",
+            "omb_pfei_2027": "omb_events.json",
         }
         payloads = {}
         for source_id, filename in payload_files.items():
@@ -209,7 +212,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
             (target / "news_event_reconciliation.json").write_text(
                 json.dumps(reconciled, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             reconciliation = {
-                "status": "RECONCILED_AVAILABLE_SOURCES" if len(payloads) == 3 else "PARTIAL_SOURCES",
+                "status": "RECONCILED_AVAILABLE_SOURCES" if len(payloads) == 4 else "PARTIAL_SOURCES",
                 "source_count": reconciled["source_count"],
                 "event_count": reconciled["event_count"],
                 "possible_cross_source_match_groups": len(reconciled["possible_cross_source_matches"]),
