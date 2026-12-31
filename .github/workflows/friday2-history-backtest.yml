@@ -10,6 +10,7 @@ on:
       - "friday2_backtest.py"
       - "friday2_duka_import.py"
       - "friday2_replay_data.py"
+      - "friday2_integrated_replay_cli.py"
   workflow_dispatch:
     inputs:
       date_from:
@@ -137,6 +138,10 @@ jobs:
           print(json.dumps({"quarterly_holdouts": folds["folds"], "method": folds["method"], "live_trading_approved": folds["live_trading_approved"]}, indent=2))
           PY
 
+      - name: Run bounded integrated engine diagnostics with missing context blocked
+        run: |
+          python friday2_integrated_replay_cli.py replay_xauusd.json --year 2026 --days 1 --output integrated-replay-diagnostic.json
+
       - name: Upload historical data and replay provenance
         uses: actions/upload-artifact@v4
         with:
@@ -146,5 +151,6 @@ jobs:
             replay_xauusd.json
             backtest-report.json
             quarterly-stress-report.json
+            integrated-replay-diagnostic.json
           if-no-files-found: error
           retention-days: 14
