@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
-from friday2_plans import detect_plan_a
+from friday2_plans import detect_plan_a, detect_plan_b
 
 
 class PlanATests(unittest.TestCase):
