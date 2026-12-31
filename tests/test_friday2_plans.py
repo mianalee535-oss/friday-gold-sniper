@@ -262,6 +262,12 @@ class PlanBTests(unittest.TestCase):
         result = detect_plan_b(rows, 1.0)
         self.assertEqual(result["status"], "WAIT")
 
+    def test_retest_exactly_at_twenty_candle_limit_is_included(self):
+        rows = self.make_buy(delay=20)
+        result = detect_plan_b(rows, 1.0)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["candles_to_retest"], 20)
+
     def test_sell_breakout_and_held_retest(self):
         start = datetime(2026, 2, 1, tzinfo=timezone.utc)
         rows = []
