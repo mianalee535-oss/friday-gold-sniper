@@ -77,3 +77,58 @@ Sources:
 - Record each evidence URL, retrieval date, scope, test artifact, reviewer decision and next review date.
 
 **No item marked NOT ATTESTED may be silently promoted to VERIFIED. Any material source, API, broker, or policy change requires re-attestation.**
+
+
+## 6. Indicator formula and strategy-parameter audit
+
+### Mathematical formula checks
+
+| Item | Code behavior | Evidence comparison | Result |
+|---|---|---|---|
+| EMA recurrence | `k=2/(period+1)`; SMA seed then recursive weighted update | Standard EMA recurrence uses smoothing factor (2/(n+1)) | FORMULA CONSISTENT; period 20 and use as directional filter are strategy choices, not validated |
+| True Range | `max(high-low, abs(high-prev_close), abs(low-prev_close))` | Matches TradingView's documented True Range definition | FORMULA VERIFIED |
+| Current `atr(..., 14)` | Arithmetic mean of last 14 True Range values | This is an SMA-smoothed ATR variant; TradingView says its default ATR uses RMA/Wilder but supports SMA as an alternative | FORMULA IS A VALID SMA VARIANT; DO NOT LABEL IT WILDER ATR |
+| Wilder ATR14 | Not implemented by current `atr()`; Wilder recurrence uses previous ATR and factor (1/n) | TradingView and Fidelity describe Wilder smoothing | NOT IMPLEMENTED |
+
+Sources:
+- TradingView ATR definition, True Range formula, and selectable smoothing methods: https://www.tradingview.com/support/solutions/43000501823-average-true-range-atr/
+- Fidelity ATP formula reference (Wilder smoothing): https://www.fidelity.com/products/atp/content/wsFuncRef_US.pdf
+- EMA recurrence formula: https://link.springer.com/article/10.1186/2251-712X-8-5
+
+**Required naming/compatibility action:** Before relying on ATR-dependent thresholds, decide whether the strategy intends SMA-ATR or Wilder/RMA-ATR. Until then, retain the current implementation only as an explicitly identified SMA-smoothed True Range average in development; do not silently switch smoothing because that changes every ATR-scaled detector and stop filter. Add cross-platform parity fixtures before selecting a canonical variant.
+
+### Strategy thresholds — all NOT ATTESTED
+
+The following values are present in code but no authoritative source can establish that they are optimal or safe for this XAUUSD strategy. They require documented rationale, representative walk-forward tests, out-of-sample validation and sensitivity analysis. Do not promote them to approved production settings solely because unit tests pass.
+
+| Parameter / rule | Current code value | Audit result |
+|---|---:|---|
+| EMA trend period | 20 | Common indicator parameter, but timeframe/strategy suitability NOT ATTESTED |
+| ATR lookback | 14 | Common period, but selected SMA smoothing and suitability NOT ATTESTED |
+| Stop hard cap | 11.0 XAUUSD price points | NOT ATTESTED; broker contract/point convention and risk sizing not established |
+| Minimum TP1 reward/risk | 1.4R | NOT ATTESTED |
+| TP2 target | 2.0R | NOT ATTESTED |
+| Plan A TP1 | 1.5R | NOT ATTESTED |
+| Plan A displacement body | 50% of candle range and 0.45 ATR | NOT ATTESTED |
+| Plan B breakout/retest body | 0.45 ATR / 0.20 ATR | NOT ATTESTED |
+| Plan B retest window | Up to 20 M5 candles | NOT ATTESTED |
+| Structure/EQH/EQL tolerance | 0.15 ATR with 0.01 floor | NOT ATTESTED |
+| OB impulse threshold | 1.2 ATR | NOT ATTESTED |
+| Breakout/retest fixed tolerance | 0.05 price points | NOT ATTESTED |
+| Trap tolerance | 0.10 ATR with 0.01 floor | NOT ATTESTED |
+| Trap lookback / retest window | 40 / 20 candles by default | NOT ATTESTED |
+| CHAOS_SHIELD baseline/watch | 20 / 3 candles | NOT ATTESTED |
+| CHAOS spike / expansion / gap multiples | 3.0x / 2.5x / 1.5x | NOT ATTESTED |
+| Plan C Asian range time and range bounds | 08:00–12:00 Muscat; inspect exact configured min/max in source | NOT ATTESTED until session definition and thresholds are sourced and validated |
+| Plan A liquidity lookback | Rolling 60 M5 candles | NOT ATTESTED |
+| Plan B max retest period | 20 M5 candles | NOT ATTESTED |
+
+### Pattern-definition limitations
+
+- Swing highs/lows use a two-candle left/right pivot confirmation by default. This is a deterministic local definition, not proof of institutional liquidity.
+- FVG, order block, supply/demand, liquidity sweep, and breakout/retest labels are implementation-specific candidate definitions. No universal authoritative standard can certify these labels as actual institutional order flow.
+- A unit test proves the code behaves as specified on its fixture; it does not prove a pattern predicts future price movement.
+- H4 is informational, and no score threshold/priority model is attested. No signal score may be treated as calibrated confidence.
+
+**Decision:** Keep all strategy candidates in development/read-only status. The formula-level True Range and EMA recurrence can be documented as mathematical definitions, but all strategy periods, tolerances, pattern rules, stop/target limits and CHAOS/trap thresholds remain unapproved for production until empirical validation is complete.
+
