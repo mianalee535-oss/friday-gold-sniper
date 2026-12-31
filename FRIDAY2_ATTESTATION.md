@@ -406,7 +406,7 @@ All workflow steps completed successfully: requested-date validation; free Dukas
 
 - Status: `READY`; 551 candidates tested; 547 closed trades; 4 unresolved.
 - Win rate: 40.77%; expectancy: +0.0447R; total: +24.4756R; maximum drawdown: 33.4292R.
-- Hypothetical cost sensitivity reduces expectancy to +0.0322R at 0.05 points, +0.0196R at 0.10, -0.0055R at 0.20, -0.0307R at 0.30 and -0.0558R at 0.50 (values from the workflow report).
+- Hypothetical cost sensitivity reduces expectancy to +0.0322R at 0.05 points, +0.0196R at 0.10, -0.0055R at 0.20, -0.0307R at 0.30 and -0.0810R at 0.50 (values from the workflow report).
 
 ### Chronological quarterly holdouts
 
@@ -424,3 +424,21 @@ Method reported by workflow: four chronological quarter holdouts, fixed paramete
 The one-day bounded integrated diagnostic completed with 287 decisions. All 287 were blocked or had no candidate; eligible decisions were zero. Global-risk status was `UNAVAILABLE` for all 287 decisions because historical session/news coverage context was not attested. The diagnostic completed successfully and preserved fail-closed behavior; it did not validate signal profitability or permit execution.
 
 **Attestation decision:** Workflow and artifact execution are VERIFIED for this run. Historical market-data coverage remains structural/partial, execution costs remain hypothetical, strategy edge remains NOT ESTABLISHED, and live trading remains `NOT APPROVED`. Do not use this report to enable live orders or promote current strategy thresholds to approved settings.
+
+
+## 21. Plan C session-window and integration attestation review — 2026-12-31
+
+**Code reviewed:** `friday2_plans.py` (`detect_plan_c` and `analyze_plan_c_setup`), `friday2_replay_engine.py`, and `tests/test_friday2_plans.py` on `friday-2.0-dev`.
+
+**Verified implementation facts:**
+- The low-level Plan C detector defaults to a local range of 08:00–12:00 in the `Asia/Muscat` timezone. It builds the range from candles whose local start times are in the half-open interval [08:00, 12:00), and only evaluates a rejection after the range end.
+- The integrated `analyze_plan_c_setup` wrapper calls the detector with `expected_interval_minutes=5` but does not override the time-window or timezone defaults. The integrated replay engine calls this wrapper, so the defaults are active in the development diagnostic path.
+- The detector checks for at least four range candles. In the integrated wrapper, the expected five-minute interval additionally requires the full 48 five-minute candles and exact five-minute spacing inside the four-hour range.
+- The detector's edge tolerance (0.30), minimum range width (1.0), and maximum range width (20.0) are code defaults. The wrapper applies a maximum stop configuration default of 11.0 points. Unit tests establish deterministic code behavior for fixtures; they do not establish that these session times or numeric thresholds are market-validated.
+- The reviewed Plan C tests include fixtures based on the same configured Muscat session. Such tests verify implementation consistency, not independent evidence that the session window is the correct or profitable XAUUSD session.
+
+**Attestation decision:** The Plan C session window, timezone applicability, range-width limits, edge tolerance and stop threshold are **IMPLEMENTATION-VERIFIED / MARKET-UNATTESTED**. No authoritative source or independently validated XAUUSD session study was identified in the reviewed project evidence to establish these as approved trading parameters. They must not be promoted as verified market rules or used as a basis for live enablement. Keep this distinction explicit; do not silently substitute another timezone or session.
+
+**Required evidence before market approval:** establish the intended session definition from authoritative market/broker session documentation where applicable; define the relevant instrument and exact candle interval semantics; test timezone/DST and holiday/closure handling; then validate the range and rejection thresholds on independently sourced, session-attested historical BID/ASK data with chronological out-of-sample folds and realistic execution costs. Preserve evidence and reviewer sign-off.
+
+No Plan C parameter, session setting, gate, workflow or production file was changed by this review. `main` and production `sniper.py` remain outside this change; live trading remains **NOT APPROVED**.
