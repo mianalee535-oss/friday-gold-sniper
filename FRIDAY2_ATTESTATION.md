@@ -245,11 +245,12 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 ## 13. Fixed-parameter quarterly holdout diagnostics — 2026-12-31
 
 - Added `quarterly_walk_forward_backtest()` to run four chronological Q1–Q4 evaluation windows for a specified year.
-- Each fold uses only M5 candles before its exclusive end boundary. Earlier M5 candles are retained only for warm-up; M15/H1 are also truncated before the same fold end. The first evaluated M5 decision is at or after the quarter start.
+- Decision generation is restricted to the quarter's [start, end) decision-time window. Full later M5 candles remain available only to the exit-path evaluator; M5 history before the quarter is retained for warm-up, and M15/H1 detectors remain close-time as-of. This includes boundary signals without allowing post-window candles into signal generation.
 - Each fold reports candidate/tested/closed/open counts, win rate, expectancy, total R, drawdown, sample-size label and the predeclared hypothetical cost grid.
 - No training, parameter fitting, ranking or threshold optimization is performed on these folds. This is a chronological diagnostic split, not a claim of independent broker-grade out-of-sample validation.
-- Tests verify Q1–Q4 slicing, exclusion of all post-fold candles, warm-up availability, out-of-window signal rejection and invalid-year rejection.
-- GitHub Actions core tests on commit `7e4f1a3e297def4b057f6ae2f37784322f6abb01`: **264 tests passed**; push and PR core-test runs succeeded.
-- The 2026 historical workflow including quarterly diagnostics is still running at the time of this note; no quarterly performance result is asserted here.
+- Tests verify Q1–Q4 decision boundaries, warm-up availability, future M5 bars used only for exits, out-of-window signal rejection and invalid-year rejection.
+- Added explicit `decision_start_time` / `decision_end_time` bounds to the baseline engine so future candles may be used for exits but never for candidate generation outside a fold.
+- GitHub Actions core tests on commit `f51c1be8dfa66f5ae23a684ec739f986b0c19ca3`: **269 tests passed**; push core-test run succeeded. PR check is being verified.
+- Corrected quarterly data run is pending; earlier fold metrics are preliminary until the corrected report is available.
 
 **Limitations remain:** The data is Dukascopy BID-only; provider calendar/session interpretation is NOT_ASSESSED; historical news/session context and broker BID/ASK, costs and fills are unavailable or unattested. Small quarter samples are inconclusive. `live_trading_approved=false`.
