@@ -73,6 +73,8 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
     target1 = _finite_number(signal.get("target1"), "target1")
     target2 = _finite_number(signal.get("target2"), "target2")
     signal_time = _timestamp(signal.get("candle_time"), "signal.candle_time")
+    if min(entry, stop, target1, target2) <= 0:
+        raise ValueError("signal price levels must be strictly positive")
     partial_fraction = _finite_number(partial_fraction, "partial_fraction")
     if not 0 < partial_fraction < 1:
         raise ValueError("partial_fraction must be strictly between 0 and 1")
@@ -95,6 +97,12 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
         if stamp <= validation_previous:
             raise ValueError("future candles must be strictly chronological")
         validation_previous = stamp
+        o = _finite_number(candle.open, f"future candle {index}.open")
+        h = _finite_number(candle.high, f"future candle {index}.high")
+        low = _finite_number(candle.low, f"future candle {index}.low")
+        close = _finite_number(candle.close, f"future candle {index}.close")
+        if min(o, h, low, close) <= 0 or low > min(o, close) or h < max(o, close) or low > h:
+            raise ValueError(f"future candle {index} has invalid OHLC")
 
     risk = abs(entry - stop)
     target1_r = abs(target1 - entry) / risk
