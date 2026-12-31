@@ -99,5 +99,25 @@ class ExitSimulationTests(unittest.TestCase):
                          "IDEALIZED_OHLC_R_ONLY_NOT_BROKER_EXECUTION")
 
 
+    def test_gap_after_signal_close_is_unavailable_not_open(self):
+        out = simulate_exit_path(signal(), [bar(10, 2025, 1995)])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertEqual(out["reason"],
+                         "M5 archive has a timestamp gap; session closure is not attested")
+        self.assertEqual(out["coverage_gap"]["elapsed_minutes"], 10)
+        self.assertEqual(out["events"], [])
+
+    def test_gap_after_tp1_preserves_partial_result_but_blocks_final_outcome(self):
+        out = simulate_exit_path(signal(), [
+            bar(5, 2016, 1995), bar(15, 2005, 1995)
+        ])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertTrue(out["tp1_taken"])
+        self.assertEqual(out["realized_r"], 0.75)
+        self.assertEqual(out["remaining_fraction"], 0.5)
+        self.assertEqual([event["type"] for event in out["events"]], ["TP1"])
+        self.assertEqual(out["coverage_gap"]["elapsed_minutes"], 10)
+
+
 if __name__ == "__main__":
     unittest.main()
