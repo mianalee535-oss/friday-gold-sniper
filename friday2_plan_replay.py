@@ -24,15 +24,9 @@ def _stamp(value: str) -> datetime:
     return result.astimezone(timezone.utc)
 
 
-def closed_slice(rows: list[Candle], interval_minutes: int,
-                 decision_time: datetime) -> list[Candle]:
-    """Return only candles whose full interval has closed by decision_time."""
-    if decision_time.tzinfo is None:
-        raise ValueError("decision_time must be timezone-aware")
-    if interval_minutes not in TIMEFRAME_MINUTES.values():
-        raise ValueError("Unsupported timeframe interval")
-    cutoff = decision_time.astimezone(timezone.utc)
-    selected = []
+def _validated_series(rows: list[Candle]) -> list[datetime]:
+    """Validate a timeframe once and return its normalized candle starts."""
+    stamps = []
     previous = None
     for candle in rows:
         if not isinstance(candle, Candle):
@@ -40,10 +34,23 @@ def closed_slice(rows: list[Candle], interval_minutes: int,
         stamp = _stamp(candle.time)
         if previous is not None and stamp <= previous:
             raise ValueError("Input candles must be strictly chronological and unique")
+        stamps.append(stamp)
         previous = stamp
-        if stamp + timedelta(minutes=interval_minutes) <= cutoff:
-            selected.append(candle)
-    return selected
+    return stamps
+
+
+def closed_slice(rows: list[Candle], interval_minutes: int,
+                 decision_time: datetime) -> list[Candle]:
+    """Return only candles whose full interval has closed by decision_time."""
+    from bisect import bisect_right
+
+    if decision_time.tzinfo is None:
+        raise ValueError("decision_time must be timezone-aware")
+    if interval_minutes not in TIMEFRAME_MINUTES.values():
+        raise ValueError("Unsupported timeframe interval")
+    stamps = _validated_series(rows)
+    cutoff = decision_time.astimezone(timezone.utc) - timedelta(minutes=interval_minutes)
+    return rows[:bisect_right(stamps, cutoff)]
 
 
 def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
@@ -66,6 +73,15 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
     if start is not None and end is not None and start >= end:
         raise ValueError("start must precede end")
 
+    from bisect import bisect_right
+
+    # Validate and normalize each archive series once. The previous version
+    # rescanned and reparsed every candle for every M5 decision (quadratic work
+    # on a full-year archive); binary search now finds each causal prefix.
+    stamps_by_tf = {
+        tf: _validated_series(candles_by_timeframe[tf])
+        for tf in TIMEFRAME_MINUTES
+    }
     ledgers = {plan: [] for plan in PLAN_ANALYZERS}
     for m5_candle in candles_by_timeframe["M5"]:
         decision_time = _stamp(m5_candle.time) + timedelta(minutes=5)
@@ -73,10 +89,11 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
             continue
         if end is not None and decision_time > end.astimezone(timezone.utc):
             continue
-        sliced = {
-            tf: closed_slice(candles_by_timeframe[tf], minutes, decision_time)
-            for tf, minutes in TIMEFRAME_MINUTES.items()
-        }
+        sliced = {}
+        for tf, minutes in TIMEFRAME_MINUTES.items():
+            cutoff = decision_time.astimezone(timezone.utc) - timedelta(minutes=minutes)
+            stop = bisect_right(stamps_by_tf[tf], cutoff)
+            sliced[tf] = candles_by_timeframe[tf][:stop]
         for plan, analyzer in PLAN_ANALYZERS.items():
             result = analyzer(sliced, decision_time)
             if not isinstance(result, dict):
