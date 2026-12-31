@@ -44,6 +44,10 @@ jobs:
           restore-keys: |
             friday2-signal-history-
 
+      - name: Initialize empty signal history when cache is cold
+        run: |
+          python -c "from pathlib import Path; from friday2_state import empty_state, save_state; p=Path('.friday2_signal_history.json'); save_state(p, empty_state()) if not p.exists() else None"
+
       - name: Run read-only XAUUSD scan
         env:
           TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
