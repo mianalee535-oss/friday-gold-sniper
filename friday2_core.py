@@ -562,7 +562,13 @@ def signal_lifecycle(signal: dict, now: datetime, seen_signal_ids: Optional[list
             return {"status": "REJECTED",
                     "reason": "Signal candle timestamp must include a timezone"}
         age = (now - candle_time).total_seconds() / 60
-        numeric = [float(signal[k]) for k in ("entry", "stop", "target1")]
+        raw_levels = [signal[k] for k in ("entry", "stop", "target1")]
+        if not all(
+            isinstance(value, (int, float)) and not isinstance(value, bool)
+            for value in raw_levels
+        ):
+            raise ValueError("price levels must be numeric")
+        numeric = [float(value) for value in raw_levels]
         if not all(v == v and abs(v) != float("inf") for v in numeric):
             raise ValueError("non-finite levels")
     except (TypeError, ValueError, OverflowError):
