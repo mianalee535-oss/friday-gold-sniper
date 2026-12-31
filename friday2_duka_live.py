@@ -1,59 +1,49 @@
-"""Free read-only XAUUSD market-data adapter using Dukascopy's latest candles.
-
-The provider's latest candle may still be forming; the core parser independently
-filters it using candle close time before analysis.
-"""
+"""Free read-only XAUUSD real-time candle adapter using Dukascopy-node."""
 from __future__ import annotations
 
 import json
 import subprocess
-import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
-
-TIMEFRAMES = {
-    "M5": ("m5", 36),
-    "M15": ("m15", 72),
-    "H1": ("h1", 240),
-}
 
 
 def fetch_dukascopy_payloads(now: datetime | None = None,
                              runner=subprocess.run) -> dict[str, list[dict]]:
-    """Download recent BID candles for each timeframe using the free CLI."""
+    """Fetch latest BID candles; core independently excludes forming candles."""
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
+    script = Path(__file__).with_name("friday2_duka_live.mjs")
+    completed = runner(
+        ["node", str(script)], check=True, capture_output=True,
+        text=True, timeout=240,
+    )
+    try:
+        payload = json.loads(completed.stdout)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Dukascopy returned invalid JSON") from exc
+    if not isinstance(payload, dict):
+        raise RuntimeError("Dukascopy response must be an object")
     result = {}
-    with tempfile.TemporaryDirectory(prefix="friday2-duka-") as directory:
-        for label, (timeframe, hours) in TIMEFRAMES.items():
-            start = (now.astimezone(timezone.utc) - timedelta(hours=hours))
-            from_arg = start.strftime("%Y-%m-%dT%H:%M:%SZ")
-            output = Path(directory) / f"{label.lower()}.json"
-            command = [
-                "npx", "--yes", "dukascopy-node@1.52.0",
-                "-i", "xauusd", "-from", from_arg, "-to", "now",
-                "-t", timeframe, "-f", "json", "-p", "bid",
-                "-dir", directory, "-fn", label.lower(),
-                "--retries", "3", "--batch-pause", "1000",
-            ]
-            completed = runner(command, check=True, capture_output=True,
-                               text=True, timeout=240)
-            if not output.is_file():
-                raise RuntimeError(
-                    f"Dukascopy {label} download did not create its output file"
-                )
-            try:
-                rows = json.loads(output.read_text(encoding="utf-8"))
-            except json.JSONDecodeError as exc:
-                raise RuntimeError(f"Dukascopy {label} returned invalid JSON") from exc
-            if not isinstance(rows, list) or not rows:
-                raise RuntimeError(f"Dukascopy {label} returned no candles")
-            result[label] = [
-                {"datetime": datetime.fromtimestamp(
-                    float(row["timestamp"]) / 1000, tz=timezone.utc
-                ).isoformat(), "open": row["open"], "high": row["high"],
-                    "low": row["low"], "close": row["close"]}
-                for row in rows
-            ]
+    for label in ("M5", "M15", "H1"):
+        rows = payload.get(label)
+        if not isinstance(rows, list) or not rows:
+            raise RuntimeError(f"Dukascopy {label} returned no candles")
+        normalized = []
+        for row in rows:
+            if not isinstance(row, dict):
+                raise RuntimeError(f"Dukascopy {label} contains a malformed candle")
+            stamp = row.get("timestamp")
+            if isinstance(stamp, bool) or not isinstance(stamp, (int, float)):
+                raise RuntimeError(f"Dukascopy {label} contains an invalid timestamp")
+            candle = {"datetime": datetime.fromtimestamp(
+                float(stamp) / 1000.0, tz=timezone.utc
+            ).isoformat()}
+            for key in ("open", "high", "low", "close"):
+                value = row.get(key)
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise RuntimeError(f"Dukascopy {label} contains invalid {key}")
+                candle[key] = value
+            normalized.append(candle)
+        result[label] = normalized
     return result
