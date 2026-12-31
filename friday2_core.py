@@ -589,10 +589,21 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
 
     m5, m15, h1 = (candles_by_timeframe[tf] for tf in required_tfs)
     m15_atr = atr(m15)
-    bullish_bias = m15[-1].close > snapshots["M15"]["ema20"] and h1[-1].close > snapshots["H1"]["ema20"]
-    bearish_bias = m15[-1].close < snapshots["M15"]["ema20"] and h1[-1].close < snapshots["H1"]["ema20"]
+    # Price location alone can label a flat or rolling-over EMA as a trend.
+    # Require both higher-timeframe EMA20 slopes to agree as well.
+    m15_prev_ema = ema([c.close for c in m15[:-1]], 20)
+    h1_prev_ema = ema([c.close for c in h1[:-1]], 20)
+    m15_up = snapshots["M15"]["ema20"] > m15_prev_ema
+    h1_up = snapshots["H1"]["ema20"] > h1_prev_ema
+    m15_down = snapshots["M15"]["ema20"] < m15_prev_ema
+    h1_down = snapshots["H1"]["ema20"] < h1_prev_ema
+    bullish_bias = (m15[-1].close > snapshots["M15"]["ema20"]
+                    and h1[-1].close > snapshots["H1"]["ema20"] and m15_up and h1_up)
+    bearish_bias = (m15[-1].close < snapshots["M15"]["ema20"]
+                    and h1[-1].close < snapshots["H1"]["ema20"] and m15_down and h1_down)
     if not bullish_bias and not bearish_bias:
-        return {"status": "WAIT", "reason": "M15 and H1 EMA20 bias is mixed"}
+        return {"status": "WAIT",
+                "reason": "M15 and H1 price/EMA20 slope alignment is not confirmed"}
 
     last = m5[-1]
     m5_atr = snapshots["M5"]["atr14"]
