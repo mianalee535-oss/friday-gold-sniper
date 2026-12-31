@@ -230,10 +230,11 @@ def main() -> int:
         # If the ledger itself failed, avoid recursively attempting to append
         # another record; stdout still preserves the failure for the run log.
         try:
-            return _emit_result(error_result, 1, persist=False)
+            return _emit_result(error_result, 1, persist=True)
         except Exception:
-            print(json.dumps(error_result, indent=2))
-            return 1
+            # If the ledger itself is unreadable/unwritable, preserve the
+            # original scanner error on stdout without recursive persistence.
+            return _emit_result(error_result, 1, persist=False)
 
 
 if __name__ == "__main__":
