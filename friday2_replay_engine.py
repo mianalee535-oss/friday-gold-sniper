@@ -17,6 +17,13 @@ from friday2_timeframes import build_h4_context
 from friday2_replay_pipeline import evaluate_replay_gates
 
 
+# Match the exact history windows requested by the read-only live scanner.
+# This keeps replay detector complexity bounded without inventing a new
+# strategy lookback. These fetch sizes are operational parity, not calibrated
+# or independently attested trading thresholds.
+ENGINE_HISTORY_LIMITS = {"M5": 180, "M15": 180, "H1": 120, "H4": 120}
+
+
 def evaluate_integrated_decision(
     decision_time: datetime,
     closed_by_timeframe: dict,
@@ -42,10 +49,17 @@ def evaluate_integrated_decision(
     required = ("M5", "M15", "H1")
     if any(not isinstance(closed_by_timeframe.get(tf), list) for tf in required):
         raise ValueError("M5, M15 and H1 as-of candle lists are required")
-    data = {tf: closed_by_timeframe[tf] for tf in required}
     h4_rows = closed_by_timeframe.get("H4", [])
     if not isinstance(h4_rows, list):
         raise ValueError("H4 as-of candles must be a list")
+    # Keep only the latest as-of candles that the live scanner itself requests.
+    # The input arrays have already been sliced at decision_time, so this
+    # truncation cannot introduce future bars or alter candle-close eligibility.
+    data = {
+        tf: closed_by_timeframe[tf][-ENGINE_HISTORY_LIMITS[tf]:]
+        for tf in required
+    }
+    h4_rows = h4_rows[-ENGINE_HISTORY_LIMITS["H4"]:]
 
     # All four analyzers receive exactly the same already-sliced as-of histories.
     baseline = analyze_xauusd_setup(data, decision_time, seen_signal_ids)
@@ -80,6 +94,11 @@ def evaluate_integrated_decision(
         "plan_b": "RAN",
         "plan_c": "RAN",
         "as_of_timeframe_counts": {tf: len(rows) for tf, rows in closed_by_timeframe.items()},
+        "engine_input_timeframe_counts": {
+            **{tf: len(rows) for tf, rows in data.items()},
+            "H4": len(h4_rows),
+        },
+        "engine_history_limits": dict(ENGINE_HISTORY_LIMITS),
         "historical_context_supplied": {
             "session_status": historical_global_context.get("session_status", "UNAVAILABLE"),
             "news_status": historical_global_context.get("news_status", "UNAVAILABLE"),
