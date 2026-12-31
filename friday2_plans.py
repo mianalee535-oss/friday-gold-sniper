@@ -666,8 +666,14 @@ def analyze_plan_c_setup(candles_by_timeframe: dict[str, list[Candle]],
                      if z.kind == "BULL_OB" and not z.invalidated and z.high < entry]
         nearest = max(opposing, key=lambda z: z.high) if opposing else None
 
+    # Plan C's midpoint can be farther than the common 2R TP2. Keep TP2
+    # beyond TP1 by at least 0.5R; the shared gate still caps the stop and
+    # rejects any target that collides with a nearer opposing zone.
+    target1_rr = abs(target1 - entry) / risk
+    plan_c_target2_rr = max(2.0, target1_rr + 0.5)
     gate = risk_gate(direction, entry, stop, target1, m5_atr,
-                     opposing_zone=nearest, max_stop_points=max_stop_points)
+                     opposing_zone=nearest, max_stop_points=max_stop_points,
+                     target2_rr=plan_c_target2_rr)
     if gate.status != "READY":
         return {"status": gate.status, "plan": "C", "reason": gate.reason,
                 "direction": direction, "risk_gate": gate.to_dict()}
