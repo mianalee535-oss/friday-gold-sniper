@@ -75,6 +75,24 @@ class PlanReplayTests(unittest.TestCase):
                 for closes in close_times.values():
                     self.assertTrue(all(close <= decision for close in closes))
 
+    def test_replay_precomputes_plan_b_swings_once_for_all_decisions(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        def rows(minutes, count):
+            return [
+                Candle((start + timedelta(minutes=minutes * i)).isoformat(),
+                       100 + i * 0.01, 101 + i * 0.01, 99 + i * 0.01, 100 + i * 0.01)
+                for i in range(count)
+            ]
+
+        data = {"M5": rows(5, 40), "M15": rows(15, 40), "H1": rows(60, 40)}
+        import friday2_plan_replay
+        original = friday2_plan_replay.swing_points
+        with patch("friday2_plan_replay.swing_points", wraps=original) as counted:
+            report = run_plan_candidate_replay(data)
+        self.assertEqual(counted.call_count, 1)
+        self.assertEqual(report["summaries"]["B"]["decision_count"], 40)
+
     def test_real_plan_analyzers_are_invoked_without_signature_mismatch(self):
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
