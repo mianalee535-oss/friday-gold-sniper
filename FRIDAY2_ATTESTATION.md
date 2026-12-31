@@ -265,3 +265,14 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - This is a performance-only replay harness optimization; it does not change strategy thresholds or authorize live trading. The bounded integrated replay workflow using this optimized path is still running.
 
 **Boundary:** Runtime completion and fail-closed behavior must be verified on the actual historical workflow artifact. `live_trading_approved=false`.
+
+
+## 15. Live-fetch-sized replay history limits — 2026-12-31
+
+- Verified in `friday2_duka_live.mjs`: the read-only scanner requests up to 180 M5, 180 M15, 120 H1 and 120 H4 provider rows.
+- `friday2_replay_engine.py` now caps each already-as-of detector history to those same maximum recent-row limits. `friday2_replay.py` also supports explicit per-timeframe `max_history` limits so the integrated replay timeline does not repeatedly copy the entire year-to-date prefix for every M5 decision.
+- The cap is an operational input-size parity rule derived from the checked-in live fetch configuration, not an attested trading lookback or calibrated strategy threshold. Historical replay archives contain closed candles; exact closed-row counts can be lower than provider fetch counts.
+- Added tests for timeline caps, invalid cap maps and engine input limits. Core CI on commit `3cf641c77d26012ae3adb89042ca7385abbd3842`: **274 tests passed**; push and PR core-test runs succeeded.
+- Actual integrated diagnostic workflow using these limits remains pending; no performance result or live approval is claimed.
+
+**Boundary:** Session/news historical context remains UNAVAILABLE and fail-closed; BID-only data and broker costs/fills remain unattested. `live_trading_approved=false`.
