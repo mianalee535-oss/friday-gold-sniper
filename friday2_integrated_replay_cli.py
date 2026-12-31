@@ -16,6 +16,10 @@ from friday2_integrated_replay import run_integrated_replay
 from friday2_replay_data import load_replay_dataset
 
 
+# These are the exact recent-history limits used by friday2_duka_live.mjs.
+LIVE_HISTORY_LIMITS = {"M5": 180, "M15": 180, "H1": 120, "H4": 120}
+
+
 def run_quarter_samples(candles_by_timeframe: dict, year: int = 2026,
                         days_per_quarter: int = 1) -> dict:
     if not isinstance(year, int) or isinstance(year, bool) or not 1970 <= year <= 9998:
@@ -42,6 +46,7 @@ def run_quarter_samples(candles_by_timeframe: dict, year: int = 2026,
             historical_context_provider=archived_context_is_unavailable,
             start_time=start,
             end_time=end - timedelta(microseconds=1),
+            max_history=LIVE_HISTORY_LIMITS,
         )
         if replay.get("eligible_decision_count") != 0:
             raise RuntimeError(
@@ -84,6 +89,7 @@ def run_quarter_samples(candles_by_timeframe: dict, year: int = 2026,
         "status": "INTEGRATED_ENGINE_DIAGNOSTIC_COMPLETED",
         "year": year,
         "days_per_quarter": days_per_quarter,
+        "history_limits": dict(LIVE_HISTORY_LIMITS),
         "method": "Actual baseline + Plan A/B/C + H4 + CHAOS + trap + arbitration + global-risk engines; one bounded sample at each quarter start",
         "folds": reports,
         "live_trading_approved": False,
