@@ -442,3 +442,35 @@ The one-day bounded integrated diagnostic completed with 287 decisions. All 287 
 **Required evidence before market approval:** establish the intended session definition from authoritative market/broker session documentation where applicable; define the relevant instrument and exact candle interval semantics; test timezone/DST and holiday/closure handling; then validate the range and rejection thresholds on independently sourced, session-attested historical BID/ASK data with chronological out-of-sample folds and realistic execution costs. Preserve evidence and reviewer sign-off.
 
 No Plan C parameter, session setting, gate, workflow or production file was changed by this review. `main` and production `sniper.py` remain outside this change; live trading remains **NOT APPROVED**.
+
+
+## 22. Full-year trigger, calendar and UTC-hour diagnostic — 2026-12-31
+
+**Source artifact:** Historical workflow run `52966019882`, artifact `friday2-xauusd-backtest-52966019882`, file `backtest-report.json`. The artifact was downloaded and its JSON report parsed directly. This is the same fixed-parameter 2026 BID-only research run documented in section 20; these are descriptive subgroups of the same sample, not independent validation.
+
+### Trigger-kind breakdown (zero assumed transaction cost)
+
+| Trigger kind | Closed trades | Win rate | Expectancy (R) | Total R | Max DD (R) |
+|---|---:|---:|---:|---:|---:|
+| BEAR_BREAK_RETEST | 178 | 43.82% | +0.1410 | +25.0916 | 17.6482 |
+| BULL_BREAK_RETEST | 180 | 42.78% | +0.0959 | +17.2675 | 13.0299 |
+| BUY_SIDE_SWEEP | 103 | 39.81% | +0.0048 | +0.4991 | 16.0093 |
+| SELL_SIDE_SWEEP | 86 | 31.40% | -0.2138 | -18.3826 | 20.8358 |
+
+**Observed concern:** SELL_SIDE_SWEEP is the weakest trigger subgroup in this report and has negative zero-cost expectancy; BUY_SIDE_SWEEP is approximately flat. The two break/retest groups are positive in this zero-cost sample. These labels are trigger kinds, not verified one-to-one proof of Plan A/B/C identity. Do not infer that Plan C has been separately tested or that disabling a trigger is validated.
+
+### Calendar and time-of-day observations
+
+- Monthly results are mixed: January -0.1132R (34 trades), July -0.2126R (50), September -0.1266R (48), October -0.1666R (58), and November -0.1268R (47) were negative; March +0.3297R (34), May +0.3053R (50), and August +0.2984R (50) were positive. This indicates material regime variation in the same sample.
+- UTC-hour groups with at least 30 trades include hour 1: -0.2409R (27 trades; below the 30-trade comparison threshold), hour 4: -0.1019R (32), hour 17: -0.0019R (33), and hour 23: -0.1303R (31). Other hour groups are below the configured 30-trade comparison threshold and should not be used to select session filters.
+- Weekday observations: Friday -0.0548R (95 trades), Wednesday -0.0231R (119), while Tuesday +0.1796R (123) and Monday +0.1249R (110). These are descriptive only and are not proof of a stable weekday effect.
+
+### Interpretation and guardrails
+
+- The report uses a zero assumed transaction-cost baseline. Actual broker BID/ASK spread, commission, slippage, financing and fill behavior remain unattested; section 7 governs this limitation.
+- The subgroup breakdowns reuse the same historical sample and involve multiple comparisons. They are vulnerable to selection bias and regime dependence; no subgroup finding is a validated trade filter.
+- No trigger, weekday, month, UTC-hour, session or plan was disabled, enabled, retuned or promoted based on these observations.
+- A Plan A/B/C attribution requires tracing each generated candidate to the plan identifier in the backtest record and independently verifying that the historical backtest actually executes that plan's complete production-equivalent logic. The current trigger-kind summary alone is insufficient to claim Plan C performance.
+- Next validation must use a separately preserved chronological holdout, attested session/calendar and BID/ASK execution inputs, and pre-registered subgroup hypotheses before any parameter or plan change.
+
+**Attestation decision:** The artifact subgroup statistics are **RETRIEVED / COMPUTATIONALLY OBSERVED**. Their market edge and generalizability are **NOT ESTABLISHED**. No live-trading approval follows. Production `main` and `sniper.py` remain untouched.
