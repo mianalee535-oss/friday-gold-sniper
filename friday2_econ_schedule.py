@@ -1,8 +1,8 @@
 """Limited-field parsers for official BEA and Census schedule snapshots.
 
-Times are retained as source-local wall times because the archived pages do not
-establish a timezone contract. No UTC timestamp, impact rating, or trade clearance
-is inferred.
+Times remain source-local unless an exact release family has an official timezone
+attestation. Unverified times receive no UTC timestamp, impact rating, or trade
+clearance.
 """
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
 
 
 def parse_census_schedule(raw: bytes, source_url: str) -> list[dict]:
-    """Parse Census list-view rows; sort keys provide date/time but no timezone."""
+    """Parse Census rows; timezone is assigned only to exact officially attested release families."""
     if not isinstance(raw, bytes) or not raw or len(raw) > 8_000_000:
         raise ScheduleUnavailable("Census snapshot missing or exceeds size limit")
     try:
