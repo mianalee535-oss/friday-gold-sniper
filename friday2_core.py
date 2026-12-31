@@ -519,6 +519,7 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
     tp2_hit = False
     partial_alert = False
     exit_candle = None
+    tp1_event_candle = None
     for candle in candles:
         if direction == "BUY":
             candle_stop = candle.low <= stop
@@ -548,6 +549,7 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
                 # Breaking here would hide a later stop or TP2 event.
                 partial_alert = True
                 partial_taken = True
+                tp1_event_candle = candle
                 if exit_candle is None:
                     exit_candle = candle
 
@@ -579,6 +581,7 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         "status": status,
         "last_closed_candle": last.time,
         "event_candle": exit_candle.time if exit_candle else None,
+        "tp1_event_candle": tp1_event_candle.time if tp1_event_candle else None,
         "partial_profit": bool(partial_alert),
         "reversal_risk": bool(reversal),
         "reversal_reasons": (["opposing_zone_close"] if zone_close else []) +
