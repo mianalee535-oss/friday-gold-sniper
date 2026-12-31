@@ -127,7 +127,7 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
     if start is not None and end is not None and start >= end:
         raise ValueError("start must precede end")
 
-    from bisect import bisect_right
+    from bisect import bisect_left, bisect_right
 
     # Validate and normalize each archive series once. The previous version
     # rescanned and reparsed every candle for every M5 decision (quadratic work
@@ -150,12 +150,22 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
         for tf in ("M15", "H1")
     }
     ledgers = {plan: [] for plan in PLAN_ANALYZERS}
-    for m5_candle in candles_by_timeframe["M5"]:
+    # Restrict iteration to M5 candles whose close/decision timestamp falls
+    # inside [start, end). The full archive remains available for causal
+    # lookback and precomputed indicators, but bounded quarterly folds no
+    # longer invoke all three analyzers for every out-of-window M5 candle.
+    m5_stamps = stamps_by_tf["M5"]
+    first_m5 = (
+        bisect_left(m5_stamps, start.astimezone(timezone.utc) - timedelta(minutes=5))
+        if start is not None else 0
+    )
+    last_m5 = (
+        bisect_left(m5_stamps, end.astimezone(timezone.utc) - timedelta(minutes=5))
+        if end is not None else len(m5_stamps)
+    )
+    for m5_index in range(first_m5, last_m5):
+        m5_candle = candles_by_timeframe["M5"][m5_index]
         decision_time = _stamp(m5_candle.time) + timedelta(minutes=5)
-        if start is not None and decision_time < start.astimezone(timezone.utc):
-            continue
-        if end is not None and decision_time >= end.astimezone(timezone.utc):
-            continue
         sliced = {}
         for tf, minutes in TIMEFRAME_MINUTES.items():
             cutoff = decision_time.astimezone(timezone.utc) - timedelta(minutes=minutes)
