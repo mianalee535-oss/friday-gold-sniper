@@ -180,6 +180,26 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertTrue(result["partial_profit"])
         self.assertFalse(result["reversal_risk"])
 
+    def test_monitor_position_detects_tp1_in_earlier_closed_candle(self):
+        candles = [
+            Candle("tp1", 2000, 2016, 1998, 2010),
+            Candle("retrace", 2010, 2012, 2005, 2008),
+        ]
+        result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
+        self.assertEqual(result["status"], "TP1_PARTIAL_ALERT")
+        self.assertTrue(result["partial_profit"])
+        self.assertEqual(result["event_candle"], "tp1")
+
+    def test_monitor_position_detects_stop_after_partial_was_taken(self):
+        candles = [
+            Candle("tp1", 2000, 2016, 1998, 2010),
+            Candle("stop", 2005, 2008, 1989, 1995),
+        ]
+        result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles,
+                                  partial_taken=True)
+        self.assertEqual(result["status"], "STOP_TOUCHED")
+        self.assertTrue(result["stop_touched"])
+
     def test_monitor_position_does_not_repeat_partial_alert(self):
         candles = [Candle("t", 2000, 2016, 1998, 2010)]
         result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles,
