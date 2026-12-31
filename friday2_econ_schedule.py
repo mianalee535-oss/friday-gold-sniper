@@ -60,33 +60,37 @@ def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
                            if "release-title" in attrs.lower()), None)
         if date_cell is None or title_cell is None:
             continue
-        date_text = _clean(re.search(r"<div\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
-                                     date_cell, flags=re.I | re.S).group(1)
-                           if re.search(r"<div\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
-                                        date_cell, flags=re.I | re.S) else "")
+        date_match = re.search(r"<div\\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
+                                date_cell, flags=re.I | re.S)
+        date_text = _clean(date_match.group(1)) if date_match else ""
         title = _clean(title_cell)
-        if not date_text or not title:
-            raise ScheduleUnavailable("BEA row missing release date or title")
-        try:
-            date_value = datetime.strptime(date_text + " " + str(year), "%B %d %Y").date()
-        except ValueError as exc:
-            raise ScheduleUnavailable("Unsupported BEA release date format") from exc
-        time_match = re.search(r"<small\b[^>]*>(.*?)</small>", date_cell, flags=re.I | re.S)
-        local_time = _clean(time_match.group(1)) if time_match else None
-        if local_time:
+        if not title:
+            raise ScheduleUnavailable("BEA row missing release title")
+        schedule_status = "SCHEDULED"
+        if not date_text and "to be announced" in _clean(date_cell).lower():
+            date_value = None
+            schedule_status = "TENTATIVE_DATE_UNAVAILABLE"
+        elif date_text:
             try:
-                datetime.strptime(local_time, "%I:%M %p")
+                date_value = datetime.strptime(date_text + " " + str(year), "%B %d %Y").date()
             except ValueError as exc:
-                raise ScheduleUnavailable("Unsupported BEA local time format") from exc
+                raise ScheduleUnavailable("Unsupported BEA release date format") from exc
+        else:
+            raise ScheduleUnavailable("BEA row missing release date")
+        time_match = re.search(r"<small\\b[^>]*>(.*?)</small>", date_cell, flags=re.I | re.S)
+        local_time = _clean(time_match.group(1)) if time_match else None
+        if local_time and local_time.lower().startswith("to be announced"):
+            local_time = None
         events.append({
             "source_id": "bea_schedule_2027",
             "source_url": source_url,
             "title": title,
-            "date": date_value.isoformat(),
+            "date": date_value.isoformat() if date_value else None,
             "local_time": local_time,
             "timezone": None,
             "timestamp": None,
             "time_basis": "SOURCE_LOCAL_TIMEZONE_UNSPECIFIED",
+            "schedule_status": schedule_status,
         })
     return _unique(events, "BEA schedule")
 
