@@ -87,7 +87,7 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(report["candidate_count"], 1)
         self.assertEqual(report["closed_trades"], 1)
         self.assertEqual(report["strategy_assessment"],
-                         "POSITIVE_EXPECTANCY_BEFORE_COSTS")
+                         "POSITIVE_NET_EXPECTANCY_AFTER_ASSUMED_COSTS")
         self.assertFalse(report["live_trading_approved"])
         self.assertEqual(report["performance_by_trigger"]["SELL_SIDE_SWEEP"]["closed_trades"], 1)
         self.assertEqual(report["performance_by_utc_hour"]["0"]["closed_trades"], 1)
