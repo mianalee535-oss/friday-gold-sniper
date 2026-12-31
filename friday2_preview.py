@@ -1,7 +1,7 @@
-"""Safe, read-only F.R.I.D.A.Y. 2.0 market preview.
+"""Read-only F.R.I.D.A.Y. 2.0 market scanner.
 
-Fetches XAU/USD candles from Twelve Data and prints a setup candidate.
-It does not send WhatsApp messages, modify state files, or place orders.
+Fetches closed XAU/USD candles, evaluates a deterministic setup, and persists
+candidate IDs for deduplication. It never sends messages or places orders.
 """
 import json
 import os
@@ -66,8 +66,11 @@ def main() -> int:
                 state_path, result["signal_id"]
             )["status"]
         print(json.dumps(result, indent=2, default=str))
-        return 0 if result.get("status") == "CANDIDATE" else 1
-    except (requests.RequestException, RuntimeError, ValueError) as exc:
+        # WAIT/DUPLICATE/EXPIRED are normal scan outcomes, not runner failures.
+        return 0 if result.get("status") in {
+            "CANDIDATE", "WAIT", "DUPLICATE", "EXPIRED", "REJECTED", "SKIP"
+        } else 1
+    except (requests.RequestException, RuntimeError, ValueError, OSError) as exc:
         print(json.dumps({"status": "WAIT", "reason": str(exc)}, indent=2))
         return 1
 
