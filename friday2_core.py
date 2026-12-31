@@ -453,9 +453,30 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
     candle has retraced, rather than checking only the final candle. This
     function remains alert-only and never executes or changes a trade.
     """
-    if direction not in ("BUY", "SELL") or not candles:
+    if direction not in ("BUY", "SELL") or not isinstance(candles, list) or not candles:
         return {"status": "WAIT", "reason": "Invalid direction or no closed candles",
                 "partial_profit": False, "reversal_risk": False}
+    # Monitoring must fail closed on malformed, duplicate, or out-of-order
+    # candle input; otherwise an earlier TP/stop event can be missed or replayed.
+    previous_time = None
+    for candle in candles:
+        if not isinstance(candle, Candle) or not isinstance(candle.time, str) or not candle.time:
+            return {"status": "WAIT", "reason": "Invalid candle data",
+                    "partial_profit": False, "reversal_risk": False}
+        candle_prices = (candle.open, candle.high, candle.low, candle.close)
+        if not all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                   and value == value and abs(value) != float("inf") and value > 0
+                   for value in candle_prices):
+            return {"status": "WAIT", "reason": "Invalid candle prices",
+                    "partial_profit": False, "reversal_risk": False}
+        if (candle.high < max(candle.open, candle.close, candle.low)
+                or candle.low > min(candle.open, candle.close, candle.high)):
+            return {"status": "WAIT", "reason": "Inconsistent candle OHLC",
+                    "partial_profit": False, "reversal_risk": False}
+        if previous_time is not None and candle.time <= previous_time:
+            return {"status": "WAIT", "reason": "Candles must be unique and chronological",
+                    "partial_profit": False, "reversal_risk": False}
+        previous_time = candle.time
     nums = (entry, stop, target1, target2)
     if not all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in nums):
         return {"status": "WAIT", "reason": "Invalid position levels",
