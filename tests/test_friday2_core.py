@@ -174,6 +174,18 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result[0]["status"], "BULLISH_REJECTION")
         self.assertEqual(result[0]["reaction_time"], "touch")
 
+    def test_zone_reaction_ignores_candles_before_zone_confirmation(self):
+        zone = Zone("DEMAND", 1990, 1995, "M5", "pivot",
+                    confirmed_at="confirmed")
+        candles = [
+            Candle("pivot", 1994, 1997, 1990, 1992),
+            Candle("pre-confirmation-touch", 1992, 1998, 1991, 1997),
+            Candle("confirmed", 1993, 1996, 1992, 1994),
+            Candle("after", 1995, 1998, 1994, 1996),
+        ]
+        result = classify_zone_reactions(candles, [zone])
+        self.assertEqual(result[0]["status"], "NOT_TESTED")
+
     def test_zone_touch_without_confirmation_is_not_rejection(self):
         zone = Zone("SUPPLY", 2005, 2010, "M15", "formed")
         candles = [
