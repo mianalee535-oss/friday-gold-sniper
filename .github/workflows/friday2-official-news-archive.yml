@@ -5,7 +5,9 @@ on:
     branches: [friday-2.0-dev]
     paths:
       - "friday2_official_news_archive.py"
+      - "friday2_bls_ical.py"
       - "tests/test_friday2_official_news_archive.py"
+      - "tests/test_friday2_bls_ical.py"
       - ".github/workflows/friday2-official-news-archive.yml"
   workflow_dispatch:
   schedule:
