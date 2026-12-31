@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from time import perf_counter
 
-from friday2_core import Candle
+from friday2_core import Candle, swing_points
 from friday2_plans import (
     _REPLAY_VALIDATION_TOKEN,
     analyze_plan_a_setup,
@@ -99,6 +99,10 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
     }
     replay_started = perf_counter()
     analyzer_elapsed = {plan: 0.0 for plan in PLAN_ANALYZERS}
+    # Swing confirmation is causal once two right-hand M5 candles exist.
+    # Precompute over the archive once; each decision's breakout-index cutoff
+    # below excludes any swing that was not confirmed as of that decision.
+    plan_b_swing_cache = swing_points(candles_by_timeframe["M5"])
     ledgers = {plan: [] for plan in PLAN_ANALYZERS}
     for m5_candle in candles_by_timeframe["M5"]:
         decision_time = _stamp(m5_candle.time) + timedelta(minutes=5)
@@ -113,8 +117,15 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
             sliced[tf] = candles_by_timeframe[tf][:stop]
         for plan, analyzer in PLAN_ANALYZERS.items():
             analyzer_started = perf_counter()
-            result = analyzer(sliced, decision_time,
-                              _validation_token=_REPLAY_VALIDATION_TOKEN)
+            if plan == "B" and analyzer is PLAN_ANALYZERS["B"]:
+                result = analyzer(
+                    sliced, decision_time,
+                    _validation_token=_REPLAY_VALIDATION_TOKEN,
+                    _precomputed_swings=plan_b_swing_cache,
+                )
+            else:
+                result = analyzer(sliced, decision_time,
+                                  _validation_token=_REPLAY_VALIDATION_TOKEN)
             analyzer_elapsed[plan] += perf_counter() - analyzer_started
             if not isinstance(result, dict):
                 result = {"status": "INVALID_RESULT", "reason": "Analyzer returned non-dict"}
