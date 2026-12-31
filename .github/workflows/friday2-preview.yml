@@ -1,0 +1,67 @@
+name: F.R.I.D.A.Y. 2.0 Read-only Gold Scanner
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - "friday2_core.py"
+      - "friday2_preview.py"
+      - "friday2_state.py"
+      - ".github/workflows/friday2-preview.yml"
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: friday2-preview-state
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: friday-2.0-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install free runtime dependency
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Restore signal history
+        uses: actions/cache/restore@v4
+        with:
+          path: .friday2_signal_history.json
+          key: friday2-signal-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            friday2-signal-history-
+
+      - name: Run read-only XAUUSD scan
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          FRIDAY2_STATE_PATH: .friday2_signal_history.json
+        run: python friday2_preview.py | tee friday2-result.json
+
+      - name: Save signal history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .friday2_signal_history.json
+          key: friday2-signal-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload scan result
+        if: always() && hashFiles('friday2-result.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday2-scan-${{ github.run_id }}
+          path: friday2-result.json
+          if-no-files-found: ignore
+          retention-days: 7
