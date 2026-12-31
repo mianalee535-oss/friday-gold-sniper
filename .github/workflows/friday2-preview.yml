@@ -90,6 +90,8 @@ jobs:
             echo "Research ledger has no new records"
           else
             git commit -m "Record F.R.I.D.A.Y. research scan ledger"
+            git fetch origin friday-2.0-dev
+            git rebase origin/friday-2.0-dev
             git push origin HEAD:friday-2.0-dev
           fi
 
