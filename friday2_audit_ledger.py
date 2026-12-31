@@ -144,7 +144,8 @@ def append_scan_record(
             if stored_hash is not None:
                 if (not isinstance(stored_hash, str)
                         or stored_hash != _record_digest(previous)
-                        or previous.get("previous_record_hash") != previous_hash):
+                        or ("previous_record_hash" in previous
+                            and previous.get("previous_record_hash") != previous_hash)):
                     raise ValueError("Research ledger record integrity check failed")
                 previous_hash = stored_hash
             if previous.get("scan_id") == record["scan_id"]:
