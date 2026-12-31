@@ -474,3 +474,14 @@ No Plan C parameter, session setting, gate, workflow or production file was chan
 - Next validation must use a separately preserved chronological holdout, attested session/calendar and BID/ASK execution inputs, and pre-registered subgroup hypotheses before any parameter or plan change.
 
 **Attestation decision:** The artifact subgroup statistics are **RETRIEVED / COMPUTATIONALLY OBSERVED**. Their market edge and generalizability are **NOT ESTABLISHED**. No live-trading approval follows. Production `main` and `sniper.py` remain untouched.
+
+
+### Additional code-path clarification (verified after artifact review)
+
+The 2026 historical backtest calls `friday2_core.analyze_xauusd_setup()` directly. That function selects M15/H1 EMA20 bias and an M5 liquidity sweep or breakout/retest trigger; it does **not** call the separate `analyze_plan_a_setup`, `analyze_plan_b_setup`, or `analyze_plan_c_setup` wrappers in `friday2_plans.py`. Consequently:
+- The four trigger-kind rows above describe the generic core setup's sweep and break/retest triggers.
+- They cannot be attributed as measured Plan A or Plan B wrapper performance without a verified one-to-one code-path mapping.
+- Plan C is **NOT INCLUDED / NOT BACKTESTED** by this 2026 historical backtest path. Its session-range rejection logic and Plan C-specific MTF/risk wrapper were not exercised by these 547 closed-trade results.
+- Therefore no conclusion about Plan C profitability, Plan C loss rate, or Plan C relative performance can be drawn from this artifact.
+
+A separate plan-specific historical replay harness, with explicit per-plan candidate provenance and tests proving each plan wrapper is invoked, is required before reporting A/B/C comparative performance. No plan activation or parameter was changed.
