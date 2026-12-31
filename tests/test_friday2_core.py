@@ -96,6 +96,22 @@ class Friday2CoreTests(unittest.TestCase):
         result = risk_gate("BUY", 2000, 1990, 2015, 5, target2_rr=float("nan"))
         self.assertEqual(result.status, "SKIP")
 
+    def test_risk_gate_rejects_boolean_numeric_inputs(self):
+        for field in ("entry", "stop", "target1", "atr_value",
+                      "max_stop_points", "target2_rr"):
+            values = {
+                "entry": 2000, "stop": 1990, "target1": 2015,
+                "atr_value": 5, "max_stop_points": 11, "target2_rr": 2.0,
+            }
+            values[field] = True
+            with self.subTest(field=field):
+                result = risk_gate(
+                    "BUY", values["entry"], values["stop"], values["target1"],
+                    values["atr_value"], max_stop_points=values["max_stop_points"],
+                    target2_rr=values["target2_rr"],
+                )
+                self.assertEqual(result.status, "SKIP")
+
     def test_risk_gate_rejects_stop_over_hard_cap(self):
         result = risk_gate("BUY", 2000, 1988, 2020, 5)
         self.assertEqual(result.status, "SKIP")
