@@ -8,13 +8,13 @@
     "time": "2026-12-30T20:16:26.033747+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 8:31 AM (Muscat)",
-    "live_price": 3573.88,
-    "atr": 10.33,
+    "updated_at": "31 Dec 2026 8:46 AM (Muscat)",
+    "live_price": 3574.15,
+    "atr": 9.57,
     "regime": "CHAOS_SHIELD",
     "direction": "NO TRADE",
     "score": 5,
-    "reason": "Extreme Volatility Spike (ATR 10.33) \u2014 SL hunt se bachao",
+    "reason": "Extreme Volatility Spike (ATR 9.57) \u2014 SL hunt se bachao",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 2,
     "htf_bear": 1,
