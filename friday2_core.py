@@ -210,6 +210,11 @@ def structure_snapshot(candles: list[Candle], timeframe: str, atr_value: Optiona
         "eql": equal_levels(lows, tolerance),
         "fvg": [asdict(z) for z in detect_fvg(candles, timeframe)[-12:]],
         "supply_demand": [asdict(z) for z in detect_supply_demand_zones(candles, timeframe, atr_value)[-12:]],
+        "zone_reactions": classify_zone_reactions(
+            candles,
+            (detect_supply_demand_zones(candles, timeframe, atr_value)
+             + detect_order_blocks(candles, timeframe, atr_value))[-24:],
+        ),
         "order_blocks": [asdict(z) for z in detect_order_blocks(candles, timeframe, atr_value)[-12:]],
         "liquidity_sweeps": detect_liquidity_sweeps(candles, tolerance)[-12:],
         "breakout_retests": detect_breakout_retests(candles, tolerance)[-8:],
@@ -251,6 +256,61 @@ def detect_supply_demand_zones(candles: list[Candle], timeframe: str,
                 zone.touches += 1
         zones.append(zone)
     return sorted(zones, key=lambda z: z.formed_at)
+
+
+
+def classify_zone_reactions(candles: list[Candle], zones: list[Zone]) -> list[dict]:
+    """Classify confirmed candle reactions to automatically detected zones.
+
+    A demand/BULL_OB reaction requires a zone touch, bullish candle body, and
+    close above the zone. A supply/BEAR_OB reaction requires the inverse.
+    Touches without that close confirmation are not promoted to a reaction.
+    """
+    reactions = []
+    for zone in zones:
+        if zone.invalidated:
+            reactions.append({
+                "kind": zone.kind, "low": zone.low, "high": zone.high,
+                "timeframe": zone.timeframe, "formed_at": zone.formed_at,
+                "status": "INVALIDATED", "reaction_time": None,
+            })
+            continue
+        formed_index = next(
+            (i for i, candle in enumerate(candles) if candle.time == zone.formed_at),
+            None,
+        )
+        if formed_index is None:
+            reactions.append({
+                "kind": zone.kind, "low": zone.low, "high": zone.high,
+                "timeframe": zone.timeframe, "formed_at": zone.formed_at,
+                "status": "FORMATION_NOT_FOUND", "reaction_time": None,
+            })
+            continue
+        later = candles[formed_index + 1:]
+        touched = False
+        confirmed = None
+        for candle in later:
+            overlaps = candle.low <= zone.high and candle.high >= zone.low
+            if not overlaps:
+                continue
+            touched = True
+            if (zone.kind in ("DEMAND", "BULL_OB")
+                    and candle.close > zone.high and candle.close > candle.open):
+                confirmed = ("BULLISH_REJECTION", candle.time)
+                break
+            if (zone.kind in ("SUPPLY", "BEAR_OB")
+                    and candle.close < zone.low and candle.close < candle.open):
+                confirmed = ("BEARISH_REJECTION", candle.time)
+                break
+        status, reaction_time = confirmed if confirmed else (
+            ("TOUCHED_NO_CONFIRMATION", None) if touched else ("NOT_TESTED", None)
+        )
+        reactions.append({
+            "kind": zone.kind, "low": zone.low, "high": zone.high,
+            "timeframe": zone.timeframe, "formed_at": zone.formed_at,
+            "status": status, "reaction_time": reaction_time,
+        })
+    return reactions
 
 
 def detect_order_blocks(candles: list[Candle], timeframe: str,
