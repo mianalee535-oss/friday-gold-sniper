@@ -254,3 +254,14 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - Corrected quarterly data run is pending; earlier fold metrics are preliminary until the corrected report is available.
 
 **Limitations remain:** The data is Dukascopy BID-only; provider calendar/session interpretation is NOT_ASSESSED; historical news/session context and broker BID/ASK, costs and fills are unavailable or unattested. Small quarter samples are inconclusive. `live_trading_approved=false`.
+
+
+## 14. Replay timeline as-of index optimization — 2026-12-31
+
+- Optimized `replay_decision_timeline()` to validate each timeframe's chronology/OHLC once, retain the validated UTC timestamp index, and use binary-search cutoffs for each M5 decision.
+- The per-decision cutoff remains unchanged: only a candle whose full interval has closed at or before the decision time is exposed to detectors. Public one-off `closed_candles_as_of()` validation remains strict.
+- Added a test that counts validation calls and proves each supplied timeframe is validated once for the complete timeline.
+- Core CI on commit `901349acc2ae9810a134f52d7bbca6b7a2abb475`: **270 tests passed**; push and PR core-test runs succeeded.
+- This is a performance-only replay harness optimization; it does not change strategy thresholds or authorize live trading. The bounded integrated replay workflow using this optimized path is still running.
+
+**Boundary:** Runtime completion and fail-closed behavior must be verified on the actual historical workflow artifact. `live_trading_approved=false`.
