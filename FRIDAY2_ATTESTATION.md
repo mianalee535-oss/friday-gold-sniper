@@ -119,7 +119,7 @@ The following values are present in code but no authoritative source can establi
 | Trap lookback / retest window | 40 / 20 candles by default | NOT ATTESTED |
 | CHAOS_SHIELD baseline/watch | 20 / 3 candles | NOT ATTESTED |
 | CHAOS spike / expansion / gap multiples | 3.0x / 2.5x / 1.5x | NOT ATTESTED |
-| Plan C Asian range time and range bounds | 08:00–12:00 Muscat; inspect exact configured min/max in source | NOT ATTESTED until session definition and thresholds are sourced and validated |
+| Plan C Asian range time and range bounds | 08:00–12:00 Asia/Muscat; 0.30-point edge tolerance; 1.0–20.0-point range width; 48 contiguous M5 candles | NOT ATTESTED; these are code constants, not proof of a market-session definition or optimal thresholds |
 | Plan A liquidity lookback | Rolling 60 M5 candles | NOT ATTESTED |
 | Plan B max retest period | 20 M5 candles | NOT ATTESTED |
 
@@ -131,4 +131,15 @@ The following values are present in code but no authoritative source can establi
 - H4 is informational, and no score threshold/priority model is attested. No signal score may be treated as calibrated confidence.
 
 **Decision:** Keep all strategy candidates in development/read-only status. The formula-level True Range and EMA recurrence can be documented as mathematical definitions, but all strategy periods, tolerances, pattern rules, stop/target limits and CHAOS/trap thresholds remain unapproved for production until empirical validation is complete.
+
+
+
+### Additional structural implementation checks
+
+- `swing_points(left=2,right=2)` confirms a pivot only after two candles to its right. This is a causal confirmation rule, but the two-bar pivot width is a strategy parameter and is NOT ATTESTED.
+- `equal_levels()` uses an ATR-derived tolerance (0.15 ATR with 0.01 floor), averages paired levels, rounds to 2 decimals and merges nearby clusters using half-tolerance. The algorithm is deterministic; the tolerance, rounding precision and clustering method are NOT ATTESTED against broker tick size or XAUUSD quote precision.
+- Supply/demand zone boundaries use pivot wick/body edges and close-through invalidation. These are explicit local definitions, not externally certified universal zone rules.
+- Order blocks use the last opposite-colour candle in a five-candle search before a 1.2-ATR structure-breaking impulse. This is a local heuristic; both search depth and impulse threshold are NOT ATTESTED.
+- Plan C labels 08:00–12:00 Asia/Muscat as its range window. No evidence currently establishes that this is the correct or advantageous session definition for the intended XAUUSD strategy. Treat the timezone conversion mechanics as software behavior only, not market-session attestation.
+- The current EMA function is seeded with the arithmetic mean of the first period values, then uses the conventional (2/(n+1)) recurrence. Formula-level consistency does not attest that EMA20 is a useful filter on M5/M15/H1/H4.
 
