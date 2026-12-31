@@ -348,6 +348,18 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result["status"], "VALID")
         self.assertIn("signal_id", result)
 
+    def test_signal_lifecycle_rejects_boolean_and_string_price_levels(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        base = {"symbol": "XAUUSD", "timeframe": "M15", "direction": "BUY",
+                "entry": 2000, "stop": 1990, "target1": 2015,
+                "candle_time": "2026-01-01T12:00:00Z"}
+        for field in ("entry", "stop", "target1"):
+            for invalid in (True, "2000"):
+                signal = dict(base)
+                signal[field] = invalid
+                with self.subTest(field=field, invalid=invalid):
+                    self.assertEqual(signal_lifecycle(signal, now)["status"], "REJECTED")
+
     def test_signal_lifecycle_rejects_duplicate(self):
         now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
         signal = {"symbol": "XAUUSD", "timeframe": "M15", "direction": "BUY",
