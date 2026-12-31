@@ -93,6 +93,21 @@ class ExitSimulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid OHLC"):
             simulate_exit_path(signal(), [malformed])
 
+    def test_rejects_non_positive_signal_levels(self):
+        bad = dict(signal(), entry=-2000.0, stop=-2010.0,
+                   target1=-1985.0, target2=-1980.0)
+        with self.assertRaisesRegex(ValueError, "strictly positive"):
+            simulate_exit_path(bad, [])
+
+    def test_invalid_ohlc_after_a_gap_is_not_hidden_by_gap_status(self):
+        malformed = Candle((START + timedelta(minutes=15)).isoformat(),
+                           2000.0, 1990.0, 1980.0, 2001.0)
+        with self.assertRaisesRegex(ValueError, "invalid OHLC"):
+            simulate_exit_path(signal(), [
+                bar(10, 2025, 1995),
+                malformed,
+            ])
+
     def test_marks_execution_model_as_not_broker_execution(self):
         out = simulate_exit_path(signal(), [])
         self.assertEqual(out["execution_model"],
