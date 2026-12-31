@@ -67,6 +67,12 @@ def analyze_tick_spreads(payload, date_from: date | None = None,
         "tick_count": len(spreads),
         "first_tick_utc": datetime.fromtimestamp(first_timestamp / 1000, tz=timezone.utc).isoformat(),
         "last_tick_utc": datetime.fromtimestamp(last_timestamp / 1000, tz=timezone.utc).isoformat(),
+        "observed_span_seconds": round((last_timestamp - first_timestamp) / 1000, 3),
+        "observed_utc_dates": sorted({
+            datetime.fromtimestamp(int(row["timestamp"]) / 1000, tz=timezone.utc).date().isoformat()
+            for row in payload
+        }),
+        "time_window_coverage": "OBSERVED_SPAN_ONLY_NOT_SESSION_ATTESTED",
         "spread_price_points": {
             "mean": round(sum(spreads) / len(spreads), 6),
             "median": round(_quantile(spreads, 0.50), 6),
