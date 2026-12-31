@@ -626,3 +626,18 @@ Archive coverage metadata reports gap counts M5=52, M15=52, H1=4, H4=3. The gaps
 **CI and recurring error:** Core push run [52986942503](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52986942503) completed SUCCESS with 330 Python unit tests passing. Its log still contains the unexplained post-test JSON diagnostic `CalledProcessError: Command '['npx']' returned non-zero exit status 1.`; the core workflow itself has no npx command and the source process remains **UNRESOLVED**. Do not claim this diagnostic is fixed.
 
 **Decision:** The plan-separated CLI has now completed real archive-based bounded samples and produced auditable artifacts. This is not full-year Plan A/B/C evaluation, not proof of a durable edge, and not live approval. The seven-day follow-up remains pending. Keep `main`, production `sniper.py`, and PR #1 unchanged/unmerged pending review.
+
+
+## 30. Exclusive end-boundary enforcement for plan exit paths — 2026-12-31
+
+A second boundary review found that `run_plan_performance_replay()` filtered future M5 exit candles with `candle_close <= end`, while candidate decision windows use an exclusive end. This allowed an M5 candle whose close was exactly equal to the sample end to contribute to an exit result. The filter is now strict (`candle_close < end`) so the exit path respects the same exclusive end boundary as candidate selection.
+
+- Code commit: `f6eeb330a3ff92954d6595d463733dcc78568da8`.
+- Regression test commit: `84aaf508eba553ae05558d3968eba58421a7f7f6`.
+- First test run exposed an incorrect test expectation: the simulator reports an incomplete remaining horizon as `OPEN`, not `UNAVAILABLE`. This was corrected in commit `4e716089f14b1174e0d1454d4b58155430b477da`.
+- Core push run [52989519271](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52989519271) completed **SUCCESS**, with **331 Python tests passed**. The boundary regression is therefore verified at that commit.
+- The recurring post-test diagnostic `CalledProcessError: Command '['npx']' returned non-zero exit status 1.` remains present in the log even though the core job concludes SUCCESS. The core workflow has no npx invocation; its source remains **UNRESOLVED**.
+
+PR #1 description was refreshed to reflect the actual Plan C and plan-separated replay implementation, the current validation limitations, pending seven-day replay, and live-trading restrictions. PR remains OPEN and UNMERGED. No change was made to `main` or production `sniper.py`.
+
+The seven-day historical run remains pending; its Plan A/B/C output and artifact are not yet verified. No live approval is granted. News coverage, Plan C session-time attestation, authoritative Dukascopy session interpretation, broker execution/cost contract, and full-year plan performance remain outstanding.
