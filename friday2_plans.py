@@ -78,7 +78,8 @@ def detect_plan_c(candles: list[Candle],
                   timezone_name: str = "Asia/Muscat",
                   edge_tolerance: float = 0.30,
                   min_range_points: float = 1.0,
-                  max_range_points: float = 20.0) -> dict:
+                  max_range_points: float = 20.0,
+                  expected_interval_minutes: Optional[int] = None) -> dict:
     """Detect a closed-candle rejection from the completed Asian session range.
 
     The range is built from candles whose local start times fall in
@@ -121,6 +122,22 @@ def detect_plan_c(candles: list[Candle],
             session_rows.append(candle)
     if len(session_rows) < 4:
         return {"status": "WAIT", "plan": "C", "reason": "At least four closed candles are required inside the Asian range"}
+    if expected_interval_minutes is not None:
+        if (not isinstance(expected_interval_minutes, int)
+                or isinstance(expected_interval_minutes, bool)
+                or expected_interval_minutes <= 0
+                or (4 * 60) % expected_interval_minutes != 0):
+            return {"status": "WAIT", "plan": "C", "reason": "Invalid expected candle interval"}
+        expected_count = (4 * 60) // expected_interval_minutes
+        if len(session_rows) != expected_count:
+            return {"status": "WAIT", "plan": "C",
+                    "reason": "Asian range candle count is incomplete",
+                    "expected_candles": expected_count, "actual_candles": len(session_rows)}
+        stamps = [datetime.fromisoformat(c.time.replace("Z", "+00:00")) for c in session_rows]
+        step_seconds = expected_interval_minutes * 60
+        if any((right - left).total_seconds() != step_seconds
+               for left, right in zip(stamps, stamps[1:])):
+            return {"status": "WAIT", "plan": "C", "reason": "Gap or irregular interval inside Asian range"}
     range_high = max(c.high for c in session_rows)
     range_low = min(c.low for c in session_rows)
     width = range_high - range_low
