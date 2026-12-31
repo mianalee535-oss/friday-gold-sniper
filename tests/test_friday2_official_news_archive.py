@@ -77,7 +77,15 @@ class OfficialNewsArchiveTests(unittest.TestCase):
             body = b"%PDF-1.7 fake" if kind == "pdf" else b"<!doctype html><html><title>Schedule</title></html>"
             ctype = "application/pdf" if kind == "pdf" else "text/html"
             return FakeResponse(body, ctype, request.full_url)
-        with tempfile.TemporaryDirectory() as tmp:
+        omb_fixture = [{
+            "source_id": "omb_pfei_2027", "source_url": SOURCES["omb_pfei_2027"]["url"],
+            "title": "Employment Situation", "date": "2027-01-08",
+            "local_time": None, "timezone": None, "timestamp": None,
+            "time_basis": "SOURCE_LOCAL_TIMEZONE_UNSPECIFIED",
+        }]
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "friday2_omb_pfei.parse_omb_pfei_pdf", return_value=omb_fixture
+        ):
             manifest = archive_sources(tmp, opener=opener, fetched_at=self.now)
             self.assertEqual(manifest["status"], "COMPLETE_SNAPSHOT")
             self.assertEqual(manifest["archived_count"], len(SOURCES))
@@ -88,13 +96,18 @@ class OfficialNewsArchiveTests(unittest.TestCase):
                              "EXTRACTED_LIMITED_FIELDS")
             self.assertEqual(manifest["additional_event_extractions"]["census_schedule_2027"]["status"],
                              "EXTRACTED_LIMITED_FIELDS")
+            self.assertEqual(manifest["additional_event_extractions"]["omb_pfei_2027"]["status"],
+                             "EXTRACTED_LIMITED_FIELDS")
             self.assertEqual(manifest["event_reconciliation"]["status"],
                              "RECONCILED_AVAILABLE_SOURCES")
-            self.assertEqual(manifest["event_reconciliation"]["event_count"], 3)
+            self.assertEqual(manifest["event_reconciliation"]["source_count"], 4)
+            self.assertEqual(manifest["event_reconciliation"]["event_count"], 4)
             root = Path(tmp) / "20261231T120000Z"
             saved = json.loads((root / "manifest.json").read_text())
             self.assertEqual(len(saved["sources"]), len(SOURCES))
             events = json.loads((root / "bls_events.json").read_text())
+            omb_events = json.loads((root / "omb_events.json").read_text())
+            self.assertEqual(omb_events["events"][0]["source_id"], "omb_pfei_2027")
             self.assertEqual(events["events"][0]["title"], "Employment Situation")
             self.assertEqual(events["source_sha256"], next(
                 row["sha256"] for row in saved["sources"]
