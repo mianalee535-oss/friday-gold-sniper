@@ -101,3 +101,57 @@ def audit_candle_coverage(candles_by_timeframe: dict[str, list[Candle]]) -> dict
             "session_interpretation": "NOT_ASSESSED: provider session calendar is required",
         }
     return report
+
+
+def replay_decision_timeline(
+    candles_by_timeframe: dict[str, list[Candle]],
+    evaluator,
+    start_time: datetime | None = None,
+    end_time: datetime | None = None,
+) -> list[dict]:
+    """Replay one decision per closed M5 candle using only as-of timeframe data.
+
+    evaluator(decision_time, closed_by_timeframe) must be a deterministic,
+    side-effect-free callable returning a dict. It is responsible for running
+    the strategy detectors and downstream gates. This harness never fetches
+    external data, writes state, sends alerts, or places orders.
+    """
+    if not isinstance(candles_by_timeframe, dict) or "M5" not in candles_by_timeframe:
+        raise ValueError("M5 candles are required")
+    if not callable(evaluator):
+        raise ValueError("evaluator must be callable")
+    for timeframe, rows in candles_by_timeframe.items():
+        _validated_times(rows, timeframe)
+    m5 = candles_by_timeframe["M5"]
+    m5_stamps = _validated_times(m5, "M5")
+    if start_time is not None and (not isinstance(start_time, datetime)
+                                   or start_time.tzinfo is None or start_time.utcoffset() is None):
+        raise ValueError("start_time must be timezone-aware")
+    if end_time is not None and (not isinstance(end_time, datetime)
+                                 or end_time.tzinfo is None or end_time.utcoffset() is None):
+        raise ValueError("end_time must be timezone-aware")
+    start_utc = start_time.astimezone(timezone.utc) if start_time else None
+    end_utc = end_time.astimezone(timezone.utc) if end_time else None
+    if start_utc and end_utc and start_utc > end_utc:
+        raise ValueError("start_time must not be after end_time")
+
+    decisions = []
+    for stamp in m5_stamps:
+        decision_time = stamp + timedelta(minutes=INTERVAL_MINUTES["M5"])
+        if start_utc and decision_time < start_utc:
+            continue
+        if end_utc and decision_time > end_utc:
+            continue
+        as_of = {
+            timeframe: closed_candles_as_of(rows, timeframe, decision_time)
+            for timeframe, rows in candles_by_timeframe.items()
+        }
+        result = evaluator(decision_time, as_of)
+        if not isinstance(result, dict):
+            raise ValueError("evaluator must return a dict for every decision")
+        decisions.append({
+            "decision_time": decision_time.isoformat(),
+            "available_candles": {tf: len(rows) for tf, rows in as_of.items()},
+            "result": result,
+        })
+    return decisions
