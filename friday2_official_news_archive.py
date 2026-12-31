@@ -51,9 +51,15 @@ MAX_SOURCE_BYTES = 8_000_000
 DEFAULT_TIMEOUT_SECONDS = 20
 
 
-def _safe_content_type(value: str) -> bool:
+def _safe_content_type(value: str, kind: str) -> bool:
     value = (value or "").lower()
-    return "text/html" in value or "application/pdf" in value
+    if kind == "html":
+        return "text/html" in value
+    if kind == "pdf":
+        return "application/pdf" in value
+    if kind == "ical":
+        return "text/calendar" in value or "application/octet-stream" in value
+    return False
 
 
 def fetch_source(name: str, spec: dict, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
@@ -80,7 +86,7 @@ def fetch_source(name: str, spec: dict, timeout_seconds: float = DEFAULT_TIMEOUT
             raise ValueError("Invalid source fetch timeout")
         request = urllib.request.Request(
             spec["url"],
-            headers={"Accept": "text/html,application/pdf", "User-Agent": "FRIDAY2-source-audit/1.0"},
+            headers={"Accept": "text/html,application/pdf,text/calendar", "User-Agent": "FRIDAY2-source-audit/1.0"},
         )
         open_url = opener or urllib.request.urlopen
         with open_url(request, timeout=timeout_seconds) as response:
@@ -93,20 +99,21 @@ def fetch_source(name: str, spec: dict, timeout_seconds: float = DEFAULT_TIMEOUT
                 raise ValueError("Source redirected outside its allowlisted HTTPS host")
             headers = response.headers
             content_type = headers.get("Content-Type", "")
-            if not _safe_content_type(content_type):
+            if not _safe_content_type(content_type, spec["kind"]):
                 raise ValueError("Unexpected source content type")
             body = response.read(MAX_SOURCE_BYTES + 1)
             if len(body) > MAX_SOURCE_BYTES:
                 raise ValueError("Source exceeds maximum archive size")
             if not body:
                 raise ValueError("Source returned an empty body")
-            expected = b"%PDF-" if spec["kind"] == "pdf" else b"<!doctype html"
-            if spec["kind"] == "pdf" and not body.startswith(expected):
+            if spec["kind"] == "pdf" and not body.startswith(b"%PDF-"):
                 raise ValueError("PDF signature validation failed")
             if spec["kind"] == "html":
                 prefix = body.lstrip()[:256].lower()
                 if b"<html" not in prefix and b"<!doctype html" not in prefix:
                     raise ValueError("HTML document signature validation failed")
+            if spec["kind"] == "ical" and b"BEGIN:VCALENDAR" not in body[:512].upper():
+                raise ValueError("iCalendar signature validation failed")
             row.update({
                 "status": "ARCHIVED",
                 "sha256": hashlib.sha256(body).hexdigest(),
@@ -132,7 +139,8 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
     for name, spec in SOURCES.items():
         row, body = fetch_source(name, spec, timeout_seconds, opener, now)
         if body is not None:
-            (target / f"{name}.{'pdf' if spec['kind'] == 'pdf' else 'html'}").write_bytes(body)
+            suffix = {"pdf": "pdf", "html": "html", "ical": "ics"}[spec["kind"]]
+            (target / f"{name}.{suffix}").write_bytes(body)
         rows.append(row)
     archived = sum(row["status"] == "ARCHIVED" for row in rows)
     manifest = {
