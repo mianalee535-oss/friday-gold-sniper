@@ -73,6 +73,32 @@ class PreviewRunnerTests(unittest.TestCase):
             ".friday2_signal_history.json", "0123456789abcdef"
         )
 
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch("friday2_preview.load_state", return_value={"seen_signals": []})
+    @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
+    @patch("friday2_preview.analyze_twelvedata_payloads",
+           return_value={"status": "WAIT", "reason": "No baseline setup"})
+    @patch("friday2_preview.analyze_plan_a_setup",
+           return_value={"status": "CANDIDATE", "signal_id": "aaaaaaaaaaaaaaaa"})
+    @patch("friday2_preview.analyze_plan_b_setup",
+           return_value={"status": "CANDIDATE", "signal_id": "bbbbbbbbbbbbbbbb"})
+    @patch("friday2_preview.record_signal",
+           side_effect=lambda path, signal_id: {
+               "status": "RECORDED", "signal_id": signal_id
+           })
+    def test_plan_a_and_b_candidates_are_persisted(
+            self, record, plan_b, plan_a, analyze, fetch, load):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(friday2_preview.main(), 0)
+        self.assertEqual(record.call_count, 2)
+        record.assert_any_call(".friday2_signal_history.json", "aaaaaaaaaaaaaaaa")
+        record.assert_any_call(".friday2_signal_history.json", "bbbbbbbbbbbbbbbb")
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["plan_a_analysis"]["deduplication"], "RECORDED")
+        self.assertEqual(result["plan_b_analysis"]["deduplication"], "RECORDED")
+
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", side_effect=ValueError("corrupt state"))
     def test_corrupt_state_fails_closed(self, load):
