@@ -157,13 +157,25 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         next_available_index = index + 1 + lookahead_m5
     summary = summarize_backtest_results(results)
 
+    def assess_sample(summary):
+        """Label sample size; small groups must not drive strategy changes."""
+        count = summary.get("closed_trades", 0)
+        summary["sample_size_assessment"] = (
+            "VERY_SMALL" if count < 10
+            else "SMALL" if count < 30
+            else "MODERATE" if count < 100
+            else "LARGER_BUT_NOT_CONCLUSIVE"
+        )
+        summary["minimum_trades_for_comparison"] = 30
+        return summary
+
     def grouped_performance(key):
         groups = {}
         for item in results:
             label = str(item.get(key, "UNKNOWN"))
             groups.setdefault(label, []).append(item)
         return {
-            label: summarize_backtest_results(items)
+            label: assess_sample(summarize_backtest_results(items))
             for label, items in sorted(groups.items())
         }
 
@@ -199,14 +211,15 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         month_groups.setdefault(signal_stamp.strftime("%Y-%m"), []).append(item)
         weekday_groups.setdefault(signal_stamp.strftime("%A"), []).append(item)
     performance_by_month = {
-        label: summarize_backtest_results(items)
+        label: assess_sample(summarize_backtest_results(items))
         for label, items in sorted(month_groups.items())
     }
     performance_by_weekday_utc = {
-        label: summarize_backtest_results(items)
+        label: assess_sample(summarize_backtest_results(items))
         for label, items in sorted(weekday_groups.items())
     }
 
+    assess_sample(summary)
     summary.update({
         "performance_by_trigger": grouped_performance("trigger_kind"),
         "cost_sensitivity": cost_sensitivity,
