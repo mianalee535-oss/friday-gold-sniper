@@ -20,7 +20,14 @@ class PlanPerformanceCliTests(unittest.TestCase):
         expected = {
             "summaries": {plan: {"status": "NOT_EVALUATED"} for plan in "ABC"},
             "trades": {plan: [] for plan in "ABC"},
-            "candidate_diagnostics": {plan: {} for plan in "ABC"},
+            "candidate_diagnostics": {
+                plan: {
+                    "analyzer_elapsed_seconds": 0.1,
+                    "average_analyzer_ms_per_decision": 1.0,
+                    "decision_count": 100,
+                } for plan in "ABC"
+            },
+            "candidate_replay_elapsed_seconds": 0.35,
             "live_trading_approved": False,
         }
         with patch("friday2_plan_performance_cli.run_plan_performance_replay",
@@ -41,6 +48,10 @@ class PlanPerformanceCliTests(unittest.TestCase):
         self.assertFalse(report["full_year_evaluation"])
         self.assertFalse(report["live_trading_approved"])
         self.assertFalse(report["costs_modelled"])
+        self.assertEqual(report["folds"][0]["candidate_replay_elapsed_seconds"], 0.35)
+        self.assertEqual(
+            report["folds"][0]["candidate_analyzer_timing"]["B"]["decision_count"], 100
+        )
 
     def test_missing_or_unattested_plan_timeframe_provenance_fails_closed(self):
         bad = {"provenance": dict(PROVENANCE["provenance"])}
