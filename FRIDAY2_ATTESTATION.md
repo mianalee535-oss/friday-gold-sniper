@@ -862,3 +862,11 @@ A focused CLI test verifies that the replay timing fields are preserved in each 
 The history workflow was automatically triggered by the replay CLI change: [run 52996115268](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996115268). At the time of this entry it was downloading the four-timeframe Dukascopy archive; no Plan A/B/C timings or artifact are available yet. When it completes, inspect the artifact and record the actual per-fold timing values. This run is the first expected timing capture after the timing export change, but the exact checked-out commit must be confirmed from the run metadata before attributing it to the current code head.
 
 No end-to-end speedup is claimed until comparable runs on identified code heads and equivalent data windows are available. No arbitrary lookback cap or strategy-semantic change has been introduced. Live trading remains **NOT APPROVED**.
+
+
+
+## 46. Timing telemetry CI verification — 2026-12-31
+
+The timing-export implementation and its focused test are now verified on both CI event types. Core push run [52996119892](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996119892) completed **SUCCESS** with **347 tests passed**. Matching PR run [52996122941](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996122941) also completed **SUCCESS** with **347 tests passed**. The documentation update at head `2e7c557ff689fd45a54b4c1fcd46580e8a8ea196` then passed core push run [52996208779](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996208779) and PR run [52996218492](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996218492), each with **347 tests passed**. None of these four inspected logs contained the prior npx diagnostic; its earlier source remains unidentified.
+
+The new historical workflow [52996115268](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996115268) remains in its Dukascopy download step at the time of this update. It has not yet reached plan replay or artifact upload, so no timing output is claimed. Once the run completes, the uploaded per-fold telemetry must be inspected and tied to its exact checked-out code SHA. No speedup or strategy-edge claim is made. Live trading remains **NOT APPROVED**.
