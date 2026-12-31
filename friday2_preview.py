@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import subprocess
 
 from friday2_duka_live import fetch_dukascopy_payloads
-from friday2_core import analyze_twelvedata_payloads
+from friday2_core import analyze_twelvedata_payloads, parse_closed_candles
 from friday2_state import load_state, record_signal
 
 
@@ -21,9 +21,25 @@ def main() -> int:
         state = load_state(state_path)
         seen_ids = [item["signal_id"] for item in state["seen_signals"]]
         raw = fetch_dukascopy_payloads()
+        scan_time = datetime.now(timezone.utc)
         result = analyze_twelvedata_payloads(
-            raw, datetime.now(timezone.utc), seen_signal_ids=seen_ids
+            raw, scan_time, seen_signal_ids=seen_ids
         )
+        # Compact data-health telemetry distinguishes a genuine WAIT from
+        # stale or empty provider data in every uploaded scan artifact.
+        intervals = {"M5": 5, "M15": 15, "H1": 60}
+        result["market_data"] = {
+            timeframe: {
+                "raw_candles": len(raw[timeframe]),
+                "closed_candles": len(parse_closed_candles(
+                    raw[timeframe], scan_time, minutes
+                )),
+                "latest_provider_candle": (
+                    raw[timeframe][0].get("datetime") if raw[timeframe] else None
+                ),
+            }
+            for timeframe, minutes in intervals.items()
+        }
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
                 state_path, result["signal_id"]
