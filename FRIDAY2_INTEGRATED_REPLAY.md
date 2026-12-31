@@ -197,3 +197,10 @@ The report includes each fold's candidate/tested/closed/open counts, win rate, e
 The historical timeline now validates each timeframe once and reuses its strictly chronological UTC timestamp index for binary-search as-of slicing at every M5 decision. This avoids revalidating the entire annual archive on every decision while preserving the same full-candle-close cutoff. Future bars remain unavailable to detector histories; they are only passed to the separate exit evaluator after a signal is frozen.
 
 A regression test confirms one validation pass per supplied timeframe across a complete timeline. Core CI passed **270 tests** on commit `901349acc2ae9810a134f52d7bbca6b7a2abb475` (push and PR). This is a replay-harness performance optimization, not a strategy or execution change. Actual bounded integrated replay runtime and artifact verification remain pending.
+
+
+## 18. Live-fetch-sized integrated replay history
+
+The checked-in read-only fetch adapter requests up to 180 M5, 180 M15, 120 H1 and 120 H4 provider rows. The integrated replay engine caps already-as-of detector inputs to those operational limits, and the timeline supports the same explicit per-timeframe caps to avoid copying the entire growing historical prefix at every M5 decision. This is input-size parity with the live fetch configuration, not an attested strategy lookback or a calibrated threshold. Because historical archives contain closed candles, exact counts may be below the provider's requested raw-row maximum.
+
+Tests cover cap application, invalid cap maps and the engine's as-of input windows. Core CI passed **274 tests** on commit `3cf641c77d26012ae3adb89042ca7385abbd3842` (push and PR). The real integrated diagnostic workflow is still pending; no performance or live-readiness claim follows.
