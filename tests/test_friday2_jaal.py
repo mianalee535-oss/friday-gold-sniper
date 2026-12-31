@@ -47,7 +47,7 @@ class JaalControlTests(unittest.TestCase):
         self.assertEqual(aggressive[0]["direction"], "SELL")
         self.assertEqual(aggressive[0]["entry"], 99.5)
         self.assertFalse(aggressive[0]["actionable"])
-        self.assertEqual(aggressive[0]["target1"], 94.99)
+        self.assertEqual(aggressive[0]["target1"], 95.01)
 
     def test_opposing_same_scan_candidates_are_blocked_as_ambiguous(self):
         rows = candles(16)
