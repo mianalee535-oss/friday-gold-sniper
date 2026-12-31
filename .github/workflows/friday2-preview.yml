@@ -8,6 +8,7 @@ on:
       - "friday2_core.py"
       - "friday2_preview.py"
       - "friday2_duka_live.py"
+      - "friday2_duka_live.mjs"
       - "friday2_state.py"
       - ".github/workflows/friday2-preview.yml"
 
@@ -33,6 +34,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Install free Dukascopy data client
+        run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
 
       - name: Set up Python
         uses: actions/setup-python@v5
