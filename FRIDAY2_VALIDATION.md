@@ -13,11 +13,11 @@
 
 ## Completed samples
 
-| UTC window (end exclusive) | M5 / M15 / H1 candles | Candidates | Closed | Wins | Losses | Win rate | Expectancy | Total R | Max drawdown |
+| UTC window (end exclusive) | M5 / M15 / H1 candles | Candidates | Closed | Wins | Losses | Win rate | Expectancy | Total R | Max drawdown | Actions run |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2026-04-01 to 2026-07-01 | 21,660 / 7,220 / 2,184 | 138 | 138 | 62 | 76 | 44.93% | +0.1757R | +24.2400R | 8.7423R |
-| 2026-07-01 to 2026-10-01 | 22,236 / 7,412 / 2,205 | 149 | 146 | 58 | 88 | 39.73% | -0.0071R | -1.0347R | 13.6377R |
-| 2026-10-01 to 2026-12-31 | 21,738 / 7,246 / 2,157 | 157 | 157 | 58 | 99 | 36.94% | -0.0658R | -10.3364R | 24.3608R |
+| 2026-04-01 to 2026-07-01 | 21,660 / 7,220 / 2,184 | 138 | 138 | 62 | 76 | 44.93% | +0.1757R | +24.2400R | 8.7423R | `52895388777` |
+| 2026-07-01 to 2026-10-01 | 22,236 / 7,412 / 2,205 | 149 | 146 | 58 | 88 | 39.73% | -0.0071R | -1.0347R | 13.6377R | `52895155542` |
+| 2026-10-01 to 2026-12-31 | 21,738 / 7,246 / 2,157 | 157 | 157 | 58 | 99 | 36.94% | -0.0658R | -10.3364R | 24.3608R | `52895013228` |
 
 The July-September sample has 3 OPEN/unresolved trades. The other samples have none.
 
