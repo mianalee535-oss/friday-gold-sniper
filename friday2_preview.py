@@ -65,6 +65,14 @@ def main() -> int:
             result["deduplication"] = record_signal(
                 state_path, result["signal_id"]
             )["status"]
+        # A zero-candle response is a market-data availability failure, not
+        # a valid "no setup" decision. Fail the workflow so it cannot appear
+        # healthy while the provider supplies no usable closed candles.
+        if (result.get("status") == "WAIT"
+                and str(result.get("reason", "")).startswith("Only 0 closed ")):
+            result["status"] = "DATA_UNAVAILABLE"
+            print(json.dumps(result, indent=2, default=str))
+            return 1
         print(json.dumps(result, indent=2, default=str))
         # WAIT/DUPLICATE/EXPIRED are normal scan outcomes, not runner failures.
         return 0 if result.get("status") in {
