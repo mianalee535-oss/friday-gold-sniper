@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from friday2_core import Candle, equal_levels, swing_points
+from friday2_core import Candle, Zone, equal_levels, swing_points
 
 # Internal marker used only after the replay adapter validates complete archives.
 _REPLAY_VALIDATION_TOKEN = object()
@@ -331,6 +331,84 @@ def detect_plan_a(candles: list[Candle], atr_value: float,
     }
 
 
+def _nearest_plan_a_opposing_zone(candles: list[Candle], timeframe: str,
+                                    atr_value: float, direction: str):
+    """Return only the nearest valid opposing zone using suffix invalidation indexes.
+
+    This is equivalent to building every demand/supply and order-block Zone and
+    then selecting the nearest valid opposing one, but avoids rescanning every
+    zone's entire post-confirmation candle tail on each replay decision.
+    Touch counts are intentionally omitted because Plan A's risk gate does not
+    consume them.
+    """
+    if atr_value <= 0 or direction not in ("BUY", "SELL"):
+        return None
+    count = len(candles)
+    suffix_max_close = [0.0] * (count + 1)
+    suffix_min_close = [float("inf")] * (count + 1)
+    for i in range(count - 1, -1, -1):
+        close = candles[i].close
+        suffix_max_close[i] = max(close, suffix_max_close[i + 1])
+        suffix_min_close[i] = min(close, suffix_min_close[i + 1])
+
+    candidates = []
+    highs, lows = swing_points(candles)
+    if direction == "BUY":
+        for index, _ in highs:
+            pivot = candles[index]
+            low, high = round(min(pivot.open, pivot.close), 2), round(pivot.high, 2)
+            confirmed_index = index + 2
+            if suffix_max_close[confirmed_index + 1] <= high and low > 0:
+                if low > 0:
+                    candidates.append(Zone("SUPPLY", low, high, timeframe, pivot.time,
+                                           confirmed_at=candles[confirmed_index].time))
+        wanted_ob = "BEAR_OB"
+    else:
+        for index, _ in lows:
+            pivot = candles[index]
+            low, high = round(pivot.low, 2), round(max(pivot.open, pivot.close), 2)
+            confirmed_index = index + 2
+            if suffix_min_close[confirmed_index + 1] >= low:
+                candidates.append(Zone("DEMAND", low, high, timeframe, pivot.time,
+                                       confirmed_at=candles[confirmed_index].time))
+        wanted_ob = "BULL_OB"
+
+    search_back = 5
+    impulse_atr = 1.2
+    for i in range(search_back, count):
+        current = candles[i]
+        body = abs(current.close - current.open)
+        prior = candles[i - search_back:i]
+        if body < atr_value * impulse_atr:
+            continue
+        if (direction == "BUY" and current.close < current.open
+                and current.close < min(c.low for c in prior)):
+            kind = "BEAR_OB"
+            origin = next((c for c in reversed(prior) if c.close > c.open), None)
+        elif (direction == "SELL" and current.close > current.open
+              and current.close > max(c.high for c in prior)):
+            kind = "BULL_OB"
+            origin = next((c for c in reversed(prior) if c.close < c.open), None)
+        else:
+            continue
+        if kind != wanted_ob or origin is None:
+            continue
+        low, high = sorted((origin.open, origin.close))
+        low, high = round(low, 2), round(high, 2)
+        later_start = i + 1
+        invalidated = (suffix_max_close[later_start] > high if kind == "BEAR_OB"
+                       else suffix_min_close[later_start] < low)
+        if not invalidated:
+            candidates.append(Zone(kind, low, high, timeframe, origin.time,
+                                   confirmed_at=current.time))
+
+    if direction == "BUY":
+        opposing = [z for z in candidates if z.low > 0]
+        return min(opposing, key=lambda z: z.low) if opposing else None
+    opposing = [z for z in candidates if z.high > 0]
+    return max(opposing, key=lambda z: z.high) if opposing else None
+
+
 def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
@@ -401,18 +479,12 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
                 "risk_points": round(risk, 3)}
 
     target1 = round(entry + risk * 1.5, 2) if direction == "BUY" else round(entry - risk * 1.5, 2)
-    if direction == "BUY":
-        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr)
-                    if z.kind == "SUPPLY" and not z.invalidated and z.low > entry]
-        opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
-                     if z.kind == "BEAR_OB" and not z.invalidated and z.low > entry]
-        nearest = min(opposing, key=lambda z: z.low) if opposing else None
-    else:
-        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr)
-                    if z.kind == "DEMAND" and not z.invalidated and z.high < entry]
-        opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
-                     if z.kind == "BULL_OB" and not z.invalidated and z.high < entry]
-        nearest = max(opposing, key=lambda z: z.high) if opposing else None
+    nearest = _nearest_plan_a_opposing_zone(m15, "M15", m15_atr, direction)
+    if nearest is not None:
+        if direction == "BUY" and nearest.low <= entry:
+            nearest = None
+        elif direction == "SELL" and nearest.high >= entry:
+            nearest = None
 
     gate = risk_gate(direction, entry, stop, target1, m5_atr,
                      opposing_zone=nearest, max_stop_points=max_stop_points)
