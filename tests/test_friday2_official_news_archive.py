@@ -100,9 +100,9 @@ class OfficialNewsArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = archive_sources(tmp, opener=opener, fetched_at=self.now)
             self.assertEqual(manifest["status"], "PARTIAL_UNAVAILABLE")
-            self.assertEqual(manifest["archived_count"], 3)
+            self.assertEqual(manifest["archived_count"], len(SOURCES) - 1)
             self.assertEqual(manifest["trading_clearance"], "NEVER_GRANTED_BY_THIS_ARCHIVE")
-            self.assertEqual(manifest["sources"][1]["status"], "UNAVAILABLE")
+            self.assertEqual(next(row for row in manifest["sources"] if row["source_id"] == "bea_schedule_2027")["status"], "UNAVAILABLE")
 
 
 if __name__ == "__main__":
