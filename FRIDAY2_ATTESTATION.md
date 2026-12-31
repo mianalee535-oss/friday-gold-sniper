@@ -697,3 +697,17 @@ Official Dukascopy documentation was reviewed for a narrow provider-platform tra
 **Attestation boundary:** These sources attest trading-hour information for Dukascopy platform/product scopes only. They do not attest the completeness, candle emission behavior, holiday gaps, timestamp/session conventions, or historical archive continuity of the separate `dukascopy-node@1.52.0` BID download pipeline. They also do not attest the user's unknown broker/account schedule. Therefore the replay archive's session interpretation remains **NOT ATTESTED**, and no missing candles may be reclassified as normal closed-market periods on this evidence alone.
 
 Plan C's current 08:00–12:00 Asia/Muscat window (04:00–08:00 UTC) lies outside the documented daily XAU/USD maintenance break in the cited Dukascopy schedules, but that fact does not establish that this is an optimal or validated “Asia session” strategy window. Plan C timing remains **NOT ATTESTED / NOT PERFORMANCE-VALIDATED**; no default was changed and no trading gate was enabled.
+
+
+## 35. Per-plan replay timing diagnostics and current verification — 2026-12-31
+
+The causal Plan A/B/C candidate replay now records total candidate-replay elapsed seconds and per-plan analyzer elapsed seconds / mean milliseconds per decision. The per-plan metric measures analyzer execution only; total replay elapsed also includes causal prefix slicing and orchestration. Timing fields are diagnostics, not strategy inputs, and do not affect candidate decisions.
+
+- Timing instrumentation: `ae2fbeaba8f4a86ed06b9670fbed90984a5c03e0`.
+- Timing-field regression assertions: `42449dedfdc4006a95c7d1d70ccfa82e05855b96`.
+- Core push run [52992094324](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992094324): **SUCCESS**, 335 Python unit tests passed.
+- Core PR run [52992100734](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992100734): **SUCCESS**, 335 Python unit tests passed.
+- Both logs were inspected; no npx diagnostic appeared.
+- The historical workflow [52991699745](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52991699745), which checked out the updated replay code before timing instrumentation, had completed download, archive conversion and coverage/provenance validation, and was still in the baseline backtest step at the last check. It has not yet produced Plan A/B/C timing measurements or an artifact.
+
+The optimization work now has tests for single-pass swing calculation, latest-day Plan C range extraction, strict archive OHLC validation, and replay validation reuse. Actual seven-day end-to-end runtime and per-plan timing remain **PENDING** until a current historical workflow completes and uploads its artifact. No measured speedup is claimed. Live trading remains **NOT APPROVED**.
