@@ -901,3 +901,28 @@ Sources reviewed:
 - Twelve Data WebSocket response formats, including conditional bid/ask example: https://twelvedata.com/docs/websocket/websocket-getting-started
 
 Attestation outcome: the legacy production request's exact resolved instrument/exchange, data aggregation/version, BID/ASK/MID semantics, and candle-finality contract remain **UNAVAILABLE / NOT ATTESTED**. The unconditional first-row skip is visible code behavior, not proof that the skipped row is always forming or that every remaining row is closed. Do not use this legacy feed as evidence for broker-equivalent execution prices or for a BID/ASK cost model. No changes were made to `main` or `sniper.py`; this review does not authorize live trading. The F.R.I.D.A.Y. 2.0 preview's explicit closed-candle validation and fail-closed session gate remain separate controls.
+
+
+## 50. Completed historical Plan A/B/C sample artifact and runtime bottleneck — 2026-12-31
+
+Historical workflow run [52996532066](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996532066) has now completed **SUCCESS** and uploaded artifact `friday2-xauusd-backtest-52996532066` (artifact ID `18343963193`). The downloaded ZIP SHA-256 was independently calculated as `0c5d4699c28296fb67b99d0ed0b4e62da2b5d9dc1d379c295426c9f52d3b108e`, matching GitHub's artifact digest. Artifact contents included the historical/replay archives, baseline report, quarterly stress report, integrated diagnostic, and Plan A/B/C sample report.
+
+The Plan A/B/C report is a **seven-day sample at the start of each quarter**, not a full-quarter or full-year Plan A/B/C evaluation. It reports:
+- Q1: Plan A 28/28 closed, 53.57% wins, +0.3656R expectancy, +10.2365R total, 4.0000R max drawdown. Plan B 76/76 closed, 43.42%, +0.0904R, +6.8668R, 10.3553R drawdown. Plan C no candidates.
+- Q2: Plan A 7/7 closed, 42.86%, -0.0359R expectancy, -0.2515R total, 3.7486R drawdown. Plan B 71 candidates, 69 closed and 2 unavailable paths, 37.68%, -0.0828R, -5.7144R, 11.2039R drawdown; its performance is not interpretable because paths are unavailable. Plan C no candidates.
+- Q3: Plan A 11 candidates, 9 closed and 2 still open at the sample horizon, 33.33%, -0.0836R, -0.7525R, 5.0000R drawdown. Plan B 94 candidates, 93 closed and 1 open, 38.71%, -0.0527R, -4.9030R, 17.2280R drawdown. Plan C no candidates.
+- Q4: Plan A 10/10 closed, 40.00%, -0.0708R, -0.7077R, 5.0000R drawdown. Plan B 82/82 closed, 37.80%, -0.0454R, -3.7231R, 21.6105R drawdown. Plan C no candidates.
+
+These results are bounded research samples, use a research-only 50% TP1 partial fraction, and model neither broker fills nor costs. The archive's Dukascopy XAUUSD BID provenance is explicit, but session interpretation is `NOT_ASSESSED`; gaps and market closures are not inferred from these results. No durable strategy edge or live suitability is established. Plan C's lack of candidates in these samples is not proof that it can never qualify.
+
+The same artifact's integrated diagnostic sampled one day per quarter: Q1 287 decisions, Q2 288, Q3 288, Q4 288; **zero eligible decisions in all four folds**. Global-risk status was `UNAVAILABLE` for every decision, and all entries were blocked. Historical news/session context and broker BID/ASK execution simulation were unavailable. This is the intended fail-closed outcome, not an execution test.
+
+The artifact included per-plan analyzer timings. Plan B was the dominant runtime cost and degraded materially through the year:
+- Q1: 1.8053 ms/decision (3.074379 s total across 1,703 decisions).
+- Q2: 26.0710 ms/decision (36.603670 s across 1,404 decisions).
+- Q3: 135.8312 ms/decision (223.306471 s across 1,644 decisions).
+- Q4: 269.6938 ms/decision (456.321848 s across 1,692 decisions).
+
+Plan A also increased from 0.1202 ms/decision in Q1 to 64.1454 ms/decision in Q4. The artifact's `candidate_replay_elapsed_seconds` field was null because it was produced before the timing-propagation fix recorded in section 48; therefore no total replay elapsed time or end-to-end speedup is claimed. These measurements identify a runtime hotspot but do not, by themselves, establish its root cause.
+
+The artifact was produced on an earlier development commit, before the later bounded-window iteration optimization. That optimization is separately committed as `46481e37eacbd96557950d15272b20002efd319d`, with a regression test in `40d4ab15e67fd09ec0b354655eb5d2bd08f38ae7`; its CI verification is tracked separately and must pass before it is called complete. PR #1 remains open/unmerged, production `main` and `sniper.py` remain unchanged, and live trading remains **NOT APPROVED**.
