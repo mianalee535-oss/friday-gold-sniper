@@ -96,6 +96,8 @@ class OfficialNewsArchiveTests(unittest.TestCase):
                              "EXTRACTED_LIMITED_FIELDS")
             self.assertEqual(manifest["additional_event_extractions"]["census_schedule_2027"]["status"],
                              "EXTRACTED_LIMITED_FIELDS")
+            self.assertEqual(manifest["additional_event_extractions"]["census_schedule_2027"]["timezone_attested_event_count"], 0)
+            self.assertEqual(manifest["additional_event_extractions"]["census_schedule_2027"]["timezone_unattested_event_count"], 1)
             self.assertEqual(manifest["additional_event_extractions"]["omb_pfei_2027"]["status"],
                              "EXTRACTED_LIMITED_FIELDS")
             self.assertEqual(manifest["event_reconciliation"]["status"],
