@@ -47,6 +47,13 @@ class AuditLedgerTests(unittest.TestCase):
             saved = json.loads(rows[0])
             self.assertEqual(saved["decision_status"], "WAIT")
             self.assertRegex(saved["record_hash"], r"^[0-9a-f]{64}$")
+            self.assertIsNone(saved["previous_record_hash"])
+            third = append_scan_record(
+                path, {"status": "NO_TRADE"},
+                {"github_run_id": "457", "github_run_attempt": "1"})
+            self.assertEqual(third["status"], "APPENDED")
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(rows[1]["previous_record_hash"], rows[0]["record_hash"])
 
     def test_corrupt_existing_ledger_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -66,6 +73,21 @@ class AuditLedgerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "integrity check failed"):
                 append_scan_record(path, {"status": "NO_TRADE"},
                                    {"github_run_id": "790", "github_run_attempt": "1"})
+
+    def test_deleted_middle_record_breaks_hash_chain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "chain.jsonl"
+            append_scan_record(path, {"status": "WAIT"},
+                               {"github_run_id": "801", "github_run_attempt": "1"})
+            append_scan_record(path, {"status": "WAIT"},
+                               {"github_run_id": "802", "github_run_attempt": "1"})
+            append_scan_record(path, {"status": "WAIT"},
+                               {"github_run_id": "803", "github_run_attempt": "1"})
+            rows = path.read_text(encoding="utf-8").splitlines()
+            path.write_text(rows[0] + "\\n" + rows[2] + "\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                append_scan_record(path, {"status": "NO_TRADE"},
+                                   {"github_run_id": "804", "github_run_attempt": "1"})
 
     def test_naive_timestamp_rejected(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
