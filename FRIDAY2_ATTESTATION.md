@@ -285,3 +285,33 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - This verifies code behavior on the regression fixtures only. It does not attest broker fills, session closures, or strategy performance.
 
 **Decision remains:** live trading is not approved.
+
+
+## 17. 2026 historical archive, quarterly diagnostics and integrated-engine sample — run 52947018833
+
+**Workflow result:** SUCCESS. All steps passed: four-timeframe Dukascopy BID download, strict archive conversion, coverage/provenance validation, annual baseline, quarterly holdouts, bounded integrated-engine diagnostic, and artifact upload.
+
+**Archive coverage:**
+- Requested UTC range: `2026-01-01` through `2027-01-01` exclusive.
+- M5: 87,586 candles; first `2026-01-01T00:00:00Z`, last `2026-12-31T10:15:00Z`.
+- M15: 29,196; H1: 8,663; H4: 2,169.
+- All 12 calendar months are represented, but 31 December is partial. Provider session/holiday interpretation remains `NOT_ASSESSED`.
+
+**Annual baseline (BID-only, no broker fills):** 551 candidates/tested, 547 closed, 40.77% wins, gross expectancy `+0.0447R`, max drawdown `33.4292R`. At hypothetical 0.20 XAUUSD price-point round-trip cost, expectancy is `-0.0055R`; at 0.50 points, `-0.0810R`. These costs are sensitivity assumptions, not verified broker costs.
+
+**Independent quarterly diagnostics** (each fold resets its simulated position lock; do not add fold counts as if they were one continuous portfolio):
+
+| Fold | Tested | Closed | Win rate | Gross expectancy | At assumed 0.20-point cost |
+|---|---:|---:|---:|---:|---:|
+| Q1 | 101 | 100 | 41.00% | +0.0812R | +0.0423R |
+| Q2 | 141 | 141 | 45.39% | +0.1896R | +0.1415R |
+| Q3 | 151 | 148 | 40.54% | +0.0065R | -0.0436R |
+| Q4 | 158 | 158 | 37.34% | -0.0544R | -0.1140R |
+
+Q4 is partial through 31 December 10:15 UTC. Results show substantial quarter-to-quarter variation; Q3 becomes negative at assumed costs and Q4 is negative gross. This does not establish a robust edge.
+
+**Integrated engine diagnostic:** Four one-day samples (287, 288, 288, 288 M5 decisions). All four reported zero eligible entries; global risk was `UNAVAILABLE` for every decision because archived session/news evidence was absent. This is the expected fail-closed result. H4 remained informational; Q1 H4 bias was UNKNOWN. Exit signals: zero. Broker execution simulation: `NOT_AVAILABLE`.
+
+**Artifact:** `friday2-xauusd-backtest-52947018833` (3,879,953 bytes; 14-day retention) contains `historical_xauusd.json`, `replay_xauusd.json`, `backtest-report.json`, `quarterly-stress-report.json`, and `integrated-replay-diagnostic.json`.
+
+**Decision:** Historical data pipeline and bounded engine wiring are verified. Strategy performance, historical context, provider session calendar, broker spread/cost/fills and threshold attestation remain unresolved. `live_trading_approved=false`.
