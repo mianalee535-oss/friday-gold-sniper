@@ -590,5 +590,35 @@ class Friday2StateTests(unittest.TestCase):
         self.assertIn("displacement", result["reason"].lower())
 
 
+    def test_monitor_position_rejects_boolean_and_nonpositive_levels(self):
+        base = {"entry": 2000, "stop": 1990, "target1": 2015, "target2": 2020}
+        for field, invalid in (
+            ("entry", True), ("stop", False), ("target1", 0),
+            ("target2", -1),
+        ):
+            levels = dict(base)
+            levels[field] = invalid
+            with self.subTest(field=field, invalid=invalid):
+                result = monitor_position(
+                    "BUY", levels["entry"], levels["stop"],
+                    levels["target1"], levels["target2"],
+                    [Candle("t", 2000, 2005, 1995, 2001)],
+                )
+                self.assertEqual(result["status"], "WAIT")
+                self.assertFalse(result["partial_profit"])
+                self.assertFalse(result["reversal_risk"])
+
+    def test_monitor_position_rejects_invalid_monitor_state(self):
+        candle = [Candle("t", 2000, 2005, 1995, 2001)]
+        bad_partial = monitor_position(
+            "BUY", 2000, 1990, 2015, 2020, candle, partial_taken=1
+        )
+        bad_zones = monitor_position(
+            "BUY", 2000, 1990, 2015, 2020, candle, opposing_zones=["not-a-zone"]
+        )
+        self.assertEqual(bad_partial["status"], "WAIT")
+        self.assertEqual(bad_zones["status"], "WAIT")
+
+
 if __name__ == "__main__":
     unittest.main()
