@@ -960,7 +960,7 @@ A deterministic randomized equivalence test compares the optimized nearest oppos
 This verifies equivalence on the deterministic test corpus and CI behavior; it is not yet a measured historical runtime improvement. A fresh historical Plan A/B/C benchmark on this exact optimized head is still required before reporting speedup. Historical benchmark execution remains separate from unit-test verification. PR #1 remains open/unmerged, production `main` and `sniper.py` remain untouched, and live trading remains **NOT APPROVED**.
 
 
-## 54. Forward-test scope freeze and recurring-runner constraints — 2026-12-31
+## 54. Forward-test scope freeze, external trigger and research ledger — 2026-12-31
 
 The user approved the following operating contract for the next phase:
 
@@ -970,10 +970,38 @@ The user approved the following operating contract for the next phase:
 4. Preserve production `sniper.py` and do not merge PR #1 without the user's explicit approval.
 5. After safety-gate verification and the later user-selected notification delivery implementation, collect at least 30 forward-test signals before making a reliability assessment. Thirty is an initial evaluation threshold, not statistical proof or a guarantee.
 
-Read-only audit of `.github/workflows/friday2-preview.yml` on `friday-2.0-dev` found that it currently has `workflow_dispatch` and selected-path `push` triggers, but no `schedule` trigger. The scanner runs `python friday2_preview.py`, persists a bounded signal-ID deduplication state and position journal through Actions cache, and uploads `friday2-result.json` as a seven-day artifact. The signal state stores IDs/timestamps, not a complete append-only record of every candidate, blocked candidate, and NO_TRADE decision. Therefore persistent research-grade signal logging is not yet implemented.
+### External recurring trigger
 
-A recurring GitHub Actions schedule cannot be made operational by adding a cron trigger only to the development-branch copy: GitHub scheduled workflows run from the repository's default branch. The repository default branch is `main`, while the user has explicitly required `main` and production `sniper.py` to remain untouched and PR #1 to remain unmerged without approval. No supported workflow-dispatch action is exposed through the connected GitHub tools. Accordingly, no schedule was added and no recurring run is claimed. A safe recurring-runner route must be established without changing production main (or must be separately approved by the user); until then the scanner remains manual / selected-push only.
+The user identified the existing production pattern: cron-job.org sends an authenticated external `workflow_dispatch` request, rather than relying on GitHub's `schedule` event. This is compatible with keeping the scanner workflow on `friday-2.0-dev` and leaving default-branch `main` unchanged.
 
-Current scanner source also explicitly sets `session_status="UNAVAILABLE"` when assessing global risk. This is an intentional fail-closed condition, not a transient green light. The scanner does call the economic-news provider, but its status and coverage still require independent attestation. Candidate/blocked diagnostic retention must be separated from actionable signal issuance before forward testing can be considered operational.
+Official GitHub workflow-dispatch documentation confirms that the REST endpoint accepts a branch ref and requires a fine-grained PAT with repository **Actions: write** permission (or a classic token with the broader `repo` scope). Official cron-job.org documentation confirms custom HTTP methods, headers and request bodies are supported. No token or credential is stored in this repository.
 
-This section records scope and blockers only; it does not claim recurring scheduling, complete persistent logging, session/news attestation, notification delivery, or forward testing has been completed. No production code or main-branch file was changed by this documentation update.
+Configuration target for the user's cron-job.org account (not yet created/verified by this assistant):
+
+- Method: `POST`
+- URL: `https://api.github.com/repos/mianalee535-oss/friday-gold-sniper/actions/workflows/friday2-preview.yml/dispatches`
+- Headers: `Accept: application/vnd.github+json`; `Authorization: Bearer <fine-grained-token>`; `X-GitHub-Api-Version: 2022-11-28`; `Content-Type: application/json`
+- Body: `{"ref":"friday-2.0-dev"}`
+- Token scope: only this repository, Actions permission set to write; no Contents permission is needed for the dispatch token.
+- Suggested cadence: every 15 minutes, subject to the user's existing cron-job.org schedule preference.
+
+The workflow already listens for `workflow_dispatch` and explicitly checks out `friday-2.0-dev`. The cron-job.org account is not connected to the available tools, so job creation, token placement, schedule activation and cron execution-history verification remain **PENDING USER-SIDE CONFIGURATION**. No secret was requested or exposed, and no recurring operation is claimed active.
+
+### Append-only research ledger
+
+Added `friday2_audit_ledger.py` and `tests/test_friday2_audit_ledger.py`. Each scanner invocation now writes a complete self-contained JSONL record under `.friday2-ledger/YYYY-MM-DD.jsonl`, including:
+
+- Full scanner output and diagnostics, all baseline / Plan A / Plan B / Plan C statuses and candidate details.
+- Blocked candidates, arbitration results, every NO_TRADE status/reason, news and global-risk gate outputs.
+- Run ID/attempt, branch ref, commit SHA, UTC record time, schema version and stable idempotency key.
+- Explicit `RESEARCH_ONLY` classification and `actionable: false` regardless of candidate status.
+
+The append path fsyncs each record, rejects corrupt/unsupported existing JSONL instead of overwriting it, and deduplicates a repeated GitHub run attempt. The workflow now grants its own `GITHUB_TOKEN` Contents: write permission and commits the daily ledger file back to `friday-2.0-dev`. The ledger directory is deliberately absent from the workflow's push-path allowlist, preventing ledger commits from recursively launching another scan. The existing cache-based signal-ID state remains a separate deduplication aid; the committed JSONL ledger is the durable research record.
+
+Core push CI [53017504617](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/53017504617) completed **SUCCESS**, with **357 tests passed**, including all five new audit-ledger tests. Core PR CI [53017511527](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/53017511527) also completed **SUCCESS**, with **357 tests passed**. The scanner workflow run [53017504869](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/53017504869) was still in progress at the time of this documentation update; ledger commit/push behavior is not considered verified until its ledger step succeeds and the resulting file is confirmed on the branch.
+
+### Safety and status
+
+The scanner still explicitly passes `session_status="UNAVAILABLE"` to global risk. The news provider's status/coverage is not independently attested as complete or sufficient. Therefore all records are research-only and no actionable trade signal may be issued. Session/news attestation, full safety-gate verification, cron-job.org setup and execution verification, notification delivery (channel intentionally undecided), and the 30-signal forward test remain pending. Telegram is excluded.
+
+PR #1 remains required to stay OPEN and UNMERGED; production `main` and `sniper.py` remain untouched. This work does not approve live trading.
