@@ -77,8 +77,8 @@ def parse_omb_pfei_pdf(raw: bytes, source_url: str = OMB_PFEI_2027_URL) -> list[
             if not re.search(r"PRINCIPAL FEDERAL ECONOMIC INDICATORS\s+FOR\s+2027",
                              document_text, flags=re.I):
                 raise OMBUnavailable("OMB PDF title/year not verified")
-            for page in pdf.pages:
-                for table in page.extract_tables() or []:
+            for page_index, page in enumerate(pdf.pages, start=1):
+                for table_index, table in enumerate(page.extract_tables() or [], start=1):
                     if not table:
                         continue
                     header_index = None
@@ -135,6 +135,8 @@ def parse_omb_pfei_pdf(raw: bytes, source_url: str = OMB_PFEI_2027_URL) -> list[
                                 event = {
                                     "source_id": "omb_pfei_2027",
                                     "source_url": source_url,
+                                    "pdf_page": page_index,
+                                    "table_index": table_index,
                                     "title": indicator,
                                     "date": event_date.isoformat(),
                                     "local_time": release_time,
@@ -158,7 +160,8 @@ def parse_omb_pfei_pdf(raw: bytes, source_url: str = OMB_PFEI_2027_URL) -> list[
         raise OMBUnavailable("OMB event extraction below minimum completeness guard")
     seen = set()
     for event in events:
-        key = (event["title"], event["date"], event["local_time"])
+        key = (event["pdf_page"], event["table_index"], event["title"],
+               event["date"], event["local_time"])
         if key in seen:
             raise OMBUnavailable("Duplicate OMB event identity")
         seen.add(key)
