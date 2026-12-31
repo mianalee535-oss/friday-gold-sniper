@@ -46,6 +46,24 @@ SOURCES = {
         "scope": "OMB principal federal economic indicators schedule only",
         "kind": "pdf",
     },
+    "fed_fomc_calendar_2027": {
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+        "host": "www.federalreserve.gov",
+        "scope": "FOMC 2027 meeting dates and official calendar entries",
+        "kind": "html",
+    },
+    "fed_fomc_2027_revision": {
+        "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm",
+        "host": "www.federalreserve.gov",
+        "scope": "Revised tentative 2027 FOMC meeting schedule and October strategy-only exception",
+        "kind": "html",
+    },
+    "fed_fomc_release_time_policy": {
+        "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20250905a.htm",
+        "host": "www.federalreserve.gov",
+        "scope": "Official standard statement and press-conference Eastern-time policy for regular FOMC meetings",
+        "kind": "html",
+    },
 }
 MAX_SOURCE_BYTES = 8_000_000
 DEFAULT_TIMEOUT_SECONDS = 20
@@ -167,10 +185,12 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
     if archived:
         from friday2_econ_schedule import parse_bea_schedule, parse_census_schedule
         from friday2_omb_pfei import parse_omb_pfei_pdf
+        from friday2_fomc import parse_fomc_calendar
         parser_specs = {
             "bea_schedule_2027": ("bea_events.json", "html", parse_bea_schedule),
             "census_schedule_2027": ("census_events.json", "html", parse_census_schedule),
             "omb_pfei_2027": ("omb_events.json", "pdf", parse_omb_pfei_pdf),
+            "fed_fomc_calendar_2027": ("fomc_events.json", "html", parse_fomc_calendar),
         }
         for source_id, (filename, extension, parser) in parser_specs.items():
             source_row = next((row for row in rows if row["source_id"] == source_id), None)
@@ -181,7 +201,22 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
                 continue
             try:
                 source_file = target / (source_id + "." + extension)
-                events = parser(source_file.read_bytes(), source_row["url"])
+                if source_id == "fed_fomc_calendar_2027":
+                    revision_row = next(row for row in rows
+                                         if row["source_id"] == "fed_fomc_2027_revision")
+                    policy_row = next(row for row in rows
+                                      if row["source_id"] == "fed_fomc_release_time_policy")
+                    if revision_row["status"] != "ARCHIVED" or policy_row["status"] != "ARCHIVED":
+                        raise ValueError("Required FOMC schedule/time-policy evidence unavailable")
+                    revision_file = target / "fed_fomc_2027_revision.html"
+                    policy_file = target / "fed_fomc_release_time_policy.html"
+                    events = parser(
+                        source_file.read_bytes(), source_row["url"],
+                        revision_file.read_bytes(), revision_row["url"],
+                        policy_file.read_bytes(), policy_row["url"],
+                    )
+                else:
+                    events = parser(source_file.read_bytes(), source_row["url"])
                 payload = {"source_id": source_id, "source_url": source_row["url"],
                            "source_sha256": source_row["sha256"], "events": events}
                 (target / filename).write_text(
@@ -191,12 +226,19 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
                     and event.get("timestamp") is not None for event in events
                 )
                 timezone_unattested = len(events) - timezone_attested
-                limitations = [
-                    "Timezone attestation applies only to exact official release families; remaining rows retain source-local time"
-                    if source_id == "census_schedule_2027"
-                    else "Timezone not established; local time retained",
-                    "No impact classification", "No trading clearance",
-                ]
+                if source_id == "census_schedule_2027":
+                    source_limitations = [
+                        "Timezone attestation applies only to exact official release families; remaining rows retain source-local time"
+                    ]
+                elif source_id == "fed_fomc_calendar_2027":
+                    source_limitations = [
+                        "Only regular policy statements/press conferences and the strategy-only meeting are extracted",
+                        "FOMC minutes release dates are not generated from the three-week interval",
+                        "All 2027 meeting dates remain tentative until confirmed",
+                    ]
+                else:
+                    source_limitations = ["Timezone not established; local time retained"]
+                limitations = source_limitations + ["No impact classification", "No trading clearance"]
                 additional_extractions[source_id] = {
                     "status": "EXTRACTED_LIMITED_FIELDS", "event_count": len(events),
                     "timezone_attested_event_count": timezone_attested,
@@ -214,6 +256,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
             "bea_schedule_2027": "bea_events.json",
             "census_schedule_2027": "census_events.json",
             "omb_pfei_2027": "omb_events.json",
+            "fed_fomc_calendar_2027": "fomc_events.json",
         }
         payloads = {}
         for source_id, filename in payload_files.items():
@@ -225,7 +268,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
             (target / "news_event_reconciliation.json").write_text(
                 json.dumps(reconciled, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             reconciliation = {
-                "status": "RECONCILED_AVAILABLE_SOURCES" if len(payloads) == 4 else "PARTIAL_SOURCES",
+                "status": "RECONCILED_AVAILABLE_SOURCES" if len(payloads) == 5 else "PARTIAL_SOURCES",
                 "source_count": reconciled["source_count"],
                 "event_count": reconciled["event_count"],
                 "possible_cross_source_match_groups": len(reconciled["possible_cross_source_matches"]),
