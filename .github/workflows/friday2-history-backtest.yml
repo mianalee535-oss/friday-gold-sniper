@@ -6,6 +6,9 @@ on:
     branches: [friday-2.0-dev]
     paths:
       - ".github/workflows/friday2-history-backtest.yml"
+      - "friday2_core.py"
+      - "friday2_backtest.py"
+      - "friday2_duka_import.py"
   workflow_dispatch:
     inputs:
       date_from:
@@ -16,7 +19,7 @@ on:
       date_to:
         description: "End date (UTC, exclusive)"
         required: true
-        default: "2026-12-30"
+        default: "2026-12-31"
         type: string
       cost_points:
         description: "Assumed round-trip cost in XAUUSD price points (0 = gross)"
@@ -33,7 +36,7 @@ jobs:
     timeout-minutes: 30
     env:
       DATE_FROM: ${{ inputs.date_from || '2026-10-01' }}
-      DATE_TO: ${{ inputs.date_to || '2026-12-30' }}
+      DATE_TO: ${{ inputs.date_to || '2026-12-31' }}
       COST_POINTS: ${{ inputs.cost_points || '0' }}
     steps:
       - name: Checkout development branch
