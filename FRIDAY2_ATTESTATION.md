@@ -797,3 +797,12 @@ This artifact validates that the current read-only scanner can complete a run an
 
 
 **Section 40 documentation CI:** push [52993128178](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52993128178) and PR [52993133113](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52993133113) both completed successfully with 343 Python tests; inspected logs contained no npx diagnostic.
+
+
+## 39. Plan B causal swing-cache optimization and CI — 2026-12-31
+
+The Plan B detector previously recalculated `swing_points()` for every M5 decision prefix during the full replay. The replay now precomputes M5 swing points once for the validated archive and passes the cache only through the internal replay-validation token. Plan B retains the original causal cutoff: for a breakout at index `i`, only swings with index strictly less than `i - 2` are eligible, matching the prior `swing_points(candles[:i])` behavior. Future-confirmed swings cannot leak into an earlier breakout decision.
+
+Regression tests compare cached and uncached Plan B detector results at every prefix of a fixture containing later swing confirmations, and assert replay calls the swing calculation exactly once. Core CI push run [52992875487](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992875487) and PR run [52992882169](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992882169) both completed **SUCCESS**. The job records confirm unit-tests passed; log blob was unavailable when test count was requested, so no test count is asserted here.
+
+This change reduces repeated swing calculation work in Plan B. No end-to-end runtime improvement is claimed until a comparable full replay completes and reports timing. The current historical run [52991699745](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52991699745) remains in the bounded Plan A/B/C OHLC replay step, with artifact upload pending. The Plan B cache optimization landed after that run's checkout and therefore has not yet been exercised by that in-progress run. Live trading remains **NOT APPROVED**.
