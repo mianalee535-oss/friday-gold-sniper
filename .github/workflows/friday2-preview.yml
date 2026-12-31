@@ -10,6 +10,8 @@ on:
       - "friday2_duka_live.py"
       - "friday2_duka_live.mjs"
       - "friday2_state.py"
+      - "friday2_positions.py"
+      - "friday2_monitor.py"
       - ".github/workflows/friday2-preview.yml"
 
 permissions:
@@ -55,9 +57,18 @@ jobs:
         run: |
           python -c "from pathlib import Path; from friday2_state import empty_state, save_state; p=Path('.friday2_signal_history.json'); save_state(p, empty_state()) if not p.exists() else None"
 
+      - name: Restore position journal
+        uses: actions/cache/restore@v4
+        with:
+          path: .friday2_position_history.json
+          key: friday2-position-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            friday2-position-history-
+
       - name: Run read-only XAUUSD scan
         env:
           FRIDAY2_STATE_PATH: .friday2_signal_history.json
+          FRIDAY2_POSITION_STATE_PATH: .friday2_position_history.json
         run: set -o pipefail; python friday2_preview.py | tee friday2-result.json
 
       - name: Save signal history
@@ -66,6 +77,13 @@ jobs:
         with:
           path: .friday2_signal_history.json
           key: friday2-signal-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save position journal
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .friday2_position_history.json
+          key: friday2-position-history-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload scan result
         if: always() && hashFiles('friday2-result.json') != ''
