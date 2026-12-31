@@ -14,12 +14,12 @@ on:
       date_from:
         description: "Start date (UTC, inclusive)"
         required: true
-        default: "2026-07-01"
+        default: "2026-04-01"
         type: string
       date_to:
         description: "End date (UTC, exclusive)"
         required: true
-        default: "2026-10-01"
+        default: "2026-07-01"
         type: string
       cost_points:
         description: "Assumed round-trip cost in XAUUSD price points (0 = gross)"
@@ -35,8 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DATE_FROM: ${{ inputs.date_from || '2026-07-01' }}
-      DATE_TO: ${{ inputs.date_to || '2026-10-01' }}
+      DATE_FROM: ${{ inputs.date_from || '2026-04-01' }}
+      DATE_TO: ${{ inputs.date_to || '2026-07-01' }}
       COST_POINTS: ${{ inputs.cost_points || '0' }}
     steps:
       - name: Checkout development branch
