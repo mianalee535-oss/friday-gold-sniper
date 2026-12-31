@@ -332,7 +332,7 @@ def detect_plan_a(candles: list[Candle], atr_value: float,
 
 
 def _nearest_plan_a_opposing_zone(candles: list[Candle], timeframe: str,
-                                    atr_value: float, direction: str):
+                                    atr_value: float, direction: str, entry: float):
     """Return only the nearest valid opposing zone using suffix invalidation indexes.
 
     This is equivalent to building every demand/supply and order-block Zone and
@@ -403,9 +403,9 @@ def _nearest_plan_a_opposing_zone(candles: list[Candle], timeframe: str,
                                    confirmed_at=current.time))
 
     if direction == "BUY":
-        opposing = [z for z in candidates if z.low > 0]
+        opposing = [z for z in candidates if z.low > entry]
         return min(opposing, key=lambda z: z.low) if opposing else None
-    opposing = [z for z in candidates if z.high > 0]
+    opposing = [z for z in candidates if z.high < entry]
     return max(opposing, key=lambda z: z.high) if opposing else None
 
 
@@ -479,12 +479,7 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
                 "risk_points": round(risk, 3)}
 
     target1 = round(entry + risk * 1.5, 2) if direction == "BUY" else round(entry - risk * 1.5, 2)
-    nearest = _nearest_plan_a_opposing_zone(m15, "M15", m15_atr, direction)
-    if nearest is not None:
-        if direction == "BUY" and nearest.low <= entry:
-            nearest = None
-        elif direction == "SELL" and nearest.high >= entry:
-            nearest = None
+    nearest = _nearest_plan_a_opposing_zone(m15, "M15", m15_atr, direction, entry)
 
     gate = risk_gate(direction, entry, stop, target1, m5_atr,
                      opposing_zone=nearest, max_stop_points=max_stop_points)
