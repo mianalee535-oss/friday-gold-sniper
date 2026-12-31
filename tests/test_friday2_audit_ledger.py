@@ -123,7 +123,7 @@ class AuditLedgerTests(unittest.TestCase):
                 "status": "NO_TRADE",
                 "jaal_control_analysis": {
                     "jaal_map": {"last_closed_m5": {
-                        "time": "2026-12-31T00:00:00+00:00",
+                        "time": "2026-12-30T23:55:00+00:00",
                         "open": 100, "high": 101, "low": 99, "close": 100,
                     }},
                     "entry_evaluation": {"candidates": [
