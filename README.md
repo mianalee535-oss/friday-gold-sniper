@@ -76,3 +76,17 @@ The offline `friday2_backtest.py` runner accepts a JSON export with three arrays
 ```
 
 Run `python friday2_backtest.py historical_xauusd.json`. The default simulation looks ahead 48 M5 candles (four hours) and uses 120 M5 candles as warm-up. To include an assumed total round-trip spread/slippage cost of 0.30 XAUUSD price points, use `--cost-points 0.30`; the report keeps gross R, deducted cost in R, and net R separately. The default cost is zero because the actual broker spread and execution slippage must be measured rather than guessed. Higher-timeframe history is filtered by its actual candle close time at each decision point to prevent look-ahead leakage. Same-candle stop/target ambiguity is resolved conservatively as stop-first. OPEN trades are excluded from closed-trade win rate and expectancy. A meaningful performance claim requires a sufficiently large, representative historical dataset and subsequent out-of-sample validation; this runner does not invent or generate historical prices.
+
+
+### Free historical XAUUSD data and backtest workflow
+
+The manual/one-time historical-data workflow uses the public Dukascopy XAUUSD feed through the open-source `dukascopy-node` downloader. It requests BID-side M5, M15, and H1 candles without Twelve Data API credits or API secrets, converts the provider timestamps, and runs the same leakage-aware walk-forward engine. The default sample window is 2026-10-01 through 2026-12-30 (end date exclusive); manual dispatch allows a different range up to 120 days. The raw dataset and report are uploaded as a 14-day GitHub Actions artifact. This is a separate market-data source from the live Twelve Data scanner, so results are research-only and may differ from the user's broker feed.
+
+The workflow's default transaction cost is zero and therefore represents gross simulated R. Set `cost_points` to a measured round-trip spread/slippage assumption to see net R; do not treat a guessed cost as measured execution. Historical BID bars alone do not reconstruct exact historical spread or fill quality.
+
+The converter can also be run locally after downloading three Dukascopy JSON files:
+
+```bash
+python friday2_duka_import.py --m5 xauusd-m5.json --m15 xauusd-m15.json --h1 xauusd-h1.json --output historical_xauusd.json
+python friday2_backtest.py historical_xauusd.json --cost-points 0.0
+```
