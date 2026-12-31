@@ -108,3 +108,36 @@ Four additional tests cover per-close invocation, M15/M5 as-of alignment, future
 **Tests:** Added four tests for all-four-engine wiring, shared as-of input identity, fail-closed missing historical context, invalid time/context and missing timeframe rejection. CI compilation now includes the adapter.
 
 **Remaining boundary:** This increment wires one decision's actual detectors into the timeline harness, but a full dataset runner must still load and validate source-tagged M5/M15/H1/H4 histories, provide a time-indexed historical session/news archive, maintain replay-local signal deduplication state, and evaluate future exits separately. No integrated performance claim or live approval follows.
+
+
+## 11. Provenance-aware historical archive loader (2026-12-31)
+
+**Implemented:** `friday2_replay_data.py` provides a local JSON archive loader for exactly four XAUUSD series: M5, M15, H1 and H4. Each timeframe must independently declare a non-empty source ID, explicit BID/ASK/MID price side, and the exact interval length. The loader rejects UNKNOWN price side, missing timeframes, schema/instrument mismatch, naive timestamps, booleans/non-finite/non-positive prices, inconsistent OHLC, duplicate timestamps, out-of-order rows and interval mismatch. It does not sort, repair, synthesize or download data.
+
+**Coverage/provenance report:** The loader preserves per-timeframe source ID, price side, interval, count and first/last candle starts, and attaches the existing gap diagnostics. Gaps remain descriptive; no weekend, holiday or daily-break inference is made. The report explicitly keeps session interpretation and broker execution equivalence unestablished and sets `live_trading_approved=false`.
+
+**Schema v1 example:**
+
+```json
+{
+  "schema_version": 1,
+  "instrument": "XAUUSD",
+  "timeframes": {
+    "M5": {
+      "source_id": "provider-export-id",
+      "price_side": "BID",
+      "interval_minutes": 5,
+      "candles": [
+        {"datetime": "2026-01-01T00:00:00+00:00",
+         "open": 2000.0, "high": 2002.0, "low": 1998.0, "close": 2001.0}
+      ]
+    }
+  }
+}
+```
+
+The same per-timeframe object is required for M15, H1 and H4, with matching interval values. The example is a schema illustration, not a real market-data attestation or complete archive.
+
+**Tests:** Ten tests cover provenance, four-timeframe requirements, schema/instrument, side and interval validation, chronology, timestamps/prices, gap reporting, local file loading and invalid JSON. CI compile step includes the loader.
+
+**Remaining boundary:** No historical archive has been supplied or independently attested by this increment. The loader does not create historical candles, prove provider completeness, classify gaps as market closures, supply historical session/news context, or establish ASK/spread/commission/fill data. A real archive must be loaded and its provenance independently verified before any replay results are treated as evidence.
