@@ -5,7 +5,7 @@ Floating local timestamps are rejected unless their TZID is explicit.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 BLS_ICAL_URL = "https://www.bls.gov/schedule/news_release/bls.ics"
@@ -48,20 +48,18 @@ def _parse_start(params: dict, value: str) -> dict:
     value_type = params.get("VALUE", "").upper()
     if value_type == "DATE" or (len(value) == 8 and value.isdigit()):
         try:
-            return {"date": date.strptime(value, "%Y%m%d").isoformat(),
-                    "timestamp": None, "date_only": True, "timezone": None}
-        except (ValueError, AttributeError):
-            try:
-                parsed = datetime.strptime(value, "%Y%m%d").date()
-            except ValueError as exc:
-                raise CalendarUnavailable("Invalid date-only DTSTART") from exc
-            return {"date": parsed.isoformat(), "timestamp": None,
-                    "date_only": True, "timezone": None}
+            parsed = datetime.strptime(value, "%Y%m%d").date()
+        except ValueError as exc:
+            raise CalendarUnavailable("Invalid date-only DTSTART") from exc
+        return {"date": parsed.isoformat(), "timestamp": None,
+                "date_only": True, "timezone": None}
+    is_utc = value.endswith("Z")
+    datetime_value = value[:-1] if is_utc else value
     try:
-        parsed = datetime.strptime(value, "%Y%m%dT%H%M%S")
+        parsed = datetime.strptime(datetime_value, "%Y%m%dT%H%M%S")
     except ValueError as exc:
         raise CalendarUnavailable("Unsupported or invalid DTSTART format") from exc
-    if value.endswith("Z"):
+    if is_utc:
         parsed = parsed.replace(tzinfo=timezone.utc)
         zone_name = "UTC"
     else:
