@@ -176,8 +176,18 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
     m5, m15, h1 = (candles_by_timeframe[tf] for tf in ("M5", "M15", "H1"))
     if any(len(rows) < 21 for rows in (m5, m15, h1)):
         return {"status": "WAIT", "plan": "A", "reason": "At least 21 closed candles per timeframe are required"}
-    if not all(_valid_candles(rows[-4:]) for rows in (m5, m15, h1)):
-        return {"status": "WAIT", "plan": "A", "reason": "Recent timeframe candles failed validation"}
+    if not all(_valid_candles(rows) for rows in (m5, m15, h1)):
+        return {"status": "WAIT", "plan": "A", "reason": "Timeframe candles failed chronology/OHLC validation"}
+    try:
+        if any(datetime.fromisoformat(rows[-1].time.replace("Z", "+00:00")) > now
+               for rows in (m5, m15, h1)):
+            return {"status": "WAIT", "plan": "A", "reason": "Future-dated timeframe candle rejected"}
+    except (TypeError, ValueError):
+        return {"status": "WAIT", "plan": "A", "reason": "Invalid timeframe candle timestamp"}
+    if (not isinstance(max_stop_points, (int, float)) or isinstance(max_stop_points, bool)
+            or max_stop_points <= 0 or max_stop_points != max_stop_points
+            or abs(max_stop_points) == float("inf")):
+        return {"status": "WAIT", "plan": "A", "reason": "Invalid maximum stop configuration"}
 
     m5_atr, m15_atr = atr(m5), atr(m15)
     m15_ema, h1_ema = ema([c.close for c in m15], 20), ema([c.close for c in h1], 20)
