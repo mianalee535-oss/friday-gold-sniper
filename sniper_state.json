@@ -1,20 +1,20 @@
 {
   "last_signal": {
     "direction": "SELL",
-    "entry": 3528.1,
-    "sl": 3540.24,
-    "tp1": 3511.1,
-    "tp2": 3497.75,
-    "time": "2026-12-30T20:16:26.033747+04:00"
+    "entry": 3554.65,
+    "sl": 3563.2,
+    "tp1": 3542.68,
+    "tp2": 3533.28,
+    "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 4:31 PM (Muscat)",
-    "live_price": 3555.92,
-    "atr": 6.69,
-    "regime": "GUARD_BLOCK",
-    "direction": "NO TRADE",
+    "updated_at": "31 Dec 2026 4:46 PM (Muscat)",
+    "live_price": 3553.42,
+    "atr": 6.11,
+    "regime": "TRAP_PLAN_B_FLIP",
+    "direction": "SELL",
     "score": 8,
-    "reason": "Zone guard: SELL entry 3553.61 mukhalif zone 3542.58-3563.66 ke andar hai \u2014 zone ke kinare rejection ya zone tootne ka intezar karo",
+    "reason": "Plan B Flip SELL: 3555.72 neeche strong close ke baad retest wick rejection band close",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 1,
     "htf_bear": 2,
@@ -28,21 +28,28 @@
     "eql": null,
     "bull_ob": null,
     "bear_ob": null,
-    "bull_fvg": [
-      3542.58,
-      3563.66
-    ],
+    "bull_fvg": null,
     "bear_fvg": [
       3556.06,
       3556.24
     ],
     "killzone": false,
-    "entry": 3553.61,
-    "sl": 3562.97,
-    "tp1": 3540.51,
-    "tp2": 3530.21
+    "entry": 3554.65,
+    "sl": 3563.2,
+    "tp1": 3542.68,
+    "tp2": 3533.28
   },
   "history": [
+    {
+      "time": "31 Dec 4:46 PM",
+      "regime": "TRAP_PLAN_B_FLIP",
+      "direction": "SELL",
+      "entry": 3554.65,
+      "sl": 3563.2,
+      "tp1": 3542.68,
+      "tp2": 3533.28,
+      "score": 8
+    },
     {
       "time": "30 Dec 8:16 PM",
       "regime": "TREND_RIDER",
