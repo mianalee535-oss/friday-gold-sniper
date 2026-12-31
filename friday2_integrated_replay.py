@@ -17,6 +17,7 @@ def run_integrated_replay(
     historical_context_provider,
     start_time: datetime | None = None,
     end_time: datetime | None = None,
+    max_history: dict[str, int] | None = None,
 ) -> dict:
     """Run all real engines sequentially with replay-local signal deduplication.
 
@@ -75,7 +76,8 @@ def run_integrated_replay(
         return result
 
     decisions = replay_decision_timeline(
-        candles_by_timeframe, evaluate, start_time=start_time, end_time=end_time
+        candles_by_timeframe, evaluate, start_time=start_time, end_time=end_time,
+        max_history=max_history,
     )
     eligible = sum(1 for item in decisions if item["result"].get("eligible") is True)
     closed = sum(1 for item in exit_results if item["outcome"].get("status") in ("TP2", "STOP", "TP1_THEN_STOP"))
