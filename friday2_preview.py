@@ -22,24 +22,43 @@ def main() -> int:
         seen_ids = [item["signal_id"] for item in state["seen_signals"]]
         raw = fetch_dukascopy_payloads()
         scan_time = datetime.now(timezone.utc)
+        intervals = {"M5": 5, "M15": 15, "H1": 60}
+        # The API may return candles oldest-first. Always calculate freshness
+        # from the maximum timestamp, never assume row zero is the newest.
+        market_data = {}
+        stale = []
+        max_age_minutes = {"M5": 20, "M15": 45, "H1": 180}
+        for timeframe, minutes in intervals.items():
+            closed = parse_closed_candles(raw[timeframe], scan_time, minutes)
+            stamps = [
+                datetime.fromisoformat(row["datetime"].replace("Z", "+00:00"))
+                for row in raw[timeframe]
+            ]
+            latest = max(stamps) if stamps else None
+            age = ((scan_time - latest).total_seconds() / 60.0
+                   if latest is not None else None)
+            market_data[timeframe] = {
+                "raw_candles": len(raw[timeframe]),
+                "closed_candles": len(closed),
+                "latest_provider_candle": latest.isoformat() if latest else None,
+                "latest_age_minutes": round(age, 1) if age is not None else None,
+            }
+            if age is None or age < 0 or age > max_age_minutes[timeframe]:
+                stale.append(timeframe)
+        # Never emit a trade candidate from stale higher- or lower-timeframe
+        # data. Market closures/holidays must be surfaced as DATA_STALE.
+        if stale:
+            print(json.dumps({
+                "status": "DATA_STALE",
+                "reason": "Latest candle exceeds freshness limit for: " + ", ".join(stale),
+                "market_data": market_data,
+                "freshness_limits_minutes": max_age_minutes,
+            }, indent=2, default=str))
+            return 1
         result = analyze_twelvedata_payloads(
             raw, scan_time, seen_signal_ids=seen_ids
         )
-        # Compact data-health telemetry distinguishes a genuine WAIT from
-        # stale or empty provider data in every uploaded scan artifact.
-        intervals = {"M5": 5, "M15": 15, "H1": 60}
-        result["market_data"] = {
-            timeframe: {
-                "raw_candles": len(raw[timeframe]),
-                "closed_candles": len(parse_closed_candles(
-                    raw[timeframe], scan_time, minutes
-                )),
-                "latest_provider_candle": (
-                    raw[timeframe][0].get("datetime") if raw[timeframe] else None
-                ),
-            }
-            for timeframe, minutes in intervals.items()
-        }
+        result["market_data"] = market_data
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
                 state_path, result["signal_id"]
