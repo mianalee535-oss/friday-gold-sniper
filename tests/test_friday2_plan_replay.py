@@ -1,0 +1,79 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from friday2_core import Candle
+from friday2_plan_replay import closed_slice, run_plan_candidate_replay
+
+
+class CausalSliceTests(unittest.TestCase):
+    def test_excludes_still_forming_and_future_candles(self):
+        rows = [
+            Candle("2026-01-01T00:00:00+00:00", 100, 101, 99, 100),
+            Candle("2026-01-01T00:05:00+00:00", 100, 101, 99, 100),
+            Candle("2026-01-01T00:10:00+00:00", 100, 101, 99, 100),
+        ]
+        decision = datetime(2026, 1, 1, 0, 10, tzinfo=timezone.utc)
+        self.assertEqual(
+            [row.time for row in closed_slice(rows, 5, decision)],
+            ["2026-01-01T00:00:00+00:00"],
+        )
+
+    def test_rejects_naive_decision_time(self):
+        with self.assertRaises(ValueError):
+            closed_slice([], 5, datetime(2026, 1, 1))
+
+    def test_rejects_duplicate_or_out_of_order_input(self):
+        row = Candle("2026-01-01T00:00:00+00:00", 100, 101, 99, 100)
+        with self.assertRaises(ValueError):
+            closed_slice([row, row], 5,
+                         datetime(2026, 1, 1, 1, tzinfo=timezone.utc))
+
+
+class PlanReplayTests(unittest.TestCase):
+    def test_all_plans_receive_only_closed_timeframe_slices(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        def rows(minutes, count):
+            return [
+                Candle((start + timedelta(minutes=minutes * i)).isoformat(),
+                       100, 101, 99, 100)
+                for i in range(count)
+            ]
+        data = {"M5": rows(5, 3), "M15": rows(15, 2), "H1": rows(60, 2)}
+        observed = {"A": [], "B": [], "C": []}
+
+        def analyzer(plan):
+            def run(sliced, now):
+                observed[plan].append((now, {
+                    tf: [datetime.fromisoformat(c.time) + timedelta(
+                        minutes={"M5": 5, "M15": 15, "H1": 60}[tf]
+                    ) for c in candles]
+                    for tf, candles in sliced.items()
+                }))
+                return {"status": "WAIT", "plan": plan, "reason": "fixture"}
+            return run
+
+        with patch("friday2_plan_replay.PLAN_ANALYZERS", {
+            "A": analyzer("A"), "B": analyzer("B"), "C": analyzer("C")
+        }):
+            report = run_plan_candidate_replay(data)
+
+        self.assertEqual(set(report["ledgers"]), {"A", "B", "C"})
+        self.assertFalse(report["performance_evaluated"])
+        self.assertFalse(report["live_trading_approved"])
+        self.assertEqual([report["summaries"][p]["decision_count"] for p in "ABC"], [3, 3, 3])
+        for plan in "ABC":
+            for decision, close_times in observed[plan]:
+                for closes in close_times.values():
+                    self.assertTrue(all(close <= decision for close in closes))
+
+    def test_no_candidate_plan_is_not_evaluated_not_zero_loss(self):
+        data = {"M5": [], "M15": [], "H1": []}
+        report = run_plan_candidate_replay(data)
+        for plan in "ABC":
+            self.assertEqual(report["summaries"][plan]["status"], "NOT_EVALUATED")
+            self.assertEqual(report["summaries"][plan]["candidate_count"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
