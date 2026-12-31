@@ -106,3 +106,32 @@ The prior global risk gate accepted a fresh `CLEAR` status without a separate co
 - New-entry authorization from news status: **BLOCKED until independent coverage attestation**.
 
 No paid provider or paid subscription has been introduced. No API keys or secrets are required by the existing free feed. Do not weaken the fail-closed gate merely to obtain a non-blocked scanner result.
+
+
+## 7. Additional primary-source coverage review — Federal Reserve and U.S. Treasury (2026-12-31)
+
+This review adds source ownership evidence and explicitly does **not** expand the parser, event filters, or trading clearance.
+
+### Federal Reserve / FOMC
+
+- Current official FOMC calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+- Latest revised 2027 schedule announcement located: https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm (published 2026-11-12).
+- The revised announcement lists 2027 meetings on Jan 26-27, Mar 16-17, Apr 27-28, Jun 8-9, Jul 27-28, Sep 14-15, Oct 26-27 (strategy discussion only), and Nov 16-17. It states that the policy decision is announced as usual on the second day except for the October strategy-only meeting.
+- The current calendar says meeting dates are tentative until confirmed at the immediately preceding meeting. Therefore the schedule is mutable and must be re-fetched/reconciled before each event; a static annual snapshot is not sufficient.
+- The existing five-source parser snapshot already extracted 15 FOMC records: 14 regular-meeting release entries with timezone attestation and one strategy-only meeting whose time remains unattested. This review does not independently re-validate the parser's 15-record contents or authorize additional timestamp assumptions.
+- Scope limitation: FOMC calendar does not cover all Federal Reserve speeches, testimony, unscheduled statements, emergency meetings, or every Federal Reserve Bank communication. These remain outside current extraction coverage.
+
+### U.S. Treasury
+
+- Official Treasury securities announcements/results hub: https://treasuryauctions.gov/auctions/announcements-data-results/
+- Official Treasury securities page: https://www.ustreas.gov/policy-issues/financing-the-government/treasury-marketable-and-non-marketable-securities/
+- Treasury auction announcement records include the security, offering amount, auction date, issue date, maturity and bidding terms. The tentative auction schedule is published with the quarterly refunding process and may be revised; the auction hub also identifies upcoming announcements and results.
+- Treasury Fiscal Data upcoming-auctions dataset: https://fiscaldata.treasury.gov/datasets/upcoming-auctions/treasury-securities-upcoming-auctions . The dataset description says it provides announcement date, auction date and issue date for upcoming weekly Treasury marketable securities; it is updated as needed. This is a useful structured discovery source, but does not by itself establish complete coverage of Treasury policy announcements, refunding communications, debt-management statements, or exact market-impact windows.
+- Treasury Fiscal Data release calendar: https://fiscaldata.treasury.gov/release-calendar/ . It displays estimated release dates/times and its page notes local-time display behavior; event-level timezone and source ownership must be preserved rather than inferred from the viewer display.
+- **Implementation status:** these Treasury sources are reviewed as candidate primary-source families only. No Treasury parser, normalized events, timezone conversion, market-impact classification, completeness guarantee, or trading gate has been implemented or attested. They must remain UNAVAILABLE to the news clearance decision until source snapshots, schema validation, reconciliation, revision/cancellation handling, and tests exist.
+
+### Decision from this review
+
+- FOMC: primary schedule source verified within the FOMC meeting/statement scope; dates are explicitly tentative and require refresh. Existing parser snapshot remains a one-run extraction only.
+- Treasury auctions: official discovery/announcement sources identified; structured coverage and exact event-time semantics are not yet attested for F.R.I.D.A.Y.
+- Overall XAUUSD news coverage remains **UNAVAILABLE / NOT ATTESTED**. Do not set `news_coverage_attested=True`, alter USD/high-impact filters, or change the 30/30-minute defaults based on this review.
