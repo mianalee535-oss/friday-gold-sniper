@@ -8,13 +8,13 @@
     "time": "2026-12-30T20:16:26.033747+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 10:01 AM (Muscat)",
-    "live_price": 3570.07,
-    "atr": 9.15,
-    "regime": "RANGE_SCAN",
+    "updated_at": "31 Dec 2026 10:16 AM (Muscat)",
+    "live_price": 3566.36,
+    "atr": 9.09,
+    "regime": "GUARD_BLOCK",
     "direction": "NO TRADE",
-    "score": 5,
-    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
+    "score": 8,
+    "reason": "Zone guard: BUY entry 3570.07 mukhalif zone 3567.00-3570.92 ke andar hai \u2014 zone ke kinare rejection ya zone tootne ka intezar karo",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 2,
     "htf_bear": 1,
@@ -27,8 +27,8 @@
     "eqh": 3578.27,
     "eql": 3520.53,
     "bull_ob": [
-      3529.83,
-      3534.7
+      3557.71,
+      3567.0
     ],
     "bear_ob": null,
     "bull_fvg": [
@@ -40,10 +40,10 @@
       3570.92
     ],
     "killzone": false,
-    "entry": null,
-    "sl": null,
-    "tp1": null,
-    "tp2": null
+    "entry": 3570.07,
+    "sl": 3558.02,
+    "tp1": 3586.94,
+    "tp2": 3600.2
   },
   "history": [
     {
