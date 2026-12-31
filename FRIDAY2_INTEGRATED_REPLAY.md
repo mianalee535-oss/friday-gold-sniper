@@ -79,3 +79,12 @@ For each layer include candidate counts, rejection counts by reason, closed/open
 - Visual chart interpretation is not part of the deterministic historical replay because no free vision runtime/data archive is configured and attested.
 
 **Decision:** Do not claim integrated replay exists yet. First implement the reusable as-of data slicing and coverage audit with tests, then integrate the four plan engines and H4 context. Keep global risk fail-closed until historical trusted inputs are available. Keep live_trading_approved=false.
+
+
+## 8. Implementation increment — gate orchestration (2026-12-31)
+
+**Implemented (research-only):** `friday2_replay_pipeline.py` now accepts detector outputs already computed from as-of closed candles and applies the preview's downstream gate sequence: cross-plan arbitration, CHAOS_SHIELD, trap detection, then global news/session risk. It preserves per-plan results, gate trace, H4 context (informational only), and explicitly marks broker execution simulation unavailable. Missing detector results and unavailable/chaotic/trap/global-risk states cannot produce an eligible diagnostic candidate.
+
+**Tests added:** `tests/test_friday2_replay_pipeline.py` covers single candidate, multi-candidate conflict, CHAOS clear/block/unavailable, trap block, unavailable session, missing detector, H4 informational-only invariant, input immutability, and timezone validation.
+
+**Not yet implemented:** This is a downstream gate orchestrator, not the complete historical replay runner. It does not yet iterate a historical M5 timeline, call the baseline/Plan A/B/C engines at each decision time, maintain replay-local signal lifecycle state, or evaluate future exits. Historical news/session snapshots and broker BID/ASK remain unavailable/unattested. No production approval follows from these tests. CI must pass before this increment is considered verified.
