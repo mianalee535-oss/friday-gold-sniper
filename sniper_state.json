@@ -8,20 +8,20 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 6:31 PM (Muscat)",
-    "live_price": 3584.53,
-    "atr": 6.84,
-    "regime": "WAIT_FOR_RETEST",
+    "updated_at": "31 Dec 2026 6:46 PM (Muscat)",
+    "live_price": 3585.01,
+    "atr": 7.72,
+    "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
-    "score": 9,
-    "reason": "WAIT_FOR_RETEST: Mazboot setup (Score 9/10), SL 17.35 pts hadd $15.00 se zyada \u2014 pullback/retest ka intezar karo taake SL hadd ke andar aaye, chase nahi. Retest 20 candles me na aaye to jaal cancel",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 3,
     "htf_bear": 0,
     "h1_bias": "BULLISH",
     "h4_bias": "BULLISH",
     "demand_60": 3509.26,
-    "supply_60": 3578.33,
+    "supply_60": 3591.18,
     "asian_hi": 3578.33,
     "asian_lo": 3557.71,
     "eqh": 3573.78,
@@ -29,15 +29,15 @@
     "bull_ob": null,
     "bear_ob": null,
     "bull_fvg": [
-      3564.44,
-      3569.26
+      3572.96,
+      3579.61
     ],
     "bear_fvg": null,
     "killzone": true,
-    "entry": 3584.56,
-    "sl": 3567.21,
-    "tp1": 3608.85,
-    "tp2": 3627.93
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
