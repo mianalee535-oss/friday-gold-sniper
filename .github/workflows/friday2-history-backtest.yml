@@ -1,5 +1,5 @@
 name: F.R.I.D.A.Y. 2.0 Historical Gold Backtest
-# Re-run validation after trigger displacement filter update.
+# Download all four intervals and preserve explicit replay provenance.
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
       - "friday2_core.py"
       - "friday2_backtest.py"
       - "friday2_duka_import.py"
+      - "friday2_replay_data.py"
   workflow_dispatch:
     inputs:
       date_from:
@@ -52,7 +53,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Validate requested date range
         run: |
@@ -69,27 +70,28 @@ jobs:
               raise SystemExit("COST_POINTS must be finite and non-negative")
           PY
 
-      - name: Download free Dukascopy XAUUSD bid candles
+      - name: Download free Dukascopy XAUUSD BID candles
         run: |
           mkdir -p data
-          for spec in "m5 xauusd-m5" "m15 xauusd-m15" "h1 xauusd-h1"; do
+          for spec in "m5 xauusd-m5" "m15 xauusd-m15" "h1 xauusd-h1" "h4 xauusd-h4"; do
             set -- $spec
             npx --yes dukascopy-node@1.52.0 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t "$1" -f json -p bid -dir data -fn "$2" --retries 3 --batch-pause 1500
           done
 
-      - name: Convert provider candles to F.R.I.D.A.Y. dataset
+      - name: Convert provider candles and create strict replay archive
         run: |
-          python friday2_duka_import.py --m5 data/xauusd-m5.json --m15 data/xauusd-m15.json --h1 data/xauusd-h1.json --output historical_xauusd.json
+          python friday2_duka_import.py --m5 data/xauusd-m5.json --m15 data/xauusd-m15.json --h1 data/xauusd-h1.json --h4 data/xauusd-h4.json --output historical_xauusd.json --replay-output replay_xauusd.json --source-id "dukascopy-node@1.52.0:XAUUSD:BID" --price-side BID
 
-      - name: Verify downloaded history covers the requested range
+      - name: Verify downloaded history coverage and replay provenance
         run: |
           python - <<'PY'
           import json, os
           from datetime import date, datetime, timedelta
+          from friday2_replay_data import parse_replay_dataset
           start = date.fromisoformat(os.environ["DATE_FROM"])
           end = date.fromisoformat(os.environ["DATE_TO"])
-          data = json.load(open("historical_xauusd.json", encoding="utf-8"))
-          candles = data.get("M5", [])
+          legacy = json.load(open("historical_xauusd.json", encoding="utf-8"))
+          candles = legacy.get("M5", [])
           if not candles:
               raise SystemExit("No M5 candles downloaded")
           first = datetime.fromisoformat(candles[0]["datetime"]).date()
@@ -107,12 +109,20 @@ jobs:
           missing = sorted(expected - actual)
           if missing:
               raise SystemExit("Downloaded history is missing requested month(s): " + ", ".join(missing))
-          print(json.dumps({"requested_from": str(start), "requested_to_exclusive": str(end),
-                            "first_m5": candles[0]["datetime"], "last_m5": candles[-1]["datetime"],
-                            "months_covered": sorted(actual), "m5_count": len(candles)}, indent=2))
+          archive = json.load(open("replay_xauusd.json", encoding="utf-8"))
+          parsed, provenance = parse_replay_dataset(archive)
+          print(json.dumps({
+              "requested_from": str(start), "requested_to_exclusive": str(end),
+              "first_m5": candles[0]["datetime"], "last_m5": candles[-1]["datetime"],
+              "months_covered": sorted(actual), "m5_count": len(candles),
+              "replay_provenance": provenance["provenance"],
+              "coverage": provenance["coverage"],
+              "session_interpretation": provenance["session_interpretation"],
+              "live_trading_approved": provenance["live_trading_approved"],
+          }, indent=2))
           PY
 
-      - name: Run walk-forward backtest
+      - name: Run walk-forward baseline backtest
         run: |
           python friday2_backtest.py historical_xauusd.json --cost-points "$COST_POINTS" > backtest-report.json
           python - <<'PY'
@@ -125,12 +135,13 @@ jobs:
           )}, indent=2))
           PY
 
-      - name: Upload historical data and backtest report
+      - name: Upload historical data and replay provenance
         uses: actions/upload-artifact@v4
         with:
           name: friday2-xauusd-backtest-${{ github.run_id }}
           path: |
             historical_xauusd.json
+            replay_xauusd.json
             backtest-report.json
           if-no-files-found: error
           retention-days: 14
