@@ -276,3 +276,12 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - Actual integrated diagnostic workflow using these limits remains pending; no performance result or live approval is claimed.
 
 **Boundary:** Session/news historical context remains UNAVAILABLE and fail-closed; BID-only data and broker costs/fills remain unattested. `live_trading_approved=false`.
+
+
+## 16. Exit-path edge-case regression checks — 2026-12-31
+
+- Added regression coverage for positive/valid signal levels and malformed future candles after an M5 coverage gap, preserving fail-closed exit outcomes.
+- Core CI on commit `384af2aaa1324eb1532167a6eb68782d951e3773`: **276 tests passed**; push run [52947492185](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52947492185) and PR run [52947498814](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52947498814) both succeeded.
+- This verifies code behavior on the regression fixtures only. It does not attest broker fills, session closures, or strategy performance.
+
+**Decision remains:** live trading is not approved.
