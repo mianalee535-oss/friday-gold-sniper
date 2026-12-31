@@ -95,7 +95,7 @@ Sources:
 - Fidelity ATP formula reference (Wilder smoothing): https://www.fidelity.com/products/atp/content/wsFuncRef_US.pdf
 - EMA recurrence formula: https://link.springer.com/article/10.1186/2251-712X-8-5
 
-**Required naming/compatibility action:** Before relying on ATR-dependent thresholds, decide whether the strategy intends SMA-ATR or Wilder/RMA-ATR. Until then, retain the current implementation only as an explicitly identified SMA-smoothed True Range average in development; do not silently switch smoothing because that changes every ATR-scaled detector and stop filter. Add cross-platform parity fixtures before selecting a canonical variant.
+**Documentation/test action completed:** The `atr()` function now explicitly documents that it returns an SMA-smoothed True Range average, not Wilder/RMA ATR, and a dedicated unit test locks that behavior. This does not approve the method for production. Before relying on ATR-dependent thresholds, decide whether the strategy intends SMA-ATR or Wilder/RMA-ATR. Do not silently switch smoothing because that changes every ATR-scaled detector and stop filter. Add cross-platform parity fixtures before selecting a canonical variant.
 
 ### Strategy thresholds — all NOT ATTESTED
 
