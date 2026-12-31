@@ -648,11 +648,25 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
     if direction == "SELL" and (last.close >= last.open or close_location > 0.35):
         return {"status": "WAIT", "reason": "Bearish trigger candle lacks strong close confirmation"}
 
-    valid_stops = [p for p in swing_candidates if 0 < abs(last.close - p) <= max_stop_points]
-    if not valid_stops:
-        return {"status": "WAIT", "reason": "No confirmed M5 swing stop within the hard risk limit"}
-    swing = max(valid_stops) if direction == "BUY" else min(valid_stops)
-    stop = round(swing - 0.01, 2) if direction == "BUY" else round(swing + 0.01, 2)
+    # Anchor the stop to the actual trigger's invalidation point. A sweep
+    # is invalidated beyond its wick extreme; a breakout/retest is invalidated
+    # beyond the retest candle. Do not substitute an unrelated old swing.
+    trigger = max(
+        triggers,
+        key=lambda item: item.get("time") or item.get("retest_time") or "",
+    )
+    if trigger.get("kind") in ("SELL_SIDE_SWEEP", "BUY_SIDE_SWEEP"):
+        invalidation = trigger.get("extreme")
+    elif trigger.get("kind") in ("BULL_BREAK_RETEST", "BEAR_BREAK_RETEST"):
+        invalidation = last.low if direction == "BUY" else last.high
+    else:
+        invalidation = None
+    if (not isinstance(invalidation, (int, float)) or invalidation <= 0
+            or (direction == "BUY" and invalidation >= last.close)
+            or (direction == "SELL" and invalidation <= last.close)):
+        return {"status": "WAIT", "reason": "Trigger invalidation level is not valid"}
+
+    stop = round(invalidation - 0.01, 2) if direction == "BUY" else round(invalidation + 0.01, 2)
     risk = abs(last.close - stop)
     if risk <= 0 or risk > max_stop_points:
         return {"status": "WAIT", "reason": "Calculated stop violates risk limits"}
@@ -685,7 +699,7 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
         "direction": direction,
         "signal": signal,
         "signal_id": lifecycle["signal_id"],
-        "trigger": triggers[-1],
+        "trigger": trigger,
         "bias": {"M15": "BULLISH" if bullish_bias else "BEARISH",
                  "H1": "BULLISH" if bullish_bias else "BEARISH"},
         "risk_gate": gate.to_dict(),
