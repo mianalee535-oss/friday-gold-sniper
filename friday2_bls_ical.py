@@ -68,10 +68,10 @@ def _validate_vtimezone(lines: list[str]) -> dict[str, str]:
         if line in {"BEGIN:DAYLIGHT", "BEGIN:STANDARD"}:
             if current_observance is not None:
                 raise CalendarUnavailable("Nested VTIMEZONE observance")
-            current_observance = {"_kind": line[6:-1]}
+            current_observance = {"_kind": line.split(":", 1)[1]}
             continue
         if line in {"END:DAYLIGHT", "END:STANDARD"}:
-            kind = line[4:-1]
+            kind = line.split(":", 1)[1]
             if current_observance is None or current_observance.get("_kind") != kind:
                 raise CalendarUnavailable("Mismatched VTIMEZONE observance")
             if kind in observances:
