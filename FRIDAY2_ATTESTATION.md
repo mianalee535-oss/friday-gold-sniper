@@ -794,3 +794,6 @@ Observed output:
 - Economic news payload showed zero events from ShowMyTrades, but that does not attest complete news coverage. The news source limitations and fail-closed global risk policy in the earlier attestation sections remain in force; do not interpret this payload as proof that the protection window had no relevant event.
 
 This artifact validates that the current read-only scanner can complete a run and block entries when session status is unattested. It does not validate profitable signals, strategy edge, broker execution, or live readiness. No orders were placed. Live trading remains **NOT APPROVED**.
+
+
+**Section 40 documentation CI:** push [52993128178](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52993128178) and PR [52993133113](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52993133113) both completed successfully with 343 Python tests; inspected logs contained no npx diagnostic.
