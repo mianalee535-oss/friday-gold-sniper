@@ -124,14 +124,16 @@ def append_scan_record(
     """Append one JSONL record, fsync it, and reject corrupt existing ledgers."""
     target = Path(path)
     record = build_scan_record(result, metadata, recorded_at)
-    record["record_hash"] = _record_digest(record)
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         try:
             lines = target.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeError) as exc:
             raise ValueError("Research ledger cannot be read; refusing to overwrite") from exc
+        previous_hash = None
         for line in lines:
+            if not line.strip():
+                raise ValueError("Research ledger contains an empty JSONL record")
             try:
                 previous = json.loads(line)
             except json.JSONDecodeError as exc:
@@ -140,11 +142,16 @@ def append_scan_record(
                 raise ValueError("Research ledger contains an unsupported record")
             stored_hash = previous.get("record_hash")
             if stored_hash is not None:
-                if not isinstance(stored_hash, str) or stored_hash != _record_digest(previous):
+                if (not isinstance(stored_hash, str)
+                        or stored_hash != _record_digest(previous)
+                        or previous.get("previous_record_hash") != previous_hash):
                     raise ValueError("Research ledger record integrity check failed")
+                previous_hash = stored_hash
             if previous.get("scan_id") == record["scan_id"]:
                 return {"status": "DUPLICATE", "scan_id": record["scan_id"],
                         "path": str(target)}
+    record["previous_record_hash"] = previous_hash
+    record["record_hash"] = _record_digest(record)
     encoded = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     with target.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(encoded + "\n")
