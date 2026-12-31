@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import subprocess
 
 from friday2_duka_live import fetch_dukascopy_payloads
-from friday2_core import analyze_twelvedata_payloads, parse_closed_candles
+from friday2_core import analyze_twelvedata_payloads, parse_closed_candles, atr
 from friday2_state import load_state, record_signal
 from friday2_monitor import monitor_open_positions
 from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
@@ -58,7 +58,7 @@ def main() -> int:
             return 1
         m5_closed_for_chaos = parse_closed_candles(raw["M5"], scan_time, intervals["M5"])
         chaos_shield = assess_market_chaos(m5_closed_for_chaos)
-        trap_diagnostics = detect_trap(m5_closed_for_chaos, __import__("friday2_core").atr(m5_closed_for_chaos) or 0)
+        trap_diagnostics = detect_trap(m5_closed_for_chaos, atr(m5_closed_for_chaos) or 0)
         h4_candles = parse_closed_candles(raw["H4"], scan_time, intervals["H4"])
         h4_context = build_h4_context(h4_candles)
         position_path = os.environ.get("FRIDAY2_POSITION_STATE_PATH", ".friday2_position_history.json")
