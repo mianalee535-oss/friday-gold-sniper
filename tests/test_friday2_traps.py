@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
-from friday2_core import Candle
+from friday2_core import Candle, swing_points
 import friday2_traps
 from friday2_traps import detect_trap
 
@@ -29,6 +29,26 @@ class TrapTests(unittest.TestCase):
             result = detect_trap(rows, 1.0)
         self.assertEqual(result["status"], "CLEAR")
         swings.assert_called_once_with(rows)
+
+
+    def test_cached_swings_match_every_causal_prefix_and_lookback(self):
+        rows = make_rows(48)
+        full_highs, full_lows = swing_points(rows)
+        for start in range(0, 12):
+            for stop in range(start + 12, len(rows) + 1):
+                expected_highs, expected_lows = swing_points(rows[start:stop])
+                cached_highs = [
+                    (index - start, price)
+                    for index, price in full_highs
+                    if start + 2 <= index < stop - 2
+                ]
+                cached_lows = [
+                    (index - start, price)
+                    for index, price in full_lows
+                    if start + 2 <= index < stop - 2
+                ]
+                self.assertEqual(cached_highs, expected_highs)
+                self.assertEqual(cached_lows, expected_lows)
 
     def test_invalid_history_fails_closed(self):
         self.assertEqual(detect_trap(make_rows()[:5], 1.0)["status"], "UNAVAILABLE")
