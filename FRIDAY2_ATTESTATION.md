@@ -578,3 +578,15 @@ The plan-performance replay implementation and its tests were present at code co
 - Historical workflow run [52983613404](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983613404) was observed in progress at the Dukascopy download step when this section was written. Additional push-triggered runs [52983644416](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983644416) and [52983698048](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983698048) were also queued/in progress. No completed archive artifact or Plan A/B/C historical results had yet been verified. One earlier run [52983545958](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983545958) failed because the workflow step was initially written with literal escaped newline characters; the workflow formatting was corrected before the later runs.
 
 **Attestation decision:** The bounded plan replay CLI, provenance checks, artifact wiring and optimized causal slicing are **IMPLEMENTED**; the current core test suite is **329/329 PASS on push and PR**. The real archive replay and its artifact remain **PENDING** until a history workflow run completes successfully. No plan-specific profitability, full-year holdout performance or live readiness is asserted. `main`, production `sniper.py` and the unmerged PR state remain unchanged; live trading remains **NOT APPROVED**.
+
+## 28. Plan replay exclusive-window boundary correction — 2026-12-31
+
+- Review identified an end-boundary inconsistency: the plan candidate replay CLI defines each quarterly sample's end as exclusive, but the candidate replay previously admitted a decision whose timestamp was exactly equal to that end.
+- Corrected the filter to exclude decision timestamps greater than or equal to the exclusive end.
+- Added a regression test that places M5 decisions on both sides of the exclusive boundary and verifies only the in-window decision is evaluated.
+- Code commit: `573ba03786e49dae6e951988dceb6a69360db0a2`.
+- Regression-test commit: `6c764383c51b7d779f3892df739f5f8b265de769`.
+- Core CI for the regression-test commit: push run `52985536092` and PR run `52985527546`; both completed SUCCESS. The PR run reports 330 Python unit tests, all passing.
+- The recurring `CalledProcessError: Command '['npx']' returned non-zero exit status 1.` diagnostic still appears in the core job log after the Python test suite reports OK. Its emitting process/source is not identified by the checked-in core workflow or repository file tree. It remains UNRESOLVED; successful GitHub job status does not establish that this separate diagnostic is fixed.
+- Historical Plan A/B/C sample runs `52983613404`, `52983644416`, and `52983698048` remain in progress at the bounded plan replay step at the time of this review. Their logs still return BlobNotFound and artifacts are not yet available. No plan-specific historical performance conclusion is recorded here.
+- This correction does not attest trading-session completeness, news coverage, BID/ASK equivalence, broker costs/fills, portfolio-level performance, or live trading approval.
