@@ -112,6 +112,11 @@ def ema(values: list[float], period: int) -> Optional[float]:
 
 
 def atr(candles: list[Candle], period: int = 14) -> Optional[float]:
+    """Return the simple moving average of the last `period` True Ranges.
+
+    This is an SMA-smoothed ATR variant, not Wilder/RMA ATR. Keep this
+    distinction explicit because changing smoothing alters ATR-scaled rules.
+    """
     if len(candles) < period + 1:
         return None
     tr = []
