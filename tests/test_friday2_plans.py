@@ -70,5 +70,57 @@ class PlanATests(unittest.TestCase):
         self.assertEqual(detect_plan_a(duplicate, 1)["status"], "WAIT")
 
 
+class PlanAIntegrationTests(unittest.TestCase):
+    def make_data(self):
+        from datetime import timezone
+        m5 = []
+        for i in range(25):
+            close = 2000 + i * 0.1
+            m5.append(Candle(
+                (datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=5*i)).isoformat(),
+                close - 0.05, close + 0.2, close - 0.2, close
+            ))
+        m5.extend([
+            Candle((datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=125)).isoformat(),
+                   2002.4, 2003.2, 1999.0, 2002.7),
+            Candle((datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=130)).isoformat(),
+                   2002.7, 2010.0, 2002.5, 2009.5),
+        ])
+        def trend(tf_minutes):
+            rows = []
+            for i in range(30):
+                close = 2000 + i * 0.5
+                stamp = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=tf_minutes*i)
+                rows.append(Candle(stamp.isoformat(), close - 0.1, close + 0.2, close - 0.2, close))
+            return rows
+        return {"M5": m5, "M15": trend(15), "H1": trend(60)}
+
+    def test_plan_a_runs_through_bias_risk_and_lifecycle_gates(self):
+        from friday2_plans import analyze_plan_a_setup
+        now = datetime(2026, 1, 1, 2, 20, tzinfo=timezone.utc)
+        result = analyze_plan_a_setup(self.make_data(), now)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["plan"], "A")
+        self.assertEqual(result["direction"], "BUY")
+        self.assertEqual(result["risk_gate"]["status"], "READY")
+        self.assertLessEqual(result["risk_gate"]["risk_points"], 11.0)
+        self.assertEqual(result["signal"]["timeframe"], "M5")
+        self.assertIn("signal_id", result)
+
+    def test_plan_a_integration_rejects_unaligned_higher_timeframes(self):
+        from friday2_plans import analyze_plan_a_setup
+        data = self.make_data()
+        data["H1"] = list(reversed(data["H1"]))
+        now = datetime(2026, 1, 1, 2, 20, tzinfo=timezone.utc)
+        result = analyze_plan_a_setup(data, now)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("aligned", result["reason"])
+
+    def test_plan_a_integration_rejects_naive_now(self):
+        from friday2_plans import analyze_plan_a_setup
+        result = analyze_plan_a_setup(self.make_data(), datetime(2026, 1, 1, 2, 20))
+        self.assertEqual(result["status"], "WAIT")
+
+
 if __name__ == "__main__":
     unittest.main()
