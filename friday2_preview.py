@@ -1,7 +1,7 @@
 """Read-only F.R.I.D.A.Y. 2.0 market scanner.
 
-Fetches closed XAU/USD candles, evaluates a deterministic setup, and persists
-candidate IDs for deduplication. It never sends messages or places orders.
+Fetches recent XAUUSD BID candles from Dukascopy, evaluates a deterministic
+setup, and persists candidate IDs. It never sends messages or places orders.
 """
 import json
 import os
