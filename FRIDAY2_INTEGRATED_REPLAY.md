@@ -179,3 +179,14 @@ The same per-timeframe object is required for M15, H1 and H4, with matching inte
 **Fail-closed rationale:** The archive loader reports gaps but does not have an attested provider/broker session calendar. The simulator therefore cannot distinguish a valid weekend/daily closure from missing historical data. Rather than infer closures, it blocks the final exit-path classification at the first gap. This conservative policy may mark legitimate market closures unavailable until a calendar is independently attested.
 
 **Tests added:** A gap immediately after the signal returns UNAVAILABLE; a gap after TP1 preserves the partial realization but does not invent a final outcome. Full CI verification is required.
+
+
+## 16. Fixed-parameter quarterly holdout diagnostics — 2026-12-31
+
+Added an optional quarterly diagnostic alongside the annual baseline backtest. The runner divides the requested year into Q1, Q2, Q3 and Q4. Each fold includes pre-window M5 warm-up candles but evaluates signals only inside its own quarter, truncates all M5/M15/H1 inputs before the exclusive quarter end, and rejects any returned signal outside the fold. Parameters remain fixed; there is no in-sample tuning or threshold selection.
+
+The report includes each fold's candidate/tested/closed/open counts, win rate, expectancy, total R, drawdown, sample-size assessment and the existing hypothetical cost grid. This is a chronology/leakage diagnostic, not proof of strategy robustness. The four folds use the same historical dataset and strategy parameters; no independent provider/broker evidence is added.
+
+**Verification:** Three new tests cover Q1–Q4 boundaries, warm-up history, future-candle exclusion, out-of-window signal rejection and invalid years. Core CI passed 264 tests on commit `7e4f1a3e297def4b057f6ae2f37784322f6abb01`. The first real-data quarterly report is pending the historical workflow run.
+
+**Safety boundary:** BID-only Dukascopy bars, unverified costs, unavailable historical session/news snapshots and unattested thresholds remain blockers. All outputs remain research diagnostics; `live_trading_approved=false`.
