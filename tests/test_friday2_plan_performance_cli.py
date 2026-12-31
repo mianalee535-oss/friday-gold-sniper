@@ -19,6 +19,7 @@ class PlanPerformanceCliTests(unittest.TestCase):
     def test_runs_four_bounded_samples_and_preserves_fail_closed_flags(self):
         expected = {
             "summaries": {plan: {"status": "NOT_EVALUATED"} for plan in "ABC"},
+            "trades": {plan: [] for plan in "ABC"},
             "candidate_diagnostics": {plan: {} for plan in "ABC"},
             "live_trading_approved": False,
         }
