@@ -29,7 +29,7 @@ class DukascopyLiveTests(unittest.TestCase):
         self.assertEqual(set(result), {"M5", "M15", "H1"})
         self.assertEqual(len(calls), 3)
         self.assertTrue(all("xauusd" in command for command in calls))
-        self.assertEqual(result["M5"][0]["datetime"], "2026-12-31T00:00:00+00:00")
+        self.assertEqual(result["M5"][0]["datetime"], "2027-01-01T00:00:00+00:00")
 
     def test_rejects_naive_now(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
