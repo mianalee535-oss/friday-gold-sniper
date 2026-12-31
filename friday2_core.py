@@ -469,7 +469,7 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         if candle_tp2:
             tp1_hit = True
             tp2_hit = True
-            partial_alert = not partial_taken
+            partial_alert = partial_alert or not partial_taken
             exit_candle = candle
             break
         if candle_tp1:
