@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from friday2_core import Candle
-from friday2_plan_replay import closed_slice, run_plan_candidate_replay
+from friday2_plan_replay import PLAN_ANALYZERS, closed_slice, run_plan_candidate_replay
 
 
 class CausalSliceTests(unittest.TestCase):
@@ -95,7 +95,7 @@ class PlanReplayTests(unittest.TestCase):
 
     def test_precomputed_mtf_ema_preserves_each_plan_result(self):
         from friday2_core import ema_prefix_series, swing_points
-        from friday2_plans import PLAN_ANALYZERS, _REPLAY_VALIDATION_TOKEN
+        from friday2_plans import _REPLAY_VALIDATION_TOKEN
 
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
