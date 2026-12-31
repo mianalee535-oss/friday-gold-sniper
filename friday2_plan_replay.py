@@ -6,9 +6,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from time import perf_counter
 
-from friday2_core import Candle, ema_prefix_series, swing_points
+from friday2_core import Candle, ema_prefix_series
 from friday2_plans import (
     _REPLAY_VALIDATION_TOKEN,
+    _build_plan_b_swing_cache,
     analyze_plan_a_setup,
     analyze_plan_b_setup,
     analyze_plan_c_setup,
@@ -141,7 +142,7 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
     # Swing confirmation is causal once two right-hand M5 candles exist.
     # Precompute over the archive once; each decision's breakout-index cutoff
     # below excludes any swing that was not confirmed as of that decision.
-    plan_b_swing_cache = swing_points(candles_by_timeframe["M5"])
+    plan_b_swing_cache = _build_plan_b_swing_cache(candles_by_timeframe["M5"])
     # EMA20 is recursive from the original SMA seed. Build its exact value
     # for every prefix once so each decision and each plan reuses the same
     # current/previous M15 and H1 EMA values.
