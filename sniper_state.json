@@ -8,13 +8,13 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 5:46 PM (Muscat)",
-    "live_price": 3564.7,
-    "atr": 6.01,
+    "updated_at": "31 Dec 2026 6:01 PM (Muscat)",
+    "live_price": 3569.9,
+    "atr": 5.93,
     "regime": "GUARD_BLOCK",
     "direction": "NO TRADE",
-    "score": 7,
-    "reason": "Location guard: BUY range ke upar wale hisse me hai (pos 0.79, supply 3578.33 ke paas) \u2014 supply par BUY nahi",
+    "score": 8,
+    "reason": "Deewar guard: BUY entry 3570.52 se sirf 2.44 pts par deewar 3572.96 hai, TP1 3583.74 us ke paar hai \u2014 deewar toote ya retest aaye tab entry",
     "news": "OPEN (No High-Impact USD News within 30m)",
     "htf_bull": 2,
     "htf_bear": 1,
@@ -28,16 +28,19 @@
     "eql": 3551.68,
     "bull_ob": null,
     "bear_ob": null,
-    "bull_fvg": null,
+    "bull_fvg": [
+      3556.93,
+      3562.86
+    ],
     "bear_fvg": [
-      3562.3,
-      3564.3
+      3572.96,
+      3574.11
     ],
     "killzone": true,
-    "entry": 3563.92,
-    "sl": 3551.23,
-    "tp1": 3581.69,
-    "tp2": 3595.64
+    "entry": 3570.52,
+    "sl": 3561.08,
+    "tp1": 3583.74,
+    "tp2": 3594.12
   },
   "history": [
     {
