@@ -1037,7 +1037,7 @@ During the post-hardening scanner run [53021281332](https://github.com/mianalee5
 - Pre-maps prior UTC-day PDH/PDL when the supplied M5 history actually contains the prior day.
 - Maps causally confirmed M15 swing highs/lows and EQH/EQL using only closed candles; the active map is capped at the nearest eight levels per side, with PDH/PDL reserved when available.
 - Adds active M15 supply/demand zone edges as separate mapped levels. Break/flip and sweep/reversal are evaluated as alternative scenarios at each mapped level.
-- Evaluates both AGGRESSIVE (displacement-body midpoint limit hypothesis) and CONFIRMED (retest/rejection) candidates.
+- Each mapped level now carries explicit two-way scenario templates: BUY-side liquidity maps sweep-reversal SELL and break-flip BUY; SELL-side liquidity maps sweep-reversal BUY and break-flip SELL. Each template predefines both AGGRESSIVE (displacement-body midpoint limit hypothesis) and CONFIRMED (retest/rejection) entry rules, wick-based stop anchor and nearest-magnet target rule. Exact numeric entry/SL/TP are only resolved when the trigger candle exists; fixed premarket prices would otherwise be stale.
 - BUY and SELL scenarios are both evaluated. If opposing-direction candidates occur in the same scan, all such candidates are marked `BLOCKED_AMBIGUOUS_TWO_WAY`; no side is silently preferred.
 - Each candidate includes entry, structural stop from the trigger candle, nearest mapped target magnet(s) where available, source level, setup, entry model and candle timestamp.
 - The existing append-only scan ledger preserves the complete Jaal map and candidate diagnostics. It also computes a cautious scan-to-scan market-movement audit using the prior scan close and the intervening M5 OHLC window. All outputs remain `RESEARCH_ONLY` and `actionable=false`.
@@ -1055,8 +1055,8 @@ During the post-hardening scanner run [53021281332](https://github.com/mianalee5
 
 ### Verification
 
-- Core test run `53028770084`: SUCCESS, 368 tests passed, including Jaal midpoint-entry, target-buffer, compact map, missing prior-day fail-closed, ambiguity guard, invalid timestamp, no-candidate and missed-move/no-fill honesty cases.
-- PR core test run `53028776494`: SUCCESS, 368 tests passed.
+- Core test run `53028967287`: SUCCESS, 369 tests passed, including aggressive and confirmed entry models, target-buffer, compact map, missing prior-day fail-closed, two-way scenario templates, ambiguity guard, invalid timestamp, no-candidate and missed-move/no-fill honesty cases.
+- PR core test run `53028997770`: SUCCESS, 369 tests passed.
 - An earlier assertion expected the wrong SELL target-side buffer (94.99 rather than 95.01); the assertion was corrected and the complete suite rerun successfully.
-- Scanner workflow run `53028758294` was still in progress at the last check; end-to-end ledger persistence with the new missed-move audit remains pending verification.
+- Scanner workflow run `53028967200`: SUCCESS. The append-only ledger was pushed and inspected. Its latest record contained one Jaal candidate, session gate `UNAVAILABLE` / `allow_new_entries=false`, and a scan-to-scan audit measured 2.76 XAUUSD price points upside and 0.04 downside across one newly closed M5 candle. The audit correctly labelled the prior candidate as `GATE`-blocked; `captured_points=null` because no order/fill tracking exists. The next scanner run after the scenario-template-only change was still pending at the last check.
 - `main`, production `sniper.py`, and PR #1 merge state are outside this change. PR #1 remains open/unmerged.
