@@ -240,3 +240,16 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - No weekend, holiday or daily-session closure is inferred. Without an attested provider/broker calendar, even a legitimate market closure is conservatively treated as an unresolved gap.
 - Added tests for an immediate post-signal gap and a gap after TP1. CI must pass on the final commit before this change is marked verified.
 - This is a replay-data integrity safeguard only. It does not attest the historical archive, establish execution prices/costs, calibrate the 0.50 partial fraction, or approve live trading.
+
+
+## 13. Fixed-parameter quarterly holdout diagnostics — 2026-12-31
+
+- Added `quarterly_walk_forward_backtest()` to run four chronological Q1–Q4 evaluation windows for a specified year.
+- Each fold uses only M5 candles before its exclusive end boundary. Earlier M5 candles are retained only for warm-up; M15/H1 are also truncated before the same fold end. The first evaluated M5 decision is at or after the quarter start.
+- Each fold reports candidate/tested/closed/open counts, win rate, expectancy, total R, drawdown, sample-size label and the predeclared hypothetical cost grid.
+- No training, parameter fitting, ranking or threshold optimization is performed on these folds. This is a chronological diagnostic split, not a claim of independent broker-grade out-of-sample validation.
+- Tests verify Q1–Q4 slicing, exclusion of all post-fold candles, warm-up availability, out-of-window signal rejection and invalid-year rejection.
+- GitHub Actions core tests on commit `7e4f1a3e297def4b057f6ae2f37784322f6abb01`: **264 tests passed**; push and PR core-test runs succeeded.
+- The 2026 historical workflow including quarterly diagnostics is still running at the time of this note; no quarterly performance result is asserted here.
+
+**Limitations remain:** The data is Dukascopy BID-only; provider calendar/session interpretation is NOT_ASSESSED; historical news/session context and broker BID/ASK, costs and fills are unavailable or unattested. Small quarter samples are inconclusive. `live_trading_approved=false`.
