@@ -163,6 +163,10 @@ def run_plan_performance_replay(
 
     if provenance is not None and not isinstance(provenance, dict):
         raise ValueError("provenance must be an object when supplied")
+    if (isinstance(partial_fraction, bool)
+            or not isinstance(partial_fraction, (int, float))
+            or not 0 < partial_fraction < 1):
+        raise ValueError("partial_fraction must be strictly between 0 and 1")
     candidate_report = run_plan_candidate_replay(candles_by_timeframe, start, end)
     m5 = candles_by_timeframe["M5"]
     index_by_time = {_stamp(candle.time): index for index, candle in enumerate(m5)}
@@ -191,31 +195,32 @@ def run_plan_performance_replay(
                 continue
             if isinstance(signal_id, str):
                 seen[plan].add(signal_id)
-            signal_stamp = _stamp(signal.get("candle_time"))
-            signal_index = index_by_time.get(signal_stamp)
-            decision_stamp = _stamp(row["decision_time"])
-            if (signal_index is None or signal_stamp + timedelta(minutes=5) != decision_stamp):
-                exit_result = {
-                    "status": "UNAVAILABLE",
-                    "reason": "Candidate signal candle does not match its causal M5 decision candle",
-                    "realized_r": 0.0, "events": [],
-                }
-            else:
-                future = m5[signal_index + 1:]
-                if end is not None:
-                    cutoff = end.astimezone(timezone.utc)
-                    future = [c for c in future
-                              if _stamp(c.time) + timedelta(minutes=5) <= cutoff]
-                try:
+            try:
+                signal_stamp = _stamp(signal.get("candle_time"))
+                signal_index = index_by_time.get(signal_stamp)
+                decision_stamp = _stamp(row["decision_time"])
+                if (signal_index is None
+                        or signal_stamp + timedelta(minutes=5) != decision_stamp):
+                    exit_result = {
+                        "status": "UNAVAILABLE",
+                        "reason": "Candidate signal candle does not match its causal M5 decision candle",
+                        "realized_r": 0.0, "events": [],
+                    }
+                else:
+                    future = m5[signal_index + 1:]
+                    if end is not None:
+                        cutoff = end.astimezone(timezone.utc)
+                        future = [c for c in future
+                                  if _stamp(c.time) + timedelta(minutes=5) <= cutoff]
                     exit_result = simulate_exit_path(
                         signal, future, partial_fraction=partial_fraction
                     )
-                except (TypeError, ValueError) as exc:
-                    exit_result = {
-                        "status": "UNAVAILABLE",
-                        "reason": f"Exit simulation rejected candidate: {exc}",
-                        "realized_r": 0.0, "events": [],
-                    }
+            except (AttributeError, TypeError, ValueError) as exc:
+                exit_result = {
+                    "status": "UNAVAILABLE",
+                    "reason": f"Exit simulation rejected candidate: {exc}",
+                    "realized_r": 0.0, "events": [],
+                }
             plan_trades[plan].append({
                 "plan": plan,
                 "signal_id": signal_id,
