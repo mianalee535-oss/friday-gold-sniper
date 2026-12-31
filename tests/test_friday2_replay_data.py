@@ -92,6 +92,8 @@ class ReplayDataLoaderTests(unittest.TestCase):
         rows = self.payload["timeframes"]["M5"]["candles"]
         rows[2]["datetime"] = (datetime.fromisoformat(rows[1]["datetime"]) +
                                timedelta(minutes=15)).isoformat()
+        rows[3]["datetime"] = (datetime.fromisoformat(rows[2]["datetime"]) +
+                               timedelta(minutes=5)).isoformat()
         # Keep chronology valid while exposing a two-slot gap.
         candles, report = parse_replay_dataset(self.payload)
         coverage = report["coverage"]["M5"]
