@@ -9,8 +9,8 @@ class IntegratedReplayCliTests(unittest.TestCase):
     def test_runs_four_bounded_windows_and_fails_closed_without_context(self):
         calls = []
 
-        def fake_replay(data, historical_context_provider, start_time, end_time):
-            calls.append((start_time, end_time, historical_context_provider(start_time)))
+        def fake_replay(data, historical_context_provider, start_time, end_time, max_history):
+            calls.append((start_time, end_time, historical_context_provider(start_time), max_history))
             return {
                 "status": "COMPLETED_DIAGNOSTIC",
                 "decision_count": 10,
@@ -44,6 +44,12 @@ class IntegratedReplayCliTests(unittest.TestCase):
         self.assertTrue(all(x[2] == {
             "session_status": "UNAVAILABLE", "news_status": "UNAVAILABLE"
         } for x in calls))
+        self.assertTrue(all(x[3] == {
+            "M5": 180, "M15": 180, "H1": 120, "H4": 120
+        } for x in calls))
+        self.assertEqual(report["history_limits"], {
+            "M5": 180, "M15": 180, "H1": 120, "H4": 120
+        })
         self.assertTrue(all(x["eligible_decision_count"] == 0 for x in report["folds"]))
         self.assertTrue(all(x["global_risk_status_counts"] == {"UNAVAILABLE": 1}
                             for x in report["folds"]))
