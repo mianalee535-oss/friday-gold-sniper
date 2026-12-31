@@ -850,3 +850,15 @@ Uploaded artifact: `friday2-xauusd-backtest-52993509430`; size 3,922,713 bytes; 
 This section supersedes stale pending-state statements in sections 41 and 42 for run 52993509430. The matching ATR PR CI run [52993536920](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52993536920) is also confirmed **SUCCESS** (344 tests passed), so section 41's statement that the matching PR run was still being checked is no longer current.
 
 Current development head at this documentation update is `342f5cfc9d0a57462af318237ebd2af677cc3c67`. Core push run [52994351900](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52994351900) and PR run [52994357378](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52994357378) both completed **SUCCESS**, with 347 tests passed in each. The previously observed npx diagnostic did not appear in these two logs; its earlier source remains unidentified, so this is not a root-cause resolution. PR #1 remains open and unmerged. Live trading remains **NOT APPROVED**.
+
+
+
+## 45. Per-plan replay timing telemetry — 2026-12-31
+
+The bounded quarterly Plan A/B/C replay report now exports the candidate-replay wall time and per-plan analyzer timing for each fold: total analyzer seconds, average milliseconds per decision, and decision count. This makes later optimized-head runs measurable without conflating provider download, archive conversion, baseline backtest, integrated diagnostics, candidate analysis, and exit simulation. The timing fields are observational only and do not change candidate eligibility, thresholds, exits, or strategy semantics.
+
+A focused CLI test verifies that the replay timing fields are preserved in each quarterly fold. Core push run [52996119892](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996119892) completed **SUCCESS** with **347 tests passed**. Matching PR run [52996122941](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996122941) was still in progress at the time of this entry and is not yet claimed successful.
+
+The history workflow was automatically triggered by the replay CLI change: [run 52996115268](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52996115268). At the time of this entry it was downloading the four-timeframe Dukascopy archive; no Plan A/B/C timings or artifact are available yet. When it completes, inspect the artifact and record the actual per-fold timing values. This run is the first expected timing capture after the timing export change, but the exact checked-out commit must be confirmed from the run metadata before attributing it to the current code head.
+
+No end-to-end speedup is claimed until comparable runs on identified code heads and equivalent data windows are available. No arbitrary lookback cap or strategy-semantic change has been introduced. Live trading remains **NOT APPROVED**.
