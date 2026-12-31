@@ -236,6 +236,16 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertIn("liquidity_sweeps", result)
         self.assertIn("breakout_retests", result)
 
+    def test_lightweight_snapshot_skips_display_only_detectors(self):
+        candles = [Candle(str(i), 10+i*0.1, 11+i*0.1, 9+i*0.1, 10.5+i*0.1) for i in range(25)]
+        detailed = structure_snapshot(candles, "M15", 1.0)
+        light = structure_snapshot(candles, "M15", 1.0, include_details=False)
+        self.assertEqual(light["ema20"], detailed["ema20"])
+        self.assertEqual(light["atr14"], detailed["atr14"])
+        self.assertNotIn("supply_demand", light)
+        self.assertNotIn("order_blocks", light)
+        self.assertNotIn("zone_reactions", light)
+
     def test_monitor_position_alerts_partial_profit_at_tp1(self):
         candles = [Candle("t", 2000, 2016, 1998, 2010)]
         result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
