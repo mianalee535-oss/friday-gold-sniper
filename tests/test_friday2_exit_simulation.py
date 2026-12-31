@@ -62,8 +62,12 @@ class ExitSimulationTests(unittest.TestCase):
     def test_rejects_candle_at_or_before_signal_time(self):
         with self.assertRaisesRegex(ValueError, "strictly after signal"):
             simulate_exit_path(signal(), [bar(0, 2005, 1995)])
-        with self.assertRaisesRegex(ValueError, "strictly after signal"):
+        with self.assertRaisesRegex(ValueError, "start after the signal M5 candle closes"):
             simulate_exit_path(signal(), [bar(-5, 2005, 1995)])
+
+    def test_rejects_duplicate_future_candle_timestamps(self):
+        with self.assertRaisesRegex(ValueError, "strictly chronological"):
+            simulate_exit_path(signal(), [bar(5, 2005, 1995), bar(5, 2006, 1994)])
 
     def test_rejects_out_of_order_future_candles(self):
         with self.assertRaisesRegex(ValueError, "strictly after signal and chronological"):
