@@ -323,7 +323,7 @@ class Friday2CoreTests(unittest.TestCase):
         candles = [Candle(str(i), 2000, 2001, 1999, 2000) for i in range(25)]
         result = analyze_xauusd_setup({"M5": candles, "M15": candles, "H1": candles}, now)
         self.assertEqual(result["status"], "WAIT")
-        self.assertIn("bias is mixed", result["reason"])
+        self.assertIn("price/EMA20 slope alignment", result["reason"])
 
     def test_setup_engine_builds_candidate_after_confirmed_bullish_sweep(self):
         now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
