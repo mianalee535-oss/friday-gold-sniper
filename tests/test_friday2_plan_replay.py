@@ -85,6 +85,31 @@ class PlanReplayTests(unittest.TestCase):
         self.assertTrue(all(report["summaries"][p]["decision_count"] == 30 for p in "ABC"))
         self.assertFalse(report["performance_evaluated"])
 
+    def test_end_boundary_is_exclusive(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {
+            "M5": [
+                Candle((start + timedelta(minutes=5 * i)).isoformat(),
+                       100, 101, 99, 100)
+                for i in range(3)
+            ],
+            "M15": [],
+            "H1": [],
+        }
+        with patch("friday2_plan_replay.PLAN_ANALYZERS", {
+            plan: (lambda sliced, now: {"status": "WAIT", "reason": "fixture"})
+            for plan in "ABC"
+        }):
+            report = run_plan_candidate_replay(
+                data, start=start, end=start + timedelta(minutes=10)
+            )
+        for plan in "ABC":
+            self.assertEqual(report["summaries"][plan]["decision_count"], 1)
+            self.assertEqual(
+                report["ledgers"][plan][0]["decision_time"],
+                (start + timedelta(minutes=5)).isoformat(),
+            )
+
     def test_no_candidate_plan_is_not_evaluated_not_zero_loss(self):
         data = {"M5": [], "M15": [], "H1": []}
         report = run_plan_candidate_replay(data)
