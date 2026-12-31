@@ -8,18 +8,18 @@
     "time": "2026-12-30T20:16:26.033747+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 8:01 AM (Muscat)",
-    "live_price": 3565.63,
-    "atr": 9.7,
+    "updated_at": "31 Dec 2026 8:16 AM (Muscat)",
+    "live_price": 3577.3,
+    "atr": 10.34,
     "regime": "CHAOS_SHIELD",
     "direction": "NO TRADE",
     "score": 5,
-    "reason": "Extreme Volatility Spike (ATR 9.70) \u2014 SL hunt se bachao",
+    "reason": "Extreme Volatility Spike (ATR 10.34) \u2014 SL hunt se bachao",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 2,
-    "htf_bear": 1,
+    "htf_bull": 3,
+    "htf_bear": 0,
     "h1_bias": "BULLISH",
-    "h4_bias": "BEARISH",
+    "h4_bias": "BULLISH",
     "demand_60": 3509.26,
     "supply_60": 3576.92,
     "asian_hi": null,
@@ -27,8 +27,8 @@
     "eqh": 3537.71,
     "eql": 3520.53,
     "bull_ob": [
-      3529.83,
-      3534.7
+      3566.59,
+      3571.94
     ],
     "bear_ob": null,
     "bull_fvg": [
