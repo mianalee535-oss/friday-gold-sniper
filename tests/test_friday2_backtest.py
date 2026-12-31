@@ -113,6 +113,10 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(report["performance_by_trigger"]["SELL_SIDE_SWEEP"]["closed_trades"], 1)
         self.assertEqual(report["performance_by_utc_hour"]["1"]["closed_trades"], 1)
         self.assertEqual(report["results"][0]["trigger_level"], 1998)
+        self.assertEqual([x["round_trip_cost_points"] for x in report["cost_sensitivity"],],
+                         [0.0, 0.05, 0.10, 0.20, 0.30, 0.50])
+        self.assertEqual(report["cost_sensitivity"][0]["expectancy_r"], 1.75)
+        self.assertLess(report["cost_sensitivity"][-1]["expectancy_r"], 1.75)
         decision_time, history = seen[0]
         self.assertTrue(all(
             backtest._stamp(c.time) + timedelta(minutes=15) <= decision_time
