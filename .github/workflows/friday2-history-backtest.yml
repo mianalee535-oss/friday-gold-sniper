@@ -31,6 +31,11 @@ on:
         required: true
         default: "0"
         type: string
+      plan_sample_days:
+        description: "Days sampled at the start of each quarter for Plan A/B/C diagnostics (1-7; bounded sample, not full-quarter)"
+        required: true
+        default: "7"
+        type: string
 
 permissions:
   contents: read
@@ -43,6 +48,7 @@ jobs:
       DATE_FROM: ${{ inputs.date_from || '2026-01-01' }}
       DATE_TO: ${{ inputs.date_to || '2027-01-01' }}
       COST_POINTS: ${{ inputs.cost_points || '0' }}
+      PLAN_SAMPLE_DAYS: ${{ inputs.plan_sample_days || '7' }}
     steps:
       - name: Checkout development branch
         uses: actions/checkout@v7.0.1
@@ -72,6 +78,9 @@ jobs:
           cost = float(os.environ["COST_POINTS"])
           if cost < 0 or cost != cost or cost == float("inf"):
               raise SystemExit("COST_POINTS must be finite and non-negative")
+          sample_days = int(os.environ["PLAN_SAMPLE_DAYS"])
+          if not 1 <= sample_days <= 7:
+              raise SystemExit("PLAN_SAMPLE_DAYS must be an integer from 1 through 7")
           PY
 
       - name: Download free Dukascopy XAUUSD BID candles
@@ -163,7 +172,7 @@ jobs:
 
       - name: Run bounded Plan A/B/C OHLC exit samples
         run: |
-          python friday2_plan_performance_cli.py replay_xauusd.json --year 2026 --days 1 --output plan-separated-replay.json
+          python friday2_plan_performance_cli.py replay_xauusd.json --year 2026 --days "$PLAN_SAMPLE_DAYS" --output plan-separated-replay.json
 
       - name: Upload historical data and replay provenance
         uses: actions/upload-artifact@v7.0.2
