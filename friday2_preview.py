@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import requests
 
 from friday2_core import analyze_twelvedata_payloads
+from friday2_state import load_state, record_signal
 
 
 API_URL = "https://api.twelvedata.com/time_series"
@@ -49,12 +50,21 @@ def main() -> int:
     if not api_key:
         print("WAIT: TWELVEDATA_API_KEY environment variable is not configured.")
         return 2
+    state_path = os.environ.get("FRIDAY2_STATE_PATH", ".friday2_signal_history.json")
     try:
+        state = load_state(state_path)
+        seen_ids = [item["signal_id"] for item in state["seen_signals"]]
         raw = {
             timeframe: fetch_timeframe(api_key, interval, outputsize)
             for timeframe, (interval, outputsize) in TIMEFRAMES.items()
         }
-        result = analyze_twelvedata_payloads(raw, datetime.now(timezone.utc))
+        result = analyze_twelvedata_payloads(
+            raw, datetime.now(timezone.utc), seen_signal_ids=seen_ids
+        )
+        if result.get("status") == "CANDIDATE":
+            result["deduplication"] = record_signal(
+                state_path, result["signal_id"]
+            )["status"]
         print(json.dumps(result, indent=2, default=str))
         return 0 if result.get("status") == "CANDIDATE" else 1
     except (requests.RequestException, RuntimeError, ValueError) as exc:
