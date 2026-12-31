@@ -162,8 +162,36 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
         except Exception as exc:
             event_extraction = {"status": "UNAVAILABLE", "source_id": "bls_official_ical",
                                 "event_count": 0, "reason": str(exc)[:300]}
+    additional_extractions = {}
+    if archived:
+        from friday2_econ_schedule import parse_bea_schedule, parse_census_schedule
+        parser_specs = {
+            "bea_schedule_2027": ("bea_events.json", parse_bea_schedule),
+            "census_schedule_2027": ("census_events.json", parse_census_schedule),
+        }
+        for source_id, (filename, parser) in parser_specs.items():
+            source_row = next((row for row in rows if row["source_id"] == source_id), None)
+            if not source_row or source_row["status"] != "ARCHIVED":
+                additional_extractions[source_id] = {
+                    "status": "UNAVAILABLE", "event_count": 0,
+                    "reason": "Official source snapshot unavailable"}
+                continue
+            try:
+                source_file = target / (source_id + ".html")
+                events = parser(source_file.read_bytes(), source_row["url"])
+                payload = {"source_id": source_id, "source_url": source_row["url"],
+                           "source_sha256": source_row["sha256"], "events": events}
+                (target / filename).write_text(
+                    json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+                additional_extractions[source_id] = {
+                    "status": "EXTRACTED_LIMITED_FIELDS", "event_count": len(events),
+                    "limitations": ["Timezone not established; local time retained",
+                                    "No impact classification", "No trading clearance"]}
+            except Exception as exc:
+                additional_extractions[source_id] = {
+                    "status": "UNAVAILABLE", "event_count": 0, "reason": str(exc)[:300]}
     manifest = {
-        "schema_version": 2,
+        "schema_version": 3,
         "fetched_at": now.astimezone(timezone.utc).isoformat(),
         "status": "COMPLETE_SNAPSHOT" if archived == len(rows) else "PARTIAL_UNAVAILABLE",
         "source_count": len(rows),
@@ -171,6 +199,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
         "sources": rows,
         "trading_clearance": "NEVER_GRANTED_BY_THIS_ARCHIVE",
         "event_extraction": event_extraction,
+        "additional_event_extractions": additional_extractions,
         "coverage_claim": "NO_COMPLETENESS_CLAIM",
     }
     (target / "manifest.json").write_text(
