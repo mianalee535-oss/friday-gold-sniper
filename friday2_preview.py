@@ -13,6 +13,7 @@ import subprocess
 from friday2_duka_live import fetch_dukascopy_payloads
 from friday2_core import analyze_twelvedata_payloads, parse_closed_candles
 from friday2_state import load_state, record_signal
+from friday2_monitor import monitor_open_positions
 
 
 def main() -> int:
@@ -55,10 +56,15 @@ def main() -> int:
                 "freshness_limits_minutes": max_age_minutes,
             }, indent=2, default=str))
             return 1
+        position_path = os.environ.get("FRIDAY2_POSITION_STATE_PATH", ".friday2_position_history.json")
+        position_monitoring = monitor_open_positions(
+            position_path, raw["M5"], scan_time
+        )
         result = analyze_twelvedata_payloads(
             raw, scan_time, seen_signal_ids=seen_ids
         )
         result["market_data"] = market_data
+        result["position_monitoring"] = position_monitoring
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
                 state_path, result["signal_id"]
