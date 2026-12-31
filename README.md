@@ -94,3 +94,8 @@ The converter can also be run locally after downloading three Dukascopy JSON fil
 python friday2_duka_import.py --m5 xauusd-m5.json --m15 xauusd-m15.json --h1 xauusd-h1.json --output historical_xauusd.json
 python friday2_backtest.py historical_xauusd.json --cost-points 0.0
 ```
+
+
+### Persistent position monitoring journal
+
+`friday2_positions.py` adds a dependency-free, alert-only JSON journal for positions supplied by a reviewed caller. It validates direction and ordered entry/SL/TP levels, records TP1 partial-profit and reversal warnings, marks SL/TP2 touches terminal, and creates deterministic event IDs so reprocessing the same candle after a restart does not duplicate an alert. It fails closed on corrupt history, caps retained positions/events, and uses atomic replacement. Like the signal store, it is single-writer and must be called under a shared run lock if multiple processes may write. It does not connect to a broker, infer an actual filled position, send WhatsApp messages, or execute/modify orders. Unit tests cover persistence, duplicate suppression, terminal-state handling and invalid input.
