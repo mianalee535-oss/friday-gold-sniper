@@ -50,10 +50,31 @@ def _parse_dataset(data: dict) -> dict[str, list[Candle]]:
     return parsed
 
 
+def _apply_cost_model(outcome: dict, risk_points: float, cost_points: float) -> dict:
+    """Deduct an assumed round-trip cost, expressed in XAUUSD price points."""
+    if (not isinstance(cost_points, (int, float)) or isinstance(cost_points, bool)
+            or not float("-inf") < cost_points < float("inf") or cost_points < 0):
+        raise ValueError("cost_points must be a finite non-negative number")
+    if (not isinstance(risk_points, (int, float)) or isinstance(risk_points, bool)
+            or not float("-inf") < risk_points < float("inf") or risk_points <= 0):
+        raise ValueError("risk_points must be a finite positive number")
+    adjusted = dict(outcome)
+    gross = adjusted.get("realized_r")
+    if adjusted.get("status") in {"STOP", "TP1_THEN_STOP", "TP2", "OPEN"}:
+        if not isinstance(gross, (int, float)) or isinstance(gross, bool) or not float("-inf") < gross < float("inf"):
+            raise ValueError("Trade outcome has invalid realized_r")
+        cost_r = cost_points / risk_points
+        adjusted["gross_realized_r"] = round(float(gross), 4)
+        adjusted["cost_r"] = round(cost_r, 4)
+        adjusted["realized_r"] = round(float(gross) - cost_r, 4)
+    return adjusted
+
+
 def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
                           lookahead_m5: int = 48,
                           warmup_m5: int = 120,
-                          max_stop_points: float = 11.0) -> dict:
+                          max_stop_points: float = 11.0,
+                          cost_points: float = 0.0) -> dict:
     """Evaluate each M5 close using only fully closed data available then.
 
     Higher-timeframe candles are admitted only when their own close time is
@@ -64,6 +85,9 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         raise ValueError("lookahead_m5 must be a positive integer")
     if not isinstance(warmup_m5, int) or isinstance(warmup_m5, bool) or warmup_m5 < 21:
         raise ValueError("warmup_m5 must be an integer >= 21")
+    if (not isinstance(cost_points, (int, float)) or isinstance(cost_points, bool)
+            or not float("-inf") < cost_points < float("inf") or cost_points < 0):
+        raise ValueError("cost_points must be a finite non-negative number")
     if set(candles_by_timeframe) != set(INTERVALS):
         raise ValueError("M5, M15 and H1 candle lists are required")
     m5 = candles_by_timeframe["M5"]
@@ -94,6 +118,9 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
             signal["direction"], signal["entry"], signal["stop"],
             signal["target1"], signal["target2"], future,
         )
+        outcome = _apply_cost_model(
+            outcome, abs(signal["entry"] - signal["stop"]), cost_points
+        )
         outcome.update({
             "signal_time": m5[index].time,
             "direction": signal["direction"],
@@ -112,7 +139,8 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         "open_or_unresolved": sum(1 for item in results if item["status"] == "OPEN"),
         "lookahead_m5": lookahead_m5,
         "warmup_m5": warmup_m5,
-        "method": "walk-forward; closed candles only; stop-first same-candle assumption",
+        "assumed_round_trip_cost_points": cost_points,
+        "method": "walk-forward; closed candles only; stop-first same-candle assumption; net R after configured cost",
         "results": results,
     })
     return summary
@@ -123,12 +151,17 @@ def main() -> int:
     parser.add_argument("dataset", help="JSON file with M5, M15 and H1 raw candle arrays")
     parser.add_argument("--lookahead-m5", type=int, default=48)
     parser.add_argument("--warmup-m5", type=int, default=120)
+    parser.add_argument(
+        "--cost-points", type=float, default=0.0,
+        help="Assumed total round-trip spread/slippage cost in XAUUSD price points (default: 0)",
+    )
     args = parser.parse_args()
     try:
         raw = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
         candles = _parse_dataset(raw)
         report = walk_forward_backtest(
-            candles, lookahead_m5=args.lookahead_m5, warmup_m5=args.warmup_m5
+            candles, lookahead_m5=args.lookahead_m5, warmup_m5=args.warmup_m5,
+            cost_points=args.cost_points,
         )
         print(json.dumps(report, indent=2))
         return 0
