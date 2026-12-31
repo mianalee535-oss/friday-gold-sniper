@@ -86,14 +86,19 @@ class PlanAIntegrationTests(unittest.TestCase):
             Candle((datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=130)).isoformat(),
                    2002.7, 2010.0, 2002.5, 2009.5),
         ])
-        def trend(tf_minutes):
+        def trend(tf_minutes, start, direction=1):
             rows = []
             for i in range(30):
-                close = 2000 + i * 0.5
-                stamp = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=tf_minutes*i)
-                rows.append(Candle(stamp.isoformat(), close - 0.1, close + 0.2, close - 0.2, close))
+                close = 2000 + direction * i * 0.5
+                stamp = start + timedelta(minutes=tf_minutes*i)
+                rows.append(Candle(stamp.isoformat(), close - direction * 0.1,
+                                   close + 0.2, close - 0.2, close))
             return rows
-        return {"M5": m5, "M15": trend(15), "H1": trend(60)}
+        return {
+            "M5": m5,
+            "M15": trend(15, datetime(2025, 12, 31, 18, 45, tzinfo=timezone.utc)),
+            "H1": trend(60, datetime(2025, 12, 30, 21, 0, tzinfo=timezone.utc)),
+        }
 
     def test_plan_a_runs_through_bias_risk_and_lifecycle_gates(self):
         from friday2_plans import analyze_plan_a_setup
@@ -110,7 +115,11 @@ class PlanAIntegrationTests(unittest.TestCase):
     def test_plan_a_integration_rejects_unaligned_higher_timeframes(self):
         from friday2_plans import analyze_plan_a_setup
         data = self.make_data()
-        data["H1"] = list(reversed(data["H1"]))
+        data["H1"] = [
+            Candle(row.time, 2015 - i * 0.5 + 0.1, 2015 - i * 0.5 + 0.2,
+                   2015 - i * 0.5 - 0.2, 2015 - i * 0.5)
+            for i, row in enumerate(data["H1"])
+        ]
         now = datetime(2026, 1, 1, 2, 20, tzinfo=timezone.utc)
         result = analyze_plan_a_setup(data, now)
         self.assertEqual(result["status"], "WAIT")
