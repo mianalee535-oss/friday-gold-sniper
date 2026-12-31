@@ -119,13 +119,18 @@ def atr(candles: list[Candle], period: int = 14) -> Optional[float]:
     """
     if len(candles) < period + 1:
         return None
+    # Only the final `period` true ranges contribute to the result.
+    # Start at the first candle needed for that exact suffix, retaining its
+    # preceding close; this preserves the same values and summation order
+    # while avoiding a full-history scan on every replay decision.
+    first_index = max(1, len(candles) - period)
     tr = []
-    for i in range(1, len(candles)):
+    for i in range(first_index, len(candles)):
         cur, prev = candles[i], candles[i - 1]
         tr.append(max(cur.high - cur.low,
                       abs(cur.high - prev.close),
                       abs(cur.low - prev.close)))
-    return sum(tr[-period:]) / period
+    return sum(tr) / period
 
 
 def swing_points(candles: list[Candle], left: int = 2, right: int = 2):
