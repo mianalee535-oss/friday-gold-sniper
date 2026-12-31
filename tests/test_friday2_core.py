@@ -70,6 +70,30 @@ class Friday2CoreTests(unittest.TestCase):
         ]
         self.assertAlmostEqual(atr(candles, 2), 3.0)
 
+    def test_atr_suffix_optimization_matches_full_history_reference(self):
+        for count in (15, 16, 30, 100, 257):
+            candles = []
+            for i in range(count):
+                close = 1900.0 + ((i * 17) % 31) * 0.13
+                candles.append(Candle(
+                    str(i), close - 0.2, close + 0.7 + (i % 3) * 0.1,
+                    close - 0.8 - (i % 5) * 0.1, close,
+                ))
+            for period in (1, 2, 14):
+                if count < period + 1:
+                    continue
+                true_ranges = []
+                for i in range(1, len(candles)):
+                    current, previous = candles[i], candles[i - 1]
+                    true_ranges.append(max(
+                        current.high - current.low,
+                        abs(current.high - previous.close),
+                        abs(current.low - previous.close),
+                    ))
+                reference = sum(true_ranges[-period:]) / period
+                self.assertEqual(atr(candles, period), reference,
+                                 f"count={count}, period={period}")
+
     def test_atr_is_sma_of_true_ranges_not_wilder_smoothing(self):
         candles = [
             Candle("1", 10, 12, 9, 11),
