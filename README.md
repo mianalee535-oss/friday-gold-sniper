@@ -15,7 +15,8 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 - Risk gate with an 11-point default stop cap, minimum 1.4R TP1 reward/risk, and default 2R TP2.
 - TP2 clipping before a known opposing zone when a safe target remains.
 - Position monitoring for stop/TP touches, partial-profit alerts, and reversal warnings.
-- Conservative OHLC backtest outcome evaluator: stop-first when stop and target overlap within one candle; partial exits are accounted for in R multiples.
+- Conservative OHLC trade-path evaluator: stop-first when stop and target overlap within one candle; partial exits are accounted for in R multiples.
+- Walk-forward backtest runner (`friday2_backtest.py`) that only uses higher-timeframe candles after they have closed, prevents overlapping simulated trades, and reports win rate, expectancy, total R and drawdown.
 - Signal validation, 15-minute expiry, and deterministic duplicate IDs.
 - Multi-timeframe XAUUSD setup candidate engine:
   - H1 and M15 EMA20 bias must agree.
@@ -60,3 +61,18 @@ GitHub Actions runs the same test suite on pushes to `friday-2.0-dev` and pull r
 ### Detector limitations
 
 Supply/demand and order-block outputs are deterministic technical candidates, not guaranteed institutional levels or discretionary ICT interpretations. They require further historical validation and tuning before any live use. AI visual chart/screenshot interpretation is still unimplemented. No free vision model/runtime has been configured in this GitHub Actions environment, so the core does not pretend to interpret chart images.
+
+
+### Historical walk-forward backtesting
+
+The offline `friday2_backtest.py` runner accepts a JSON export with three arrays named `M5`, `M15`, and `H1`. Each array contains Twelve Data-style candle objects with `datetime`, `open`, `high`, `low`, and `close` fields. Example structure:
+
+```json
+{
+  "M5": [{"datetime": "2026-01-01T00:00:00Z", "open": "2000", "high": "2002", "low": "1999", "close": "2001"}],
+  "M15": [],
+  "H1": []
+}
+```
+
+Run `python friday2_backtest.py historical_xauusd.json`. The default simulation looks ahead 48 M5 candles (four hours) and uses 120 M5 candles as warm-up. Higher-timeframe history is filtered by its actual candle close time at each decision point to prevent look-ahead leakage. Same-candle stop/target ambiguity is resolved conservatively as stop-first. OPEN trades are excluded from closed-trade win rate and expectancy. A meaningful performance claim requires a sufficiently large, representative historical dataset and subsequent out-of-sample validation; this runner does not invent or generate historical prices.
