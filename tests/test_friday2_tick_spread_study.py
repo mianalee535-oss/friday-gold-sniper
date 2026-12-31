@@ -24,6 +24,12 @@ class TickSpreadStudyTests(unittest.TestCase):
                          "OBSERVED_SPAN_ONLY_NOT_SESSION_ATTESTED")
         self.assertAlmostEqual(report["spread_price_points"]["median"], 0.2)
         self.assertAlmostEqual(report["spread_price_points"]["maximum"], 0.3)
+        self.assertEqual(
+            report["daily_spread_price_points"]["2026-01-01"]["tick_count"], 3
+        )
+        self.assertAlmostEqual(
+            report["daily_spread_price_points"]["2026-01-01"]["p95"], 0.29
+        )
         self.assertFalse(report["scope"]["broker_equivalence_attested"])
         self.assertFalse(report["scope"]["live_trading_approved"])
 
