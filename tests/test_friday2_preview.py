@@ -167,6 +167,9 @@ class PreviewRunnerTests(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             self.assertEqual(friday2_preview.main(), 1)
         self.assertEqual(json.loads(output.getvalue())["status"], "ERROR")
+        friday2_preview.append_scan_record.assert_called_once()
+        recorded = friday2_preview.append_scan_record.call_args.args[1]
+        self.assertEqual(recorded["status"], "ERROR")
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
