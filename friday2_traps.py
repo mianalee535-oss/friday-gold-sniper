@@ -52,8 +52,16 @@ def detect_trap(candles: list[Candle], atr_value: float,
         return {"status": "UNAVAILABLE", "reason": "Retest window must be 1 to 20"}
 
     latest = candles[-1]
-    prior = candles[max(0, len(candles) - lookback - 1):-1]
-    highs, lows = swing_points(prior)
+    prior_start = max(0, len(candles) - lookback - 1)
+    prior_end = len(candles) - 1
+    # Compute swings once. A swing at index j is only confirmed after j+2;
+    # every consumer below applies that strict causal cutoff, so later bars
+    # cannot leak into an earlier breakout decision.
+    all_highs, all_lows = swing_points(candles)
+    highs = [(j, level) for j, level in all_highs
+             if prior_start + 2 <= j < prior_end - 2]
+    lows = [(j, level) for j, level in all_lows
+            if prior_start + 2 <= j < prior_end - 2]
     tolerance = max(float(atr_value) * 0.10, 0.01)
     events = []
 
@@ -74,7 +82,11 @@ def detect_trap(candles: list[Candle], atr_value: float,
     # the level and the latest candle has now closed back through that level.
     for i in range(max(5, len(candles) - retest_window - 1), len(candles) - 1):
         breakout = candles[i]
-        pre_highs, pre_lows = swing_points(candles[:i])
+        # Only swings confirmed strictly before this breakout candle are
+        # eligible. Their right-hand confirmation bars are therefore also
+        # strictly in the past; cached full-series points remain causal.
+        pre_highs = [(j, level) for j, level in all_highs if 2 <= j < i - 2]
+        pre_lows = [(j, level) for j, level in all_lows if 2 <= j < i - 2]
         for _, level in pre_highs:
             if breakout.close > level + tolerance and breakout.close > breakout.open:
                 if latest.high >= level - tolerance and latest.close < level:
