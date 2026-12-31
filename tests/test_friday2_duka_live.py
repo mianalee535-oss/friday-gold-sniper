@@ -16,7 +16,7 @@ class DukascopyLiveTests(unittest.TestCase):
                 "open": 2000.0, "high": 2002.0,
                 "low": 1998.0, "close": 2001.0,
             }]
-            for label in ("M5", "M15", "H1")
+            for label in ("M5", "M15", "H1", "H4")
         }
 
     def test_downloads_all_timeframes_and_normalizes_utc_timestamps(self):
@@ -25,7 +25,7 @@ class DukascopyLiveTests(unittest.TestCase):
         ))
         now = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)
         result = fetch_dukascopy_payloads(now, runner=runner)
-        self.assertEqual(set(result), {"M5", "M15", "H1"})
+        self.assertEqual(set(result), {"M5", "M15", "H1", "H4"})
         self.assertEqual(result["M5"][0]["datetime"], "2026-12-31T00:00:00+00:00")
         self.assertEqual(runner.call_args.kwargs["timeout"], 240)
 
@@ -34,7 +34,7 @@ class DukascopyLiveTests(unittest.TestCase):
             fetch_dukascopy_payloads(datetime(2026, 12, 31))
 
     def test_propagates_download_failure(self):
-        runner = Mock(side_effect=subprocess.CalledProcessError(1, ["node"]))
+        runner = Mock(side_effect=subprocess.CalledProcessError(1, ["npx"]))
         with self.assertRaises(subprocess.CalledProcessError):
             fetch_dukascopy_payloads(
                 datetime(2027, 1, 1, tzinfo=timezone.utc), runner=runner
@@ -51,11 +51,11 @@ class DukascopyLiveTests(unittest.TestCase):
             )
 
     def test_rejects_empty_timeframe(self):
-        self.payload["H1"] = []
+        self.payload["H4"] = []
         runner = Mock(return_value=subprocess.CompletedProcess(
             ["node"], 0, json.dumps(self.payload), ""
         ))
-        with self.assertRaisesRegex(RuntimeError, "H1 returned no candles"):
+        with self.assertRaisesRegex(RuntimeError, "H4 returned no candles"):
             fetch_dukascopy_payloads(
                 datetime(2027, 1, 1, tzinfo=timezone.utc), runner=runner
             )
