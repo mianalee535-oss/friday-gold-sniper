@@ -230,7 +230,7 @@ def run_plan_performance_replay(
                     if end is not None:
                         cutoff = end.astimezone(timezone.utc)
                         future = [c for c in future
-                                  if _stamp(c.time) + timedelta(minutes=5) <= cutoff]
+                                  if _stamp(c.time) + timedelta(minutes=5) < cutoff]
                     exit_result = simulate_exit_path(
                         signal, future, partial_fraction=partial_fraction
                     )
