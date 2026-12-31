@@ -153,6 +153,21 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result["status"], "TP2")
         self.assertEqual(result["realized_r"], 1.75)
 
+    def test_backtest_rejects_malformed_future_candles(self):
+        bad_candles = [
+            [Candle("bad", 2000, 1990, 1995, 2000)],
+            [Candle("bad", True, 2001, 1999, 2000)],
+            [Candle("bad", 2000, 2001, 2002, 2000)],
+            [Candle("same", 2000, 2001, 1999, 2000),
+             Candle("same", 2000, 2001, 1999, 2000)],
+        ]
+        for candles in bad_candles:
+            with self.subTest(candles=candles):
+                result = evaluate_trade_path(
+                    "BUY", 2000, 1990, 2015, 2020, candles
+                )
+                self.assertEqual(result["status"], "INVALID")
+
     def test_backtest_handles_sell_tp2(self):
         candle = Candle("tp2", 2000, 2001, 1979, 1982)
         result = evaluate_trade_path("SELL", 2000, 2010, 1985, 1980, [candle])
