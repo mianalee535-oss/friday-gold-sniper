@@ -114,6 +114,50 @@ class AuditLedgerTests(unittest.TestCase):
                                    {"github_run_id": "807", "github_run_attempt": "1"})
             self.assertEqual(path.read_bytes(), original + b'{"schema_version":')
 
+
+    def test_missed_move_audit_measures_market_but_never_claims_fills(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "missed.jsonl"
+            previous = {
+                "scan_time": "2026-12-31T00:00:00+00:00",
+                "status": "NO_TRADE",
+                "jaal_control_analysis": {
+                    "jaal_map": {"last_closed_m5": {
+                        "time": "2026-12-31T00:00:00+00:00",
+                        "open": 100, "high": 101, "low": 99, "close": 100,
+                    }},
+                    "entry_evaluation": {"candidates": [
+                        {"direction": "BUY", "entry_model": "AGGRESSIVE"}
+                    ]},
+                },
+                "global_risk": {"allow_new_entries": False},
+            }
+            first = append_scan_record(
+                path, previous, {"github_run_id": "901", "github_run_attempt": "1"})
+            self.assertEqual(first["status"], "APPENDED")
+            current = {
+                "scan_time": "2026-12-31T00:15:00+00:00",
+                "status": "NO_TRADE",
+                "jaal_control_analysis": {
+                    "jaal_map": {"recent_m5_window": [
+                        {"time": "2026-12-31T00:05:00+00:00", "high": 103, "low": 99, "close": 102},
+                        {"time": "2026-12-31T00:10:00+00:00", "high": 105, "low": 101, "close": 104},
+                        {"time": "2026-12-31T00:15:00+00:00", "high": 104, "low": 100, "close": 103},
+                    ]},
+                    "entry_evaluation": {"candidates": []},
+                },
+            }
+            second = append_scan_record(
+                path, current, {"github_run_id": "902", "github_run_attempt": "1"})
+            self.assertEqual(second["status"], "APPENDED")
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            audit = rows[1]["missed_move_audit"]
+            self.assertEqual(audit["root_cause"], "GATE")
+            self.assertEqual(audit["market_upside_points"], 5.0)
+            self.assertIsNone(audit["captured_points"])
+            self.assertFalse(audit["execution_fill_tracking"])
+            self.assertFalse(audit["actionable"])
+
     def test_naive_timestamp_rejected(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             build_scan_record({"status": "WAIT"}, recorded_at=datetime(2026, 12, 31))
