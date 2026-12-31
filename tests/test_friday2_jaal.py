@@ -31,6 +31,16 @@ class JaalControlTests(unittest.TestCase):
         self.assertTrue(all(level["scenarios"] == ["SWEEP_REVERSAL", "BREAK_FLIP"]
                             for level in result["levels"]))
         self.assertTrue(all(level["level_id"] for level in result["levels"]))
+        self.assertLessEqual(len(result["levels"]), 16)
+
+
+    def test_missing_prior_day_is_reported_not_fabricated(self):
+        m5 = candles(20, datetime(2026, 12, 31, 0, 0, tzinfo=timezone.utc))
+        m15 = candles(20, datetime(2026, 12, 31, 0, 0, tzinfo=timezone.utc), 15)
+        result = build_jaal_map({"M5": m5, "M15": m15})
+        self.assertEqual(result["missing_sources"], ["PDH", "PDL"])
+        self.assertIn("not fabricated", result["coverage_note"])
+        self.assertFalse(any(x["source"] in ("PDH", "PDL") for x in result["levels"]))
 
     def test_aggressive_sell_side_break_flip_uses_body_midpoint(self):
         rows = candles(16)
