@@ -131,5 +131,72 @@ class PlanAIntegrationTests(unittest.TestCase):
         self.assertEqual(result["status"], "WAIT")
 
 
+class PlanBTests(unittest.TestCase):
+    @staticmethod
+    def make_buy(delay=1, weak_breakout=False):
+        rows = []
+        start = datetime(2026, 2, 1, tzinfo=timezone.utc)
+        for i in range(9):
+            high = 102.0 if i == 5 else 100.8
+            low = 99.0 if i == 5 else 99.5
+            rows.append(Candle((start + timedelta(minutes=5*i)).isoformat(),
+                               100.0, high, low, 100.2 if i % 2 == 0 else 100.0))
+        if weak_breakout:
+            rows.append(Candle((start + timedelta(minutes=45)).isoformat(),
+                               101.9, 102.4, 101.7, 102.2))
+        else:
+            rows.append(Candle((start + timedelta(minutes=45)).isoformat(),
+                               101.5, 103.7, 101.4, 103.5))
+        for k in range(delay - 1):
+            rows.append(Candle((start + timedelta(minutes=50+5*k)).isoformat(),
+                               101.0, 101.5, 100.5, 101.1))
+        rows.append(Candle((start + timedelta(minutes=(9+delay)*5)).isoformat(),
+                           102.1, 103.1, 101.8, 103.0))
+        return rows
+
+    def test_buy_breakout_and_held_retest(self):
+        result = detect_plan_b(self.make_buy(), 1.0)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["direction"], "BUY")
+        self.assertEqual(result["candles_to_retest"], 1)
+        self.assertEqual(result["level_source"], "CONFIRMED_PRE_BREAKOUT_SWING")
+
+    def test_weak_breakout_rejected(self):
+        result = detect_plan_b(self.make_buy(weak_breakout=True), 1.0)
+        self.assertEqual(result["status"], "WAIT")
+
+    def test_retest_after_twenty_candles_rejected(self):
+        rows = self.make_buy(delay=21)
+        result = detect_plan_b(rows, 1.0)
+        self.assertEqual(result["status"], "WAIT")
+
+    def test_sell_breakout_and_held_retest(self):
+        start = datetime(2026, 2, 1, tzinfo=timezone.utc)
+        rows = []
+        for i in range(9):
+            low = 98.0 if i == 5 else 99.2
+            high = 101.0 if i == 5 else 100.5
+            rows.append(Candle((start + timedelta(minutes=5*i)).isoformat(),
+                               100.0, high, low, 99.8 if i % 2 == 0 else 100.0))
+        rows.append(Candle((start + timedelta(minutes=45)).isoformat(),
+                           100.5, 100.6, 96.3, 96.5))
+        rows.append(Candle((start + timedelta(minutes=50)).isoformat(),
+                           97.9, 98.2, 96.8, 97.0))
+        result = detect_plan_b(rows, 1.0)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["direction"], "SELL")
+
+    def test_requires_latest_candle_to_be_the_retest(self):
+        rows = self.make_buy()
+        last = rows[-1]
+        rows.append(Candle((datetime.fromisoformat(last.time) + timedelta(minutes=5)).isoformat(),
+                           103.0, 103.2, 102.7, 103.1))
+        result = detect_plan_b(rows, 1.0)
+        self.assertEqual(result["status"], "WAIT")
+
+    def test_invalid_retest_window_fails_closed(self):
+        self.assertEqual(detect_plan_b(self.make_buy(), 1.0, retest_window=21)["status"], "WAIT")
+
+
 if __name__ == "__main__":
     unittest.main()
