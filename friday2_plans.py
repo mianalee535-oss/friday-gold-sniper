@@ -583,3 +583,108 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
         "risk_gate": gate.to_dict(),
         "note": "Plan B passed MTF, breakout/retest stop, opposing-zone and lifecycle gates; alert candidate only.",
     }
+
+
+def analyze_plan_c_setup(candles_by_timeframe: dict[str, list[Candle]],
+                         now: datetime,
+                         seen_signal_ids: Optional[list[str]] = None,
+                         max_stop_points: float = 11.0) -> dict:
+    """Run Plan C through MTF alignment, range-anchored stop and shared risk gates.
+
+    The Asian midpoint remains TP1; if it cannot satisfy the common reward/risk
+    and opposing-zone checks, the setup is rejected rather than moving the target.
+    """
+    from friday2_core import (
+        atr, ema, detect_supply_demand_zones, detect_order_blocks,
+        risk_gate, signal_lifecycle,
+    )
+
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        return {"status": "WAIT", "plan": "C", "reason": "Timezone-aware current time required"}
+    if not isinstance(candles_by_timeframe, dict) or any(
+            tf not in candles_by_timeframe or not isinstance(candles_by_timeframe[tf], list)
+            for tf in ("M5", "M15", "H1")):
+        return {"status": "WAIT", "plan": "C", "reason": "M5, M15 and H1 candles are required"}
+    m5, m15, h1 = (candles_by_timeframe[tf] for tf in ("M5", "M15", "H1"))
+    if any(len(rows) < 21 for rows in (m5, m15, h1)):
+        return {"status": "WAIT", "plan": "C", "reason": "At least 21 closed candles per timeframe are required"}
+    if not all(_valid_candles(rows) for rows in (m5, m15, h1)):
+        return {"status": "WAIT", "plan": "C", "reason": "Timeframe candles failed chronology/OHLC validation"}
+    try:
+        if any(datetime.fromisoformat(rows[-1].time.replace("Z", "+00:00")) > now
+               for rows in (m5, m15, h1)):
+            return {"status": "WAIT", "plan": "C", "reason": "Future-dated timeframe candle rejected"}
+    except (TypeError, ValueError):
+        return {"status": "WAIT", "plan": "C", "reason": "Invalid timeframe candle timestamp"}
+    if (not isinstance(max_stop_points, (int, float)) or isinstance(max_stop_points, bool)
+            or max_stop_points <= 0 or max_stop_points != max_stop_points
+            or abs(max_stop_points) == float("inf")):
+        return {"status": "WAIT", "plan": "C", "reason": "Invalid maximum stop configuration"}
+
+    detected = detect_plan_c(m5, expected_interval_minutes=5)
+    if detected.get("status") != "CANDIDATE":
+        return detected
+
+    m5_atr, m15_atr = atr(m5), atr(m15)
+    m15_ema, h1_ema = ema([c.close for c in m15], 20), ema([c.close for c in h1], 20)
+    m15_prev, h1_prev = ema([c.close for c in m15[:-1]], 20), ema([c.close for c in h1[:-1]], 20)
+    if None in (m5_atr, m15_atr, m15_ema, h1_ema, m15_prev, h1_prev):
+        return {"status": "WAIT", "plan": "C", "reason": "ATR/EMA calculations are not ready"}
+    bullish = (m15[-1].close > m15_ema and h1[-1].close > h1_ema
+               and m15_ema > m15_prev and h1_ema > h1_prev)
+    bearish = (m15[-1].close < m15_ema and h1[-1].close < h1_ema
+               and m15_ema < m15_prev and h1_ema < h1_prev)
+    direction = detected["direction"]
+    if not ((direction == "BUY" and bullish) or (direction == "SELL" and bearish)):
+        return {"status": "WAIT", "plan": "C",
+                "reason": "Plan C rejection direction conflicts with M15/H1 EMA20 bias",
+                "detected_direction": direction,
+                "bias": "BULLISH" if bullish else "BEARISH" if bearish else "UNALIGNED"}
+
+    entry = m5[-1].close
+    invalidation = detected["invalidation"]
+    stop = round(invalidation - 0.01, 2) if direction == "BUY" else round(invalidation + 0.01, 2)
+    risk = abs(entry - stop)
+    if risk <= 0 or risk > max_stop_points:
+        return {"status": "WAIT", "plan": "C", "reason": "Range-rejection stop violates risk cap",
+                "risk_points": round(risk, 3), "max_stop_points": max_stop_points}
+    if risk < max(0.50, m5_atr * 0.35):
+        return {"status": "WAIT", "plan": "C", "reason": "Range-rejection stop is below volatility-aware minimum",
+                "risk_points": round(risk, 3)}
+
+    target1 = detected["target1"]
+    if direction == "BUY":
+        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr)
+                    if z.kind == "SUPPLY" and not z.invalidated and z.low > entry]
+        opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
+                     if z.kind == "BEAR_OB" and not z.invalidated and z.low > entry]
+        nearest = min(opposing, key=lambda z: z.low) if opposing else None
+    else:
+        opposing = [z for z in detect_supply_demand_zones(m15, "M15", m15_atr)
+                    if z.kind == "DEMAND" and not z.invalidated and z.high < entry]
+        opposing += [z for z in detect_order_blocks(m15, "M15", m15_atr)
+                     if z.kind == "BULL_OB" and not z.invalidated and z.high < entry]
+        nearest = max(opposing, key=lambda z: z.high) if opposing else None
+
+    gate = risk_gate(direction, entry, stop, target1, m5_atr,
+                     opposing_zone=nearest, max_stop_points=max_stop_points)
+    if gate.status != "READY":
+        return {"status": gate.status, "plan": "C", "reason": gate.reason,
+                "direction": direction, "risk_gate": gate.to_dict()}
+    signal = {
+        "symbol": "XAUUSD", "timeframe": "M5", "direction": direction,
+        "entry": gate.entry, "stop": gate.stop, "target1": gate.target1,
+        "target2": gate.target2, "candle_time": m5[-1].time,
+    }
+    lifecycle = signal_lifecycle(signal, now, seen_signal_ids)
+    if lifecycle["status"] != "VALID":
+        return {"status": lifecycle["status"], "plan": "C",
+                "reason": lifecycle["reason"], "signal": signal}
+    return {
+        **detected, "status": "CANDIDATE", "signal": signal,
+        "signal_id": lifecycle["signal_id"],
+        "bias": {"M15": "BULLISH" if bullish else "BEARISH",
+                 "H1": "BULLISH" if bullish else "BEARISH"},
+        "risk_gate": gate.to_dict(),
+        "note": "Plan C passed complete Asian range, MTF, range-stop, midpoint target, opposing-zone and lifecycle gates; alert candidate only.",
+    }
