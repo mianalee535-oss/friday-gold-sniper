@@ -1,4 +1,5 @@
 name: F.R.I.D.A.Y. 2.0 Historical Gold Backtest
+# Re-run validation after trigger displacement filter update.
 
 on:
   push:
