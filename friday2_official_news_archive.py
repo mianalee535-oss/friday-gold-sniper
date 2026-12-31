@@ -22,6 +22,12 @@ SOURCES = {
         "scope": "BLS published release schedule only",
         "kind": "html",
     },
+    "bls_official_ical": {
+        "url": "https://www.bls.gov/schedule/news_release/bls.ics",
+        "host": "www.bls.gov",
+        "scope": "BLS official iCalendar feed; most national-office releases only",
+        "kind": "ical",
+    },
     "bea_schedule_2027": {
         "url": "https://www.bea.gov/news/schedule/next-year",
         "host": "www.bea.gov",
