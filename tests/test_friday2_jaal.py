@@ -59,6 +59,23 @@ class JaalControlTests(unittest.TestCase):
         self.assertFalse(aggressive[0]["actionable"])
         self.assertEqual(aggressive[0]["target1"], 95.01)
 
+
+    def test_confirmed_sell_side_break_flip_uses_retest_rejection(self):
+        rows = candles(16)
+        rows[-2] = Candle(rows[-2].time, 99.8, 100.0, 99.4, 99.6)
+        rows[-1] = Candle(rows[-1].time, 99.8, 100.1, 98.8, 99.0)
+        level = {"level_id": "sell100", "kind": "SELL_SIDE", "price": 100.0,
+                 "source": "TEST", "scenarios": ["SWEEP_REVERSAL", "BREAK_FLIP"]}
+        target = {"level_id": "lower", "kind": "SELL_SIDE", "price": 95.0,
+                  "source": "TEST_TARGET", "scenarios": []}
+        result = evaluate_jaal_entries({"M5": rows}, {"levels": [level, target]})
+        confirmed = [x for x in result["candidates"]
+                     if x["entry_model"] == "CONFIRMED" and x["setup"] == "BREAK_FLIP"]
+        self.assertEqual(len(confirmed), 1)
+        self.assertEqual(confirmed[0]["direction"], "SELL")
+        self.assertEqual(confirmed[0]["entry"], 99.0)
+        self.assertFalse(confirmed[0]["actionable"])
+
     def test_opposing_same_scan_candidates_are_blocked_as_ambiguous(self):
         rows = candles(16)
         rows[-2] = Candle(rows[-2].time, 100.2, 100.6, 99.8, 100.1)
