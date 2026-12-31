@@ -619,6 +619,18 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
                      if z.kind == "BULL_OB" and not z.invalidated and z.high < last.close]
     if not triggers:
         return {"status": "WAIT", "reason": "No fresh M5 liquidity sweep or breakout/retest confirmation"}
+
+    # A wick through liquidity is not enough: the closed trigger candle must
+    # reject in the trade direction and finish near the directional edge.
+    candle_range = last.high - last.low
+    if candle_range <= 0:
+        return {"status": "WAIT", "reason": "Trigger candle has no valid range"}
+    close_location = (last.close - last.low) / candle_range
+    if direction == "BUY" and (last.close <= last.open or close_location < 0.65):
+        return {"status": "WAIT", "reason": "Bullish trigger candle lacks strong close confirmation"}
+    if direction == "SELL" and (last.close >= last.open or close_location > 0.35):
+        return {"status": "WAIT", "reason": "Bearish trigger candle lacks strong close confirmation"}
+
     valid_stops = [p for p in swing_candidates if 0 < abs(last.close - p) <= max_stop_points]
     if not valid_stops:
         return {"status": "WAIT", "reason": "No confirmed M5 swing stop within the hard risk limit"}
@@ -627,6 +639,12 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
     risk = abs(last.close - stop)
     if risk <= 0 or risk > max_stop_points:
         return {"status": "WAIT", "reason": "Calculated stop violates risk limits"}
+    # Reject structurally meaningless micro-stops. The ATR floor adapts to
+    # volatility while the absolute floor prevents near-zero risk distances.
+    minimum_risk = max(0.50, m5_atr * 0.35)
+    if risk < minimum_risk:
+        return {"status": "WAIT", "reason":
+                f"Stop distance {risk:.2f} is below volatility-aware minimum {minimum_risk:.2f}"}
     target1 = round(last.close + risk * 1.5, 2) if direction == "BUY" else round(last.close - risk * 1.5, 2)
     nearest_zone = None
     if opposing:
