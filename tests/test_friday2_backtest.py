@@ -176,5 +176,73 @@ class WalkForwardTests(unittest.TestCase):
         ))
 
 
+    def test_quarterly_holdouts_are_chronological_and_exclude_future_data(self):
+        starts = [
+            datetime(2026, 1, 1, tzinfo=timezone.utc),
+            datetime(2026, 4, 1, tzinfo=timezone.utc),
+            datetime(2026, 7, 1, tzinfo=timezone.utc),
+            datetime(2026, 10, 1, tzinfo=timezone.utc),
+        ]
+        m5, m15, h1 = [], [], []
+        for start in starts:
+            m5.extend(series(start, 24, 5))
+            m15.extend(series(start - timedelta(hours=8), 24, 15))
+            h1.extend(series(start - timedelta(days=2), 24, 60))
+        data = {"M5": m5, "M15": m15, "H1": h1}
+        captured = []
+
+        def fake_backtest(fold_data, **kwargs):
+            captured.append(fold_data)
+            return {
+                "candidate_count": 0, "tested_trades": 0, "closed_trades": 0,
+                "open_or_unresolved": 0, "win_rate_pct": None,
+                "expectancy_r": None, "total_r": 0, "max_drawdown_r": 0,
+                "sample_size_assessment": "VERY_SMALL",
+                "strategy_assessment": "NO_EVIDENCE", "cost_sensitivity": [],
+                "results": [],
+            }
+
+        with patch.object(backtest, "walk_forward_backtest", side_effect=fake_backtest):
+            report = backtest.quarterly_walk_forward_backtest(
+                data, year=2026, warmup_m5=21, lookahead_m5=4
+            )
+        self.assertEqual([x["fold"] for x in report["folds"]], ["Q1", "Q2", "Q3", "Q4"])
+        self.assertFalse(report["live_trading_approved"])
+        self.assertEqual(len(captured), 4)
+        for index, (fold, fold_data) in enumerate(zip(report["folds"], captured)):
+            start = datetime.fromisoformat(fold["window_start_utc"])
+            end = datetime.fromisoformat(fold["window_end_exclusive_utc"])
+            self.assertTrue(all(backtest._stamp(c.time) < end for c in fold_data["M5"]))
+            self.assertTrue(all(backtest._stamp(c.time) < end for c in fold_data["M15"]))
+            self.assertTrue(all(backtest._stamp(c.time) < end for c in fold_data["H1"]))
+            self.assertGreaterEqual(fold["m5_warmup_bars_before_window"], 0)
+            if index > 0:
+                self.assertTrue(any(backtest._stamp(c.time) < start for c in fold_data["M5"]))
+
+    def test_quarterly_holdout_rejects_out_of_window_signal(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {
+            "M5": series(start, 24, 5),
+            "M15": series(start - timedelta(hours=8), 24, 15),
+            "H1": series(start - timedelta(days=2), 24, 60),
+        }
+
+        def fake_backtest(fold_data, **kwargs):
+            return {"results": [{"signal_time": "2025-12-31T23:55:00+00:00"}]}
+
+        with patch.object(backtest, "walk_forward_backtest", side_effect=fake_backtest):
+            with self.assertRaisesRegex(ValueError, "outside its evaluation window"):
+                backtest.quarterly_walk_forward_backtest(
+                    data, year=2026, warmup_m5=21, lookahead_m5=4
+                )
+
+    def test_quarterly_holdout_rejects_invalid_year(self):
+        data = {"M5": [], "M15": [], "H1": []}
+        for year in (True, 1969, 9999):
+            with self.subTest(year=year):
+                with self.assertRaises(ValueError):
+                    backtest.quarterly_walk_forward_backtest(data, year=year)
+
+
 if __name__ == "__main__":
     unittest.main()
