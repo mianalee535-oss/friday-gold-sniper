@@ -87,4 +87,5 @@ def main() -> int:
         return 1
 
 
-if __
+if __name__ == "__main__":
+    sys.exit(main())
