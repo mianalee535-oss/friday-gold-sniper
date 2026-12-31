@@ -27,6 +27,19 @@ class Friday2CoreTests(unittest.TestCase):
         raw = [{"datetime": "2026-01-01T12:00:00Z", "open": 10, "high": 9, "low": 8, "close": 11}]
         self.assertEqual(parse_closed_candles(raw, now, 15), [])
 
+    def test_parse_rejects_nonpositive_xauusd_prices(self):
+        now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+        raw = [{"datetime": "2026-01-01T12:00:00Z", "open": 0, "high": 9,
+                "low": 0, "close": 8}]
+        self.assertEqual(parse_closed_candles(raw, now, 15), [])
+
+    def test_parse_rejects_invalid_interval(self):
+        now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+        for interval in (0, -5, 1.5, True):
+            with self.subTest(interval=interval):
+                with self.assertRaises(ValueError):
+                    parse_closed_candles([], now, interval)
+
     def test_parse_requires_timezone_aware_now(self):
         with self.assertRaises(ValueError):
             parse_closed_candles([], datetime(2026, 1, 1), 15)
