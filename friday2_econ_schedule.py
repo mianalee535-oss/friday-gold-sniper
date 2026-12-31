@@ -19,12 +19,12 @@ _TAG = re.compile(r"<[^>]+>")
 
 
 def _clean(value: str) -> str:
-    return re.sub(r"\\s+", " ", html.unescape(_TAG.sub(" ", value))).strip()
+    return re.sub(r"\s+", " ", html.unescape(_TAG.sub(" ", value))).strip()
 
 
 def _rows(source: str):
-    for row in re.findall(r"<tr\\b[^>]*>(.*?)</tr\\s*>", source, flags=re.I | re.S):
-        cells = re.findall(r"<td\\b([^>]*)>(.*?)</td\\s*>", row, flags=re.I | re.S)
+    for row in re.findall(r"<tr\b[^>]*>(.*?)</tr\s*>", source, flags=re.I | re.S):
+        cells = re.findall(r"<td\b([^>]*)>(.*?)</td\s*>", row, flags=re.I | re.S)
         yield cells
 
 
@@ -48,7 +48,7 @@ def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
         source = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ScheduleUnavailable("BEA snapshot is not UTF-8") from exc
-    year_match = re.search(r"Year\\s+(20\\d{2})", source, flags=re.I)
+    year_match = re.search(r"Year\s+(20\d{2})", source, flags=re.I)
     if not year_match:
         raise ScheduleUnavailable("BEA schedule year header unavailable")
     year = int(year_match.group(1))
@@ -60,9 +60,9 @@ def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
                            if "release-title" in attrs.lower()), None)
         if date_cell is None or title_cell is None:
             continue
-        date_text = _clean(re.search(r"<div\\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
+        date_text = _clean(re.search(r"<div\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
                                      date_cell, flags=re.I | re.S).group(1)
-                           if re.search(r"<div\\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
+                           if re.search(r"<div\b[^>]*class=[\"']release-date[\"'][^>]*>(.*?)</div>",
                                         date_cell, flags=re.I | re.S) else "")
         title = _clean(title_cell)
         if not date_text or not title:
@@ -71,7 +71,7 @@ def parse_bea_schedule(raw: bytes, source_url: str) -> list[dict]:
             date_value = datetime.strptime(date_text + " " + str(year), "%B %d %Y").date()
         except ValueError as exc:
             raise ScheduleUnavailable("Unsupported BEA release date format") from exc
-        time_match = re.search(r"<small\\b[^>]*>(.*?)</small>", date_cell, flags=re.I | re.S)
+        time_match = re.search(r"<small\b[^>]*>(.*?)</small>", date_cell, flags=re.I | re.S)
         local_time = _clean(time_match.group(1)) if time_match else None
         if local_time:
             try:
@@ -105,7 +105,7 @@ def parse_census_schedule(raw: bytes, source_url: str) -> list[dict]:
             continue
         title = _clean(cells[0][1])
         date_attrs, date_body = cells[1]
-        key_match = re.search(r"sorttable_customkey=[\"'](\\d{12})[\"']",
+        key_match = re.search(r"sorttable_customkey=[\"'](\d{12})[\"']",
                               date_attrs, flags=re.I)
         if not title or not key_match:
             continue
