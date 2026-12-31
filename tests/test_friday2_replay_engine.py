@@ -43,7 +43,8 @@ class IntegratedReplayEngineTests(unittest.TestCase):
             out = evaluate_integrated_decision(
                 self.now, self.rows,
                 {"session_status": "OPEN", "news_status": "CLEAR",
-                 "news_checked_at": self.now.isoformat()},
+                 "news_checked_at": self.now.isoformat(),
+                 "news_coverage_attested": True},
             )
         expected = {k: self.rows[k] for k in ("M5", "M15", "H1")}
         for mocked in (base, a, b, c):
