@@ -40,14 +40,15 @@ def assess_global_risk(
                 "allow_new_entries": False,
                 "reason": "Trading session is closed" if session_status == "CLOSED"
                 else "Verified trading-session status is unavailable"}
+    if news_status == "BLOCKED":
+        return {"status": "BLOCKED", "allow_new_entries": False,
+                "reason": "High-impact news risk is active"}
+    if news_status != "CLEAR":
+        return {"status": "UNAVAILABLE", "allow_new_entries": False,
+                "reason": "Verified high-impact news status is unavailable"}
     if not news_coverage_attested:
         return {"status": "UNAVAILABLE", "allow_new_entries": False,
                 "reason": "Economic-news source coverage is not independently attested"}
-    if news_status != "CLEAR":
-        return {"status": "BLOCKED" if news_status == "BLOCKED" else "UNAVAILABLE",
-                "allow_new_entries": False,
-                "reason": "High-impact news risk is active" if news_status == "BLOCKED"
-                else "Verified high-impact news status is unavailable"}
     if not isinstance(news_checked_at, str):
         return {"status": "UNAVAILABLE", "allow_new_entries": False,
                 "reason": "News status has no verification timestamp"}
