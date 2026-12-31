@@ -1,0 +1,67 @@
+"""Tests for strict BLS iCalendar extraction."""
+import unittest
+
+from friday2_bls_ical import CalendarUnavailable, parse_bls_ical
+
+
+def calendar(events):
+    return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + events +
+            "END:VCALENDAR\r\n").encode()
+
+
+class BLSICalTests(unittest.TestCase):
+    def test_extracts_utc_event_and_unfolds_summary(self):
+        raw = calendar(
+            "BEGIN:VEVENT\r\nUID:abc\r\nDTSTART:20270108T133000Z\r\n"
+            "SUMMARY:Employment Situation for\r\n December 2026\r\nEND:VEVENT\r\n"
+        )
+        event = parse_bls_ical(raw)[0]
+        self.assertEqual(event["title"], "Employment Situation forDecember 2026")
+        self.assertEqual(event["timestamp"], 1799415000)
+        self.assertEqual(event["timezone"], "UTC")
+
+    def test_extracts_explicit_timezone_event(self):
+        raw = calendar(
+            "BEGIN:VEVENT\r\nUID:abc\r\nDTSTART;TZID=America/New_York:20270108T083000\r\n"
+            "SUMMARY:Employment Situation\r\nEND:VEVENT\r\n"
+        )
+        event = parse_bls_ical(raw)[0]
+        self.assertEqual(event["timezone"], "America/New_York")
+        self.assertIsNotNone(event["timestamp"])
+
+    def test_date_only_holiday_is_not_given_fake_time(self):
+        raw = calendar(
+            "BEGIN:VEVENT\r\nUID:holiday\r\nDTSTART;VALUE=DATE:20270101\r\n"
+            "SUMMARY:New Year's Day\r\nEND:VEVENT\r\n"
+        )
+        event = parse_bls_ical(raw)[0]
+        self.assertTrue(event["date_only"])
+        self.assertIsNone(event["timestamp"])
+
+    def test_floating_time_fails_closed(self):
+        raw = calendar(
+            "BEGIN:VEVENT\r\nDTSTART:20270108T083000\r\nSUMMARY:Release\r\nEND:VEVENT\r\n"
+        )
+        with self.assertRaises(CalendarUnavailable):
+            parse_bls_ical(raw)
+
+    def test_missing_calendar_or_empty_events_fails_closed(self):
+        with self.assertRaises(CalendarUnavailable):
+            parse_bls_ical(b"not a calendar")
+        with self.assertRaises(CalendarUnavailable):
+            parse_bls_ical(calendar(""))
+
+    def test_duplicate_uid_fails_closed(self):
+        event = ("BEGIN:VEVENT\r\nUID:same\r\nDTSTART:20270108T133000Z\r\n"
+                 "SUMMARY:Release\r\nEND:VEVENT\r\n")
+        with self.assertRaises(CalendarUnavailable):
+            parse_bls_ical(calendar(event + event))
+
+    def test_unterminated_event_fails_closed(self):
+        raw = calendar("BEGIN:VEVENT\r\nDTSTART:20270108T133000Z\r\nSUMMARY:Release\r\n")
+        with self.assertRaises(CalendarUnavailable):
+            parse_bls_ical(raw)
+
+
+if __name__ == "__main__":
+    unittest.main()
