@@ -75,6 +75,37 @@ def _automatic_liquidity_levels(prior: list[Candle], tolerance: float) -> list[d
 
 
 
+def _resolve_mtf_ema_values(m15: list[Candle], h1: list[Candle],
+                            precomputed=None, validation_token=None):
+    """Resolve current/previous EMA20 values, optionally from trusted replay cache."""
+    from friday2_core import ema
+    if precomputed is None:
+        return (
+            ema([c.close for c in m15], 20),
+            ema([c.close for c in m15[:-1]], 20),
+            ema([c.close for c in h1], 20),
+            ema([c.close for c in h1[:-1]], 20),
+        )
+    if validation_token is not _REPLAY_VALIDATION_TOKEN or not isinstance(precomputed, dict):
+        return None
+    values = []
+    try:
+        for timeframe in ("M15", "H1"):
+            pair = precomputed[timeframe]
+            if not isinstance(pair, tuple) or len(pair) != 2:
+                return None
+            for value in pair:
+                if value is not None and (
+                    not isinstance(value, (int, float)) or isinstance(value, bool)
+                    or value != value or abs(value) == float("inf")
+                ):
+                    return None
+                values.append(value)
+    except (KeyError, TypeError):
+        return None
+    return values[0], values[1], values[2], values[3]
+
+
 def detect_plan_c(candles: list[Candle],
                   range_start: str = "08:00",
                   range_end: str = "12:00",
@@ -288,7 +319,7 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
                          max_stop_points: float = 11.0,
-                         _validation_token=None) -> dict:
+                         _validation_token=None, _precomputed_ema=None) -> dict:
     """Run Plan A through MTF bias, structural stop, opposing-zone and lifecycle gates.
 
     This is an independent strategy engine. It emits a candidate only after all
@@ -321,8 +352,10 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
         return {"status": "WAIT", "plan": "A", "reason": "Invalid maximum stop configuration"}
 
     m5_atr, m15_atr = atr(m5), atr(m15)
-    m15_ema, h1_ema = ema([c.close for c in m15], 20), ema([c.close for c in h1], 20)
-    m15_prev, h1_prev = ema([c.close for c in m15[:-1]], 20), ema([c.close for c in h1[:-1]], 20)
+    ema_values = _resolve_mtf_ema_values(m15, h1, _precomputed_ema, _validation_token)
+    if ema_values is None:
+        return {"status": "WAIT", "plan": "A", "reason": "Invalid precomputed EMA cache"}
+    m15_ema, m15_prev, h1_ema, h1_prev = ema_values
     if None in (m5_atr, m15_atr, m15_ema, h1_ema, m15_prev, h1_prev):
         return {"status": "WAIT", "plan": "A", "reason": "ATR/EMA calculations are not ready"}
     bullish = m15[-1].close > m15_ema and h1[-1].close > h1_ema and m15_ema > m15_prev and h1_ema > h1_prev
@@ -534,7 +567,8 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
                          max_stop_points: float = 11.0,
-                         _validation_token=None, _precomputed_swings=None) -> dict:
+                         _validation_token=None, _precomputed_swings=None,
+                         _precomputed_ema=None) -> dict:
     """Run Plan B through the same MTF, structural-stop, risk and lifecycle gates."""
     from friday2_core import atr, ema, detect_supply_demand_zones, detect_order_blocks, risk_gate, signal_lifecycle
 
@@ -562,8 +596,10 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
         return {"status": "WAIT", "plan": "B", "reason": "Invalid maximum stop configuration"}
 
     m5_atr, m15_atr = atr(m5), atr(m15)
-    m15_ema, h1_ema = ema([c.close for c in m15], 20), ema([c.close for c in h1], 20)
-    m15_prev, h1_prev = ema([c.close for c in m15[:-1]], 20), ema([c.close for c in h1[:-1]], 20)
+    ema_values = _resolve_mtf_ema_values(m15, h1, _precomputed_ema, _validation_token)
+    if ema_values is None:
+        return {"status": "WAIT", "plan": "B", "reason": "Invalid precomputed EMA cache"}
+    m15_ema, m15_prev, h1_ema, h1_prev = ema_values
     if None in (m5_atr, m15_atr, m15_ema, h1_ema, m15_prev, h1_prev):
         return {"status": "WAIT", "plan": "B", "reason": "ATR/EMA calculations are not ready"}
     bullish = m15[-1].close > m15_ema and h1[-1].close > h1_ema and m15_ema > m15_prev and h1_ema > h1_prev
@@ -638,7 +674,7 @@ def analyze_plan_c_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
                          max_stop_points: float = 11.0,
-                         _validation_token=None) -> dict:
+                         _validation_token=None, _precomputed_ema=None) -> dict:
     """Run Plan C through MTF alignment, range-anchored stop and shared risk gates.
 
     The Asian midpoint remains TP1; if it cannot satisfy the common reward/risk
@@ -677,8 +713,10 @@ def analyze_plan_c_setup(candles_by_timeframe: dict[str, list[Candle]],
         return detected
 
     m5_atr, m15_atr = atr(m5), atr(m15)
-    m15_ema, h1_ema = ema([c.close for c in m15], 20), ema([c.close for c in h1], 20)
-    m15_prev, h1_prev = ema([c.close for c in m15[:-1]], 20), ema([c.close for c in h1[:-1]], 20)
+    ema_values = _resolve_mtf_ema_values(m15, h1, _precomputed_ema, _validation_token)
+    if ema_values is None:
+        return {"status": "WAIT", "plan": "C", "reason": "Invalid precomputed EMA cache"}
+    m15_ema, m15_prev, h1_ema, h1_prev = ema_values
     if None in (m5_atr, m15_atr, m15_ema, h1_ema, m15_prev, h1_prev):
         return {"status": "WAIT", "plan": "C", "reason": "ATR/EMA calculations are not ready"}
     bullish = (m15[-1].close > m15_ema and h1[-1].close > h1_ema
