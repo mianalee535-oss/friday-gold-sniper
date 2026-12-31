@@ -59,9 +59,9 @@ class OfficialNewsArchiveTests(unittest.TestCase):
         def opener(request, timeout):
             host = __import__("urllib.parse").parse.urlparse(request.full_url).hostname
             if request.full_url.endswith(".ics"):
-                body = (b"BEGIN:VCALENDAR\\r\\nBEGIN:VEVENT\\r\\nUID:bls-1\\r\\n"
-                        b"SUMMARY:Employment Situation\\r\\nDTSTART:20270108T133000Z\\r\\n"
-                        b"END:VEVENT\\r\\nEND:VCALENDAR\\r\\n")
+                body = (b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:bls-1\r\n"
+                        b"SUMMARY:Employment Situation\r\nDTSTART:20270108T133000Z\r\n"
+                        b"END:VEVENT\r\nEND:VCALENDAR\r\n")
                 return FakeResponse(body, "text/calendar", request.full_url)
             kind = "pdf" if host == "www.whitehouse.gov" else "html"
             body = b"%PDF-1.7 fake" if kind == "pdf" else b"<!doctype html><html><title>Schedule</title></html>"
@@ -90,9 +90,9 @@ class OfficialNewsArchiveTests(unittest.TestCase):
                 raise OSError("source offline")
             host = __import__("urllib.parse").parse.urlparse(request.full_url).hostname
             if request.full_url.endswith(".ics"):
-                body = (b"BEGIN:VCALENDAR\\r\\nBEGIN:VEVENT\\r\\nUID:bls-1\\r\\n"
-                        b"SUMMARY:Employment Situation\\r\\nDTSTART:20270108T133000Z\\r\\n"
-                        b"END:VEVENT\\r\\nEND:VCALENDAR\\r\\n")
+                body = (b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:bls-1\r\n"
+                        b"SUMMARY:Employment Situation\r\nDTSTART:20270108T133000Z\r\n"
+                        b"END:VEVENT\r\nEND:VCALENDAR\r\n")
                 return FakeResponse(body, "text/calendar", request.full_url)
             body = b"%PDF-1.7 fake" if host == "www.whitehouse.gov" else b"<!doctype html><html></html>"
             ctype = "application/pdf" if host == "www.whitehouse.gov" else "text/html"
