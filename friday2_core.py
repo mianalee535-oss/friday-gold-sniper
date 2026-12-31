@@ -491,8 +491,21 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         previous_time = candle.time
         previous_datetime = candle_datetime
     nums = (entry, stop, target1, target2)
-    if not all(isinstance(x, (int, float)) and x == x and abs(x) != float("inf") for x in nums):
+    if not all(
+        isinstance(x, (int, float)) and not isinstance(x, bool)
+        and x == x and abs(x) != float("inf") and x > 0
+        for x in nums
+    ):
         return {"status": "WAIT", "reason": "Invalid position levels",
+                "partial_profit": False, "reversal_risk": False}
+    if not isinstance(partial_taken, bool):
+        return {"status": "WAIT", "reason": "partial_taken must be boolean",
+                "partial_profit": False, "reversal_risk": False}
+    if opposing_zones is not None and (
+        not isinstance(opposing_zones, list)
+        or any(not isinstance(zone, Zone) for zone in opposing_zones)
+    ):
+        return {"status": "WAIT", "reason": "Invalid opposing-zone data",
                 "partial_profit": False, "reversal_risk": False}
     if direction == "BUY" and not stop < entry < target1 < target2:
         return {"status": "WAIT", "reason": "BUY levels are not ordered",
