@@ -406,7 +406,7 @@ All workflow steps completed successfully: requested-date validation; free Dukas
 
 - Status: `READY`; 551 candidates tested; 547 closed trades; 4 unresolved.
 - Win rate: 40.77%; expectancy: +0.0447R; total: +24.4756R; maximum drawdown: 33.4292R.
-- Hypothetical cost sensitivity reduces expectancy to +0.0322R at 0.05 points, +0.0197R at 0.10, -0.0053R at 0.20, -0.0303R at 0.30 and -0.0804R at 0.50 (values from the workflow report).
+- Hypothetical cost sensitivity reduces expectancy to +0.0322R at 0.05 points, +0.0196R at 0.10, -0.0055R at 0.20, -0.0307R at 0.30 and -0.0558R at 0.50 (values from the workflow report).
 
 ### Chronological quarterly holdouts
 
