@@ -47,6 +47,19 @@ def run_quarter_plan_samples(candles_by_timeframe: dict, provenance: dict,
             "plans": report["summaries"],
             "trade_ledgers": report["trades"],
             "candidate_diagnostics": report["candidate_diagnostics"],
+            # Candidate replay timings are measured separately from exit
+            # simulation and archive download. Keep per-plan values so later
+            # runs can compare the same bounded folds on different code heads.
+            "candidate_replay_elapsed_seconds": report.get("candidate_replay_elapsed_seconds"),
+            "candidate_analyzer_timing": {
+                plan: {
+                    "analyzer_elapsed_seconds": values.get("analyzer_elapsed_seconds"),
+                    "average_analyzer_ms_per_decision": values.get("average_analyzer_ms_per_decision"),
+                    "decision_count": values.get("decision_count"),
+                }
+                for plan, values in report["candidate_diagnostics"].items()
+                if isinstance(values, dict)
+            },
             "partial_fraction_assumption": partial_fraction,
             "costs_modelled": False,
             "broker_execution_modelled": False,
