@@ -29,6 +29,15 @@ class BLSICalTests(unittest.TestCase):
         self.assertEqual(event["timezone"], "America/New_York")
         self.assertIsNotNone(event["timestamp"])
 
+    def test_extracts_bls_published_us_eastern_alias(self):
+        raw = calendar(
+            "BEGIN:VEVENT\\r\\nUID:bls\\r\\nDTSTART;TZID=US-Eastern:20270108T083000\\r\\n"
+            "SUMMARY:Employment Situation\\r\\nEND:VEVENT\\r\\n"
+        )
+        event = parse_bls_ical(raw)[0]
+        self.assertEqual(event["timezone"], "US-Eastern")
+        self.assertEqual(event["timestamp"], 1799415000)
+
     def test_date_only_holiday_is_not_given_fake_time(self):
         raw = calendar(
             "BEGIN:VEVENT\r\nUID:holiday\r\nDTSTART;VALUE=DATE:20270101\r\n"
