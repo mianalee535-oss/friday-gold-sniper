@@ -135,3 +135,23 @@ This review adds source ownership evidence and explicitly does **not** expand th
 - FOMC: primary schedule source verified within the FOMC meeting/statement scope; dates are explicitly tentative and require refresh. Existing parser snapshot remains a one-run extraction only.
 - Treasury auctions: official discovery/announcement sources identified; structured coverage and exact event-time semantics are not yet attested for F.R.I.D.A.Y.
 - Overall XAUUSD news coverage remains **UNAVAILABLE / NOT ATTESTED**. Do not set `news_coverage_attested=True`, alter USD/high-impact filters, or change the 30/30-minute defaults based on this review.
+
+
+## 8. U.S. Treasury Fiscal Data API migration and coverage review (2026-12-31)
+
+**Official evidence reviewed:**
+- Upcoming Auctions dataset: https://fiscaldata.treasury.gov/datasets/upcoming-auctions/treasury-securities-upcoming-auctions/
+- Updated Upcoming Auctions table: https://fiscaldata.treasury.gov/datasets/upcoming-auctions/treasury-securities-upcoming-auctions-updated/
+- Treasury Auctions dataset: https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/
+- Treasury API documentation: https://fiscaldata.treasury.gov/api-documentation/
+- Treasury schema/migration notice: https://fiscaldata.treasury.gov/featured-content/treasury-auctions-data-updates-enhancements/
+
+**Verified source contract and limitations:**
+- Upcoming Auctions describes marketable-security announcement, auction and issue dates. Its metadata says the dataset is released **as needed**, not on a fixed daily cadence.
+- The dataset exposes both the legacy `/v1/accounting/od/upcoming_auctions` endpoint and updated `/v1/accounting/od/upcoming_auctions_v2` endpoint. The updated table has its own field dictionary; do not assume the legacy and updated field names or row coverage are interchangeable.
+- Treasury's migration notice says the new APIs cover data beginning October 1, 2026, historical data was to be added later, and old APIs were expected to remain available until spring 2027. This creates a documented historical-coverage and migration risk; the live endpoint's current backfill status must be rechecked before any historical use.
+- Fiscal Data API documentation says responses use GET, require no API token, and return field values as strings, including null values represented as the string `"null"`. Consumers must validate and parse types explicitly; truthiness or native-null assumptions are unsafe.
+- Treasury Securities Auctions Data is a separate, broader announced/auctioned-securities dataset with a different schema and endpoint family. It must not be conflated with the Upcoming Auctions feed.
+- The release calendar provides estimated release dates/times, not a guarantee that a particular record is already published. Its displayed time behavior is local to the viewer's operating-system configuration; that does not attest the timezone of individual auction event dates.
+
+**F.R.I.D.A.Y. decision:** Treasury sources are now identified and their API migration/schema risks documented, but no Treasury parser, normalized event contract, timestamp/timezone conversion, change/cancellation reconciliation, historical completeness, market-impact classification, or source-freshness SLA has been implemented or attested. Auction dates are not equivalent to macroeconomic release timestamps and must not be assigned an invented clock time. Treasury news coverage remains **UNAVAILABLE / NOT ATTESTED** for trading decisions. Do not change USD/high-impact filters, blackout buffers, or entry authorization based on this review.
