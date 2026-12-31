@@ -744,3 +744,14 @@ Raw tick data file size: 499,905 bytes. The report file is 753 bytes. These figu
 The XAUUSD instrument page in the dukascopy-node documentation lists tick data from 2003-05-05 and exposes paired bid/ask tick downloads, but the site states the tool is not affiliated with, endorsed, or vetted by Dukascopy Bank SA. Source: https://www.dukascopy-node.app/instrument/xauusd (reviewed 2026-12-31). The first sample's one-hour span demonstrates why date-range validation alone is not a session-coverage test.
 
 The study script now reports observed span and UTC dates, and the next automatic sample has been moved to 2026-01-05 through 2026-01-06 to avoid repeating the Jan 1 calendar date. That follow-up result is pending; it must be checked before any broader interpretation.
+
+
+## 38. Full-day paired XAUUSD tick-spread sample — 2026-12-31
+
+The follow-up one-day sample for 2026-01-05 through 2026-01-06 exclusive completed successfully using the free Dukascopy-node v1.52.0 tick feed. Workflow: [52992465444](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992465444). Artifact: `friday2-xauusd-tick-spread-52992465444`; artifact ID `18341690515`; 3,162,786 bytes; retention through 2027-01-14 15:40:31 UTC; artifact SHA-256 `43f5cedf08b8b1ab13f58ceef9501dc74b59d6f9e6f8f56d340db8b8e7c0f7cf`. Raw paired tick JSON SHA-256 `7cc4e221400ee6ba3cdf192048d6b7d1d5096ef34c6d7259e4c288e7a3b72c1d`.
+
+**Observed sample:** 404,125 paired ticks; first tick 2026-01-05 00:00:00.199 UTC; last tick 2026-01-05 23:59:58.686 UTC; observed span 86,398.487 seconds; only UTC date 2026-01-05. Spread distribution in XAUUSD price points: mean 0.736554; median 0.687; P90 0.920; P95 1.000; P99 1.150; maximum 4.937.
+
+This is one full observed UTC calendar-day sample, not a multi-day or seasonal spread study. It does not establish all-session completeness, broker equivalence, commission, slippage, financing, fill/rejection behavior, or a suitable backtest cost model. No spread costs were applied to strategy results. Live trading remains **NOT APPROVED**.
+
+For contrast, the first Jan 1 sample only covered 23:00–23:59 UTC, showing that requested date boundaries alone are not proof of full-day coverage. The study now records observed span and observed UTC dates; every future sample must be checked for those fields before interpretation.
