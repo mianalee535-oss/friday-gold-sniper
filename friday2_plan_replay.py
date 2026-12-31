@@ -142,7 +142,7 @@ def _plan_performance_summary(trades: list[dict]) -> dict:
         "expectancy_r": round(sum(values) / len(values), 4) if closed else None,
         "total_realized_r": round(sum(values), 4) if closed else None,
         "max_drawdown_r": round(max_drawdown, 4) if closed else None,
-        "performance_interpretable": bool(closed) and unavailable == 0,
+        "performance_interpretable": bool(closed) and unavailable == 0 and open_count == 0,
     }
 
 
@@ -171,6 +171,8 @@ def run_plan_performance_replay(
     m5 = candles_by_timeframe["M5"]
     index_by_time = {_stamp(candle.time): index for index, candle in enumerate(m5)}
     provenance_by_tf = (provenance or {}).get("provenance", {})
+    if not isinstance(provenance_by_tf, dict):
+        raise ValueError("provenance.provenance must be an object")
     plan_trades: dict[str, list[dict]] = {plan: [] for plan in PLAN_ANALYZERS}
     seen: dict[str, set[str]] = {plan: set() for plan in PLAN_ANALYZERS}
 
