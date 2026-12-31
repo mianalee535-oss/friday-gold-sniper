@@ -107,6 +107,16 @@ class PlanPerformanceReplayTests(unittest.TestCase):
             self.assertEqual(report["summaries"][plan]["unavailable_path_count"], 1)
             self.assertIsNone(report["summaries"][plan]["expectancy_r"])
 
+    def test_candidate_replay_timing_is_exposed_by_performance_report(self):
+        data = {"M5": [], "M15": [], "H1": []}
+        with patch("friday2_plan_replay.PLAN_ANALYZERS", {
+            plan: (lambda sliced, now, **kwargs: {"status": "WAIT", "reason": "none"})
+            for plan in "ABC"
+        }):
+            report = run_plan_performance_replay(data)
+        self.assertIsInstance(report["candidate_replay_elapsed_seconds"], float)
+        self.assertGreaterEqual(report["candidate_replay_elapsed_seconds"], 0.0)
+
     def test_no_candidates_remain_not_evaluated(self):
         data = {"M5": [], "M15": [], "H1": []}
         with patch("friday2_plan_replay.PLAN_ANALYZERS", {
