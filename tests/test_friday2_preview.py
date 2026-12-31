@@ -42,5 +42,35 @@ class PreviewRunnerTests(unittest.TestCase):
         self.assertEqual(friday2_preview.main(), 1)
 
 
+    @patch("friday2_preview.requests.get")
+    def test_timeframe_rejects_twelve_data_api_error(self, get):
+        response = get.return_value
+        response.json.return_value = {
+            "status": "error", "message": "Invalid API key"
+        }
+        with self.assertRaisesRegex(RuntimeError, "Invalid API key"):
+            friday2_preview.fetch_timeframe("bad-key", "5min", 120)
+        response.raise_for_status.assert_called_once()
+
+    @patch("friday2_preview.requests.get")
+    def test_timeframe_rejects_missing_values_list(self, get):
+        get.return_value.json.return_value = {"status": "ok"}
+        with self.assertRaisesRegex(RuntimeError, "missing values list"):
+            friday2_preview.fetch_timeframe("test-key", "5min", 120)
+
+    @patch("friday2_preview.requests.get")
+    def test_timeframe_rejects_non_object_response(self, get):
+        get.return_value.json.return_value = ["not", "an", "object"]
+        with self.assertRaisesRegex(RuntimeError, "Invalid response"):
+            friday2_preview.fetch_timeframe("test-key", "5min", 120)
+
+    @patch("friday2_preview.requests.get")
+    def test_timeframe_propagates_http_errors(self, get):
+        import requests
+        get.return_value.raise_for_status.side_effect = requests.HTTPError("429 rate limit")
+        with self.assertRaises(requests.HTTPError):
+            friday2_preview.fetch_timeframe("test-key", "5min", 120)
+
+
 if __name__ == "__main__":
     unittest.main()
