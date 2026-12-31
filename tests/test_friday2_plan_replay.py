@@ -16,7 +16,7 @@ class CausalSliceTests(unittest.TestCase):
         decision = datetime(2026, 1, 1, 0, 10, tzinfo=timezone.utc)
         self.assertEqual(
             [row.time for row in closed_slice(rows, 5, decision)],
-            ["2026-01-01T00:00:00+00:00"],
+            ["2026-01-01T00:00:00+00:00", "2026-01-01T00:05:00+00:00"],
         )
 
     def test_rejects_naive_decision_time(self):
