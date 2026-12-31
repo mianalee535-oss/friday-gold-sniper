@@ -50,7 +50,7 @@ npm install --no-save --no-package-lock dukascopy-node@1.52.0
 python friday2_preview.py
 ```
 
-Dukascopy's real-time method is documented as experimental and may change in future package releases. It is a read-only market-data feed, not a broker execution connection. The scanner workflow reports provider errors or insufficient closed candles as failures rather than presenting an empty-data run as a healthy no-signal scan.
+Dukascopy's real-time method is documented as experimental and may change in future package releases. It is a read-only market-data feed, not a broker execution connection. The scanner workflow reports provider errors or insufficient closed candles as failures rather than presenting an empty-data run as a healthy no-signal scan. It also fails closed before strategy evaluation if the newest candle is older than 20 minutes on M5, 45 minutes on M15, or 180 minutes on H1; the artifact records raw/closed counts, newest candle time, and its age.
 
 ### Tests
 
