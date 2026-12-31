@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Callable
+from time import perf_counter
 
 from friday2_core import Candle
 from friday2_plans import (
@@ -96,6 +97,8 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
         tf: _validated_series(candles_by_timeframe[tf])
         for tf in TIMEFRAME_MINUTES
     }
+    replay_started = perf_counter()
+    analyzer_elapsed = {plan: 0.0 for plan in PLAN_ANALYZERS}
     ledgers = {plan: [] for plan in PLAN_ANALYZERS}
     for m5_candle in candles_by_timeframe["M5"]:
         decision_time = _stamp(m5_candle.time) + timedelta(minutes=5)
@@ -109,8 +112,10 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
             stop = bisect_right(stamps_by_tf[tf], cutoff)
             sliced[tf] = candles_by_timeframe[tf][:stop]
         for plan, analyzer in PLAN_ANALYZERS.items():
+            analyzer_started = perf_counter()
             result = analyzer(sliced, decision_time,
                               _validation_token=_REPLAY_VALIDATION_TOKEN)
+            analyzer_elapsed[plan] += perf_counter() - analyzer_started
             if not isinstance(result, dict):
                 result = {"status": "INVALID_RESULT", "reason": "Analyzer returned non-dict"}
             ledgers[plan].append({
@@ -136,12 +141,17 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
             "reason_counts": dict(sorted(Counter(
                 row["reason"] for row in rows if row["reason"]
             ).items())),
+            "analyzer_elapsed_seconds": round(analyzer_elapsed[plan], 6),
+            "average_analyzer_ms_per_decision": (
+                round(1000.0 * analyzer_elapsed[plan] / len(rows), 4) if rows else None
+            ),
         }
     return {
         "schema_version": 1,
         "mode": "CAUSAL_PLAN_CANDIDATE_DIAGNOSTIC_ONLY",
         "performance_evaluated": False,
         "live_trading_approved": False,
+        "replay_elapsed_seconds": round(perf_counter() - replay_started, 6),
         "summaries": summaries,
         "ledgers": ledgers,
     }
