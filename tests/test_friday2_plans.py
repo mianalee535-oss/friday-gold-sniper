@@ -345,5 +345,65 @@ class PlanBTests(unittest.TestCase):
         self.assertEqual(detect_plan_b(self.make_buy(), 1.0, retest_window=21)["status"], "WAIT")
 
 
+class PlanCIntegrationTests(unittest.TestCase):
+    def make_data(self):
+        start = datetime(2026, 1, 5, 4, 0, tzinfo=timezone.utc)
+        m5 = []
+        for i in range(48):
+            stamp = start + timedelta(minutes=5*i)
+            m5.append(Candle(stamp.isoformat(), 2004.0, 2010.0 if i == 1 else 2008.0,
+                             2000.0 if i == 2 else 2002.0, 2005.0))
+        m5.append(Candle((start + timedelta(hours=4)).isoformat(),
+                         2000.4, 2000.6, 1999.8, 2000.5))
+
+        def rising_trend(minutes, first):
+            rows = []
+            for i in range(30):
+                close = 2000 + i * 0.5
+                stamp = first + timedelta(minutes=minutes*i)
+                rows.append(Candle(stamp.isoformat(), close - 0.1,
+                                   close + 0.2, close - 0.2, close))
+            return rows
+
+        return {
+            "M5": m5,
+            "M15": rising_trend(15, datetime(2026, 1, 5, 0, 30, tzinfo=timezone.utc)),
+            "H1": rising_trend(60, datetime(2026, 1, 4, 2, 0, tzinfo=timezone.utc)),
+        }
+
+    def test_plan_c_passes_mtf_midpoint_risk_and_lifecycle_gates(self):
+        from friday2_plans import analyze_plan_c_setup
+        now = datetime(2026, 1, 5, 8, 5, tzinfo=timezone.utc)
+        result = analyze_plan_c_setup(self.make_data(), now)
+        self.assertEqual(result["status"], "CANDIDATE", result)
+        self.assertEqual(result["plan"], "C")
+        self.assertEqual(result["direction"], "BUY")
+        self.assertEqual(result["signal"]["target1"], result["range_midpoint"])
+        self.assertEqual(result["risk_gate"]["status"], "READY")
+        self.assertLessEqual(result["risk_gate"]["risk_points"], 11.0)
+        self.assertEqual(result["signal"]["timeframe"], "M5")
+        self.assertIn("signal_id", result)
+
+    def test_plan_c_fails_closed_without_mtf_history(self):
+        from friday2_plans import analyze_plan_c_setup
+        data = self.make_data()
+        data["H1"] = []
+        result = analyze_plan_c_setup(
+            data, datetime(2026, 1, 5, 8, 5, tzinfo=timezone.utc)
+        )
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("21 closed candles", result["reason"])
+
+    def test_plan_c_rejects_duplicate_signal(self):
+        from friday2_plans import analyze_plan_c_setup
+        now = datetime(2026, 1, 5, 8, 5, tzinfo=timezone.utc)
+        first = analyze_plan_c_setup(self.make_data(), now)
+        self.assertEqual(first["status"], "CANDIDATE", first)
+        duplicate = analyze_plan_c_setup(
+            self.make_data(), now, seen_signal_ids=[first["signal_id"]]
+        )
+        self.assertEqual(duplicate["status"], "DUPLICATE", duplicate)
+
+
 if __name__ == "__main__":
     unittest.main()
