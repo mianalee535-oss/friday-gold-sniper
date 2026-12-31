@@ -61,12 +61,12 @@ class PreviewRunnerTests(unittest.TestCase):
         analyze.assert_not_called()
         fetch.assert_called_once_with()
 
+    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
     @patch("friday2_preview.analyze_twelvedata_payloads",
            return_value={"status": "CANDIDATE", "signal_id": "0123456789abcdef"})
-    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch("friday2_preview.record_signal", return_value={"status": "RECORDED"})
     def test_candidate_is_persisted(self, record, analyze, fetch, load, chaos):
         self.assertEqual(friday2_preview.main(), 0)
@@ -75,6 +75,7 @@ class PreviewRunnerTests(unittest.TestCase):
         )
 
 
+    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
@@ -84,7 +85,6 @@ class PreviewRunnerTests(unittest.TestCase):
            return_value={"status": "CANDIDATE", "signal_id": "aaaaaaaaaaaaaaaa"})
     @patch("friday2_preview.analyze_plan_b_setup",
            return_value={"status": "CANDIDATE", "signal_id": "bbbbbbbbbbbbbbbb"})
-    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch("friday2_preview.record_signal",
            side_effect=lambda path, signal_id: {
                "status": "RECORDED", "signal_id": signal_id
@@ -101,6 +101,7 @@ class PreviewRunnerTests(unittest.TestCase):
         self.assertEqual(result["plan_a_analysis"]["deduplication"], "RECORDED")
         self.assertEqual(result["plan_b_analysis"]["deduplication"], "RECORDED")
 
+    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
@@ -110,7 +111,6 @@ class PreviewRunnerTests(unittest.TestCase):
            return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
     @patch("friday2_preview.analyze_plan_b_setup",
            return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
-    @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch("friday2_preview.record_signal",
            side_effect=[{"status": "RECORDED"}, {"status": "DUPLICATE"}])
     def test_same_signal_from_plan_a_and_b_is_emitted_once(
