@@ -108,6 +108,7 @@ def replay_decision_timeline(
     evaluator,
     start_time: datetime | None = None,
     end_time: datetime | None = None,
+    max_history: dict[str, int] | None = None,
 ) -> list[dict]:
     """Replay one decision per closed M5 candle using only as-of timeframe data.
 
@@ -120,6 +121,12 @@ def replay_decision_timeline(
         raise ValueError("M5 candles are required")
     if not callable(evaluator):
         raise ValueError("evaluator must be callable")
+    if max_history is not None:
+        if not isinstance(max_history, dict) or set(max_history) != set(candles_by_timeframe):
+            raise ValueError("max_history must provide one limit for every supplied timeframe")
+        for timeframe, limit in max_history.items():
+            if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+                raise ValueError(f"max_history[{timeframe}] must be a positive integer")
     validated_times = {
         timeframe: _validated_times(rows, timeframe)
         for timeframe, rows in candles_by_timeframe.items()
@@ -152,11 +159,14 @@ def replay_decision_timeline(
             timeframe: decision_time - timedelta(minutes=INTERVAL_MINUTES[timeframe])
             for timeframe in candles_by_timeframe
         }
-        as_of = {
-            timeframe: rows[:bisect_right(validated_times[timeframe],
-                                           cutoff_by_timeframe[timeframe])]
-            for timeframe, rows in candles_by_timeframe.items()
-        }
+        as_of = {}
+        for timeframe, rows in candles_by_timeframe.items():
+            end_index = bisect_right(
+                validated_times[timeframe], cutoff_by_timeframe[timeframe]
+            )
+            start_index = (max(0, end_index - max_history[timeframe])
+                           if max_history is not None else 0)
+            as_of[timeframe] = rows[start_index:end_index]
         result = evaluator(decision_time, as_of)
         if not isinstance(result, dict):
             raise ValueError("evaluator must return a dict for every decision")
