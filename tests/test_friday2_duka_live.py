@@ -47,7 +47,7 @@ class DukascopyLiveTests(unittest.TestCase):
         ))
         with self.assertRaisesRegex(RuntimeError, "invalid open"):
             fetch_dukascopy_payloads(
-                datetime(2026, 12, 31, tzinfo=timezone.utc), runner=runner
+                datetime(2027, 1, 1, tzinfo=timezone.utc), runner=runner
             )
 
     def test_rejects_empty_timeframe(self):
@@ -57,7 +57,7 @@ class DukascopyLiveTests(unittest.TestCase):
         ))
         with self.assertRaisesRegex(RuntimeError, "H1 returned no candles"):
             fetch_dukascopy_payloads(
-                datetime(2026, 12, 31, tzinfo=timezone.utc), runner=runner
+                datetime(2027, 1, 1, tzinfo=timezone.utc), runner=runner
             )
 
 
@@ -77,7 +77,7 @@ class DukascopyLiveTests(unittest.TestCase):
         ))
         with self.assertRaisesRegex(RuntimeError, "inconsistent OHLC"):
             fetch_dukascopy_payloads(
-                datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc), runner=runner
+                datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc), runner=runner
             )
 
     def test_rejects_duplicate_candle_timestamps(self):
@@ -87,7 +87,7 @@ class DukascopyLiveTests(unittest.TestCase):
         ))
         with self.assertRaisesRegex(RuntimeError, "duplicate candle timestamps"):
             fetch_dukascopy_payloads(
-                datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc), runner=runner
+                datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc), runner=runner
             )
 
 
