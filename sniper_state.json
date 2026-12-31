@@ -8,17 +8,17 @@
     "time": "2026-12-30T20:16:26.033747+04:00"
   },
   "telemetry": {
-    "updated_at": "31 Dec 2026 2:31 PM (Muscat)",
-    "live_price": 3551.09,
-    "atr": 6.98,
-    "regime": "GUARD_BLOCK",
+    "updated_at": "31 Dec 2026 2:46 PM (Muscat)",
+    "live_price": 3553.93,
+    "atr": 6.62,
+    "regime": "RANGE_SCAN",
     "direction": "NO TRADE",
-    "score": 9,
-    "reason": "Zone guard: SELL entry 3551.25 mukhalif zone 3542.58-3563.66 ke andar hai \u2014 zone ke kinare rejection ya zone tootne ka intezar karo",
+    "score": 5,
+    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
     "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 0,
-    "htf_bear": 3,
-    "h1_bias": "BEARISH",
+    "htf_bull": 1,
+    "htf_bear": 2,
+    "h1_bias": "BULLISH",
     "h4_bias": "BEARISH",
     "demand_60": 3509.26,
     "supply_60": 3578.33,
@@ -36,14 +36,14 @@
       3563.66
     ],
     "bear_fvg": [
-      3562.3,
-      3564.3
+      3553.42,
+      3560.87
     ],
     "killzone": true,
-    "entry": 3551.25,
-    "sl": 3564.39,
-    "tp1": 3532.85,
-    "tp2": 3518.4
+    "entry": null,
+    "sl": null,
+    "tp1": null,
+    "tp2": null
   },
   "history": [
     {
