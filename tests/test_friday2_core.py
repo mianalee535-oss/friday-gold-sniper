@@ -64,6 +64,19 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertIsNone(ema([1, 2], 3))
         self.assertAlmostEqual(ema([1, 2, 3], 3), 2.0)
 
+    def test_ema_prefix_series_matches_every_existing_ema_prefix(self):
+        from friday2_core import ema_prefix_series
+
+        values = [1900.0 + ((i * 19) % 37) * 0.17 for i in range(257)]
+        for period in (1, 2, 20):
+            series = ema_prefix_series(values, period)
+            self.assertEqual(len(series), len(values))
+            for end in range(1, len(values) + 1):
+                self.assertEqual(
+                    series[end - 1], ema(values[:end], period),
+                    f"period={period}, prefix={end}",
+                )
+
     def test_atr(self):
         candles = [
             Candle(str(i), 10, 12, 9, 11) for i in range(4)
