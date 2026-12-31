@@ -648,6 +648,20 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
     if direction == "SELL" and (last.close >= last.open or close_location > 0.35):
         return {"status": "WAIT", "reason": "Bearish trigger candle lacks strong close confirmation"}
 
+    # Require actual directional displacement as well as a close near the
+    # candle edge. This filters weak, thin-body candles that can otherwise
+    # qualify solely because of a long wick. The threshold is ATR-normalized.
+    trigger_body = abs(last.close - last.open)
+    minimum_displacement = m5_atr * 0.35
+    if trigger_body < minimum_displacement:
+        return {
+            "status": "WAIT",
+            "reason": (
+                f"Trigger displacement {trigger_body:.2f} is below "
+                f"ATR threshold {minimum_displacement:.2f}"
+            ),
+        }
+
     # Anchor the stop to the actual trigger's invalidation point. A sweep
     # is invalidated beyond its wick extreme; a breakout/retest is invalidated
     # beyond the retest candle. Do not substitute an unrelated old swing.
