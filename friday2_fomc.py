@@ -27,11 +27,11 @@ class _TextExtractor(HTMLParser):
         self.parts = []
 
     def handle_starttag(self, tag, attrs):
-        if tag.lower() in {"h1", "h2", "h3", "h4", "h5", "p", "li", "br", "tr"}:
+        if tag.lower() in {"h1", "h2", "h3", "h4", "h5", "p", "li", "br", "tr", "div"}:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
-        if tag.lower() in {"h1", "h2", "h3", "h4", "h5", "p", "li", "tr"}:
+        if tag.lower() in {"h1", "h2", "h3", "h4", "h5", "p", "li", "tr", "div"}:
             self.parts.append("\n")
 
     def handle_data(self, data):
