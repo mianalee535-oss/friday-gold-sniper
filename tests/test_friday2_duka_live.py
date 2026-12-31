@@ -12,7 +12,7 @@ class DukascopyLiveTests(unittest.TestCase):
     def setUp(self):
         self.payload = {
             label: [{
-                "timestamp": 1798761600000,
+                "timestamp": 1798675200000,
                 "open": 2000.0, "high": 2002.0,
                 "low": 1998.0, "close": 2001.0,
             }]
@@ -26,7 +26,7 @@ class DukascopyLiveTests(unittest.TestCase):
         now = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)
         result = fetch_dukascopy_payloads(now, runner=runner)
         self.assertEqual(set(result), {"M5", "M15", "H1"})
-        self.assertEqual(result["M5"][0]["datetime"], "2027-01-01T00:00:00+00:00")
+        self.assertEqual(result["M5"][0]["datetime"], "2026-12-31T00:00:00+00:00")
         self.assertEqual(runner.call_args.kwargs["timeout"], 240)
 
     def test_rejects_naive_now(self):
