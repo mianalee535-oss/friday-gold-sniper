@@ -111,3 +111,10 @@ This remains alert-only. A position must first be registered from a trusted, con
 ### H4 higher-timeframe context (development)
 
 The read-only Dukascopy adapter now fetches and validates closed-candle H4 data alongside M5/M15/H1. The preview reports H4 EMA20 direction/slope, ATR14, confirmed swing highs/lows and the last closed H4 candle. H4 is intentionally informational only at this stage: it does not block or authorize M5 entries until separate walk-forward tests demonstrate that an H4 filter improves out-of-sample results. The scanner fails closed if H4 provider data is missing or stale, and it excludes a still-forming H4 candle from the context calculation. The helper and adapter are covered by unit tests. The preview now also classifies any M5 candidate against H4 as ALIGNED, COUNTER_TREND, NEUTRAL, UNAVAILABLE, or NO_SETUP. This coordination is explicitly informational and does not alter candidate eligibility; a hard H4 filter must first prove benefit in walk-forward and out-of-sample tests.
+
+
+### Plan A sweep-reversal detector (development)
+
+`friday2_plans.py` now contains a standalone, deterministic Plan A detector. It requires a closed candle to wick through a sell-side/buy-side liquidity level and close back inside, followed by the very next closed candle confirming a directional displacement close beyond the sweep candle. The displacement body must be at least 50% of its range and at least 0.45 ATR by default. A sweep alone is never a candidate, and Plan A does not require a retest. When levels are not supplied, the detector derives confirmed swing highs/lows, EQH/EQL and rolling 60-candle extremes strictly from candles preceding the sweep candle.
+
+This is currently a tested standalone module, not yet connected to the main scanner or signal/risk pipeline. Session/news/CHAOS_SHIELD, location-direction prohibitions, trap lifecycle, score threshold, SL/TP sizing and final NO-TRADE gates must be integrated before it can produce an actionable candidate. It never places orders.
