@@ -33,6 +33,7 @@ The following primary sources publish schedules for their own releases. They pro
 | U.S. Bureau of Economic Analysis (BEA) | BEA's own release schedule, including 2027 GDP, personal income/outlays and trade releases. | https://www.bea.gov/news/schedule/next-year |
 | U.S. Census Bureau | Census economic-indicator release schedule. | https://www.census.gov/economic-indicators/calendar-listview.html |
 | OMB / Office of Information and Regulatory Affairs | Principal Federal Economic Indicators schedule for 2027; directs users to issuing agencies for further information. | https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf |
+| IETF RFC 5545 | iCalendar recurrence and VTIMEZONE component semantics; used to distinguish timezone transition RRULEs from event recurrence properties. | https://www.rfc-editor.org/rfc/rfc5545.html |
 
 These schedules do not by themselves cover every Federal Reserve communication, Treasury announcement, unscheduled policy statement, geopolitical event, non-US event, or other catalyst relevant to gold. They remain separate agency schedules, not a unified calendar with guaranteed completeness or update latency. The snapshot pipeline extracts limited source facts from the official BLS iCalendar, BEA schedule table, Census list-view calendar and OMB PFEI PDF, while retaining raw source documents and hashes.
 
@@ -49,7 +50,7 @@ The first GitHub Actions execution on 2026-12-31 completed successfully:
 
 ### Limited extraction and reconciliation (implemented; still not a trading feed)
 
-The BLS iCalendar parser extracted 309 events from the verified archive run. It supports UTC, explicit TZID, date-only events and the BLS feed's `US-Eastern` identifier. RRULE expansion is not implemented, and the feed's own scope is only most BLS national-office releases.
+The BLS iCalendar parser extracted 309 events from the verified archive run. Inspection of the archived raw `.ics` found 309 `VEVENT` components, all with explicit `DTSTART`; there were zero event-level `RRULE`, `RDATE` or `EXDATE` properties. The two `RRULE` properties in the file belong to the `VTIMEZONE` component's STANDARD/DAYLIGHT daylight-saving transitions, not recurring economic releases. The parser now validates the exact `US-Eastern` transition definition (second Sunday in March / first Sunday in November with the published offsets) before mapping it to `America/New_York`; local timestamps are round-trip checked and ambiguous/nonexistent wall times fail closed. Any future event-level recurrence or exception property causes extraction to return `UNAVAILABLE` until recurrence expansion is implemented. The feed's own scope remains only most BLS national-office releases.
 
 The BEA parser extracted 50 rows, including three rows marked “To Be Announced”; those retain an unavailable date/time rather than receiving an invented timestamp. The Census parser extracted 164 rows using the page's date/time sort key. BEA and Census times remain source-local because the archived pages do not establish a timezone contract in the parser's evidence scope; no UTC conversion is performed.
 
@@ -57,7 +58,7 @@ A provenance-preserving reconciliation artifact from the initial parser snapshot
 
 The latest verified OMB-enabled snapshot reconciled 912 records across four parsed sources: BLS 309, BEA 50, Census 164 and OMB 389. It retained source IDs and SHA-256 hashes, flagged possible same-title/same-date cross-source matches, and never silently merged them. In this snapshot, no possible-match groups were detected.
 
-Latest OMB-enabled archive workflow: `52958442593` (2026-12-31); all five raw sources archived, OMB PDF SHA-256 `20482c7a2c35871c387c0d86d77d2f63a9e1dcc53ec301b32d331845414bde20`, OMB 389 events extracted, four parsed sources reconciled into 912 records, no possible-match groups, artifact `friday2-official-news-source-archive-52958442593` (299,021 bytes; 90-day retention). The core test run `52958442595` passed 306 tests at the same development revision. This verifies one live extraction snapshot, not sustained availability or complete coverage.
+Latest OMB-enabled archive workflow: `52958442593` (2026-12-31); all five raw sources archived, OMB PDF SHA-256 `20482c7a2c35871c387c0d86d77d2f63a9e1dcc53ec301b32d331845414bde20`, OMB 389 events extracted, four parsed sources reconciled into 912 records, no possible-match groups, artifact `friday2-official-news-source-archive-52958442593` (299,021 bytes; 90-day retention). The subsequent BLS recurrence/timezone verification was run against the archived official iCalendar snapshot: archive workflow `52958812048` succeeded, BLS 309 events extracted, four-source reconciliation remained 912 records, artifact `friday2-official-news-source-archive-52958812048` (299,112 bytes; 90-day retention). Core CI `52958812052` passed 309 tests. This verifies one live extraction snapshot, not sustained availability or complete coverage.
 
 This pipeline is evidence preservation and limited schedule extraction only. It does not classify market impact, expand recurring rules, detect unscheduled announcements, establish complete XAUUSD event coverage, or authorize entries. One successful snapshot is not proof of sustained availability or complete coverage.
 
@@ -89,7 +90,7 @@ The prior global risk gate accepted a fresh `CLEAR` status without a separate co
 - USD-only/high-impact selection and 30/30-minute buffers: **NOT ATTESTED**.
 - One timestamped official-source snapshot and limited BLS/BEA/Census extraction: **VERIFIED FOR THAT RUN ONLY**.
 - OMB PFEI event extraction: **IMPLEMENTED AND VERIFIED FOR ONE LIVE SNAPSHOT (389 rows)**; timezone/UTC conversion and impact classification remain unavailable.
-- BLS recurring-rule expansion: **NOT IMPLEMENTED**.
+- BLS event recurrence: **NO RECURRING VEVENTS IN VERIFIED SNAPSHOT**; timezone transition RRULEs are validated. Future event-level recurrence properties fail closed pending expansion support.
 - Historical news archive suitable for replay / coverage-latency study: **UNAVAILABLE**.
 - New-entry authorization from news status: **BLOCKED until independent coverage attestation**.
 
