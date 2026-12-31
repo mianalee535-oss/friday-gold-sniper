@@ -67,7 +67,7 @@ class PlanReplayTests(unittest.TestCase):
                 for closes in close_times.values():
                     self.assertTrue(all(close <= decision for close in closes))
 
-    def test_no_candidate_plan_is_not_evaluated_not_zero_loss(self):
+    def test_real_plan_analyzers_are_invoked_without_signature_mismatch(self):\n        start = datetime(2026, 1, 1, tzinfo=timezone.utc)\n        def rows(minutes, count):\n            return [\n                Candle((start + timedelta(minutes=minutes * i)).isoformat(),\n                       100 + i * 0.01, 101 + i * 0.01, 99 + i * 0.01, 100 + i * 0.01)\n                for i in range(count)\n            ]\n        data = {"M5": rows(5, 30), "M15": rows(15, 30), "H1": rows(60, 30)}\n        report = run_plan_candidate_replay(data)\n        self.assertEqual(set(report["summaries"]), {"A", "B", "C"})\n        self.assertTrue(all(report["summaries"][p]["decision_count"] == 30 for p in "ABC"))\n        self.assertFalse(report["performance_evaluated"])\n\n    def test_no_candidate_plan_is_not_evaluated_not_zero_loss(self):
         data = {"M5": [], "M15": [], "H1": []}
         report = run_plan_candidate_replay(data)
         for plan in "ABC":
