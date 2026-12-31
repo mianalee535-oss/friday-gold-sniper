@@ -4,6 +4,7 @@ const requests = {
   M5: { timeframe: "m5", last: 180 },
   M15: { timeframe: "m15", last: 180 },
   H1: { timeframe: "h1", last: 120 },
+  H4: { timeframe: "h4", last: 120 },
 };
 
 const result = {};
