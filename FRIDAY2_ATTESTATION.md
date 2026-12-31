@@ -590,3 +590,39 @@ The plan-performance replay implementation and its tests were present at code co
 - The recurring `CalledProcessError: Command '['npx']' returned non-zero exit status 1.` diagnostic still appears in the core job log after the Python test suite reports OK. Its emitting process/source is not identified by the checked-in core workflow or repository file tree. It remains UNRESOLVED; successful GitHub job status does not establish that this separate diagnostic is fixed.
 - Historical Plan A/B/C sample runs `52983613404`, `52983644416`, and `52983698048` remain in progress at the bounded plan replay step at the time of this review. Their logs still return BlobNotFound and artifacts are not yet available. No plan-specific historical performance conclusion is recorded here.
 - This correction does not attest trading-session completeness, news coverage, BID/ASK equivalence, broker costs/fills, portfolio-level performance, or live trading approval.
+
+
+## 29. Completed 2026 archive plan-sample replay verification — 2026-12-31
+
+The three previously pending historical workflow runs have now completed successfully, and each uploaded the six-file historical artifact:
+
+- [Run 52983613404](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983613404), source commit `077b59800cbf872780fa0291f16f39522f6a4f23`, artifact `friday2-xauusd-backtest-52983613404`, SHA-256 `8230278b3861056a5da148854394cc34ee6100ec44792c313975e45c641b01b1`.
+- [Run 52983644416](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983644416), source commit `3e877fe2264600e06f0763d972a77212618cdc59`, artifact `friday2-xauusd-backtest-52983644416`, SHA-256 `1c953855a49bb36720d5eb7c485ff23d16c32f69e9568fc259e3fe44b3a12dc5`.
+- [Run 52983698048](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52983698048), source commit `8ff6597f07bfac1364cc54d4b3628df993eb8972`, artifact `friday2-xauusd-backtest-52983698048`, SHA-256 `18145fd9e07fb096ac862ddaa58c43f393446d8bf1b8dc81613e1d2a2b4d9f0a`.
+
+All three historical jobs completed successfully, including Dukascopy download, strict archive conversion, coverage/provenance validation, baseline walk-forward backtest, integrated diagnostic, Plan A/B/C sample replay, and artifact upload. The plan-separated artifacts were downloaded and inspected; their four-fold summary values match.
+
+**Bounded one-day Plan A/B/C sample results (gross BID OHLC model; not full-year performance):**
+
+| Fold | Plan | Candidates | Closed | Win rate | Expectancy | Total R |
+|---|---:|---:|---:|---:|---:|---:|
+| Q1 (Jan 1) | A/B/C | 0 / 0 / 0 | 0 / 0 / 0 | N/A | N/A | N/A |
+| Q2 (Apr 1) | A | 2 | 2 | 100.00% | +1.7485R | +3.4971R |
+| Q2 (Apr 1) | B | 30 | 29 | 44.83% | +0.1204R | +3.4930R |
+| Q2 (Apr 1) | C | 0 | 0 | N/A | N/A | N/A |
+| Q3 (Jul 1) | A | 2 | 2 | 0.00% | -1.0000R | -2.0000R |
+| Q3 (Jul 1) | B | 18 | 18 | 27.78% | -0.3220R | -5.7955R |
+| Q3 (Jul 1) | C | 0 | 0 | N/A | N/A | N/A |
+| Q4 (Oct 1) | A | 4 | 4 | 75.00% | +0.6870R | +2.7480R |
+| Q4 (Oct 1) | B | 19 | 19 | 57.89% | +0.4998R | +9.4960R |
+| Q4 (Oct 1) | C | 0 | 0 | N/A | N/A | N/A |
+
+Q1 had no candidates for any plan. Plan C had no candidates in all four one-day samples. These samples are too small and date-selection-biased to establish plan profitability or compare plans reliably. They must not be combined as a portfolio curve. The 50% TP1 partial fraction remains a research assumption.
+
+Archive coverage metadata reports gap counts M5=52, M15=52, H1=4, H4=3. The gaps are interval-aligned in the provider archive, but their session interpretation is **NOT ASSESSED** because the authoritative Dukascopy XAUUSD instrument/session calendar has not been attested. Data is BID-only; no ASK quote pairing, measured spread, commissions, slippage, financing or broker fill behavior is represented. No costs or portfolio overlap are modelled. Live trading remains **NOT APPROVED**.
+
+**Follow-up workflow improvement:** The one-day samples were insufficient to produce Plan C candidates and left Q1 uninformative. Workflow commit `b2409a5425493052e62f1d10ef6d937b428fc87b` adds a validated `plan_sample_days` manual-dispatch input (1–7 days), defaults the bounded Plan A/B/C sample to seven days, and passes the value to the existing CLI. A new history workflow run is in progress; its seven-day results are **PENDING** and must be inspected before any wider-sample conclusion is recorded.
+
+**CI and recurring error:** Core push run [52986942503](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52986942503) completed SUCCESS with 330 Python unit tests passing. Its log still contains the unexplained post-test JSON diagnostic `CalledProcessError: Command '['npx']' returned non-zero exit status 1.`; the core workflow itself has no npx command and the source process remains **UNRESOLVED**. Do not claim this diagnostic is fixed.
+
+**Decision:** The plan-separated CLI has now completed real archive-based bounded samples and produced auditable artifacts. This is not full-year Plan A/B/C evaluation, not proof of a durable edge, and not live approval. The seven-day follow-up remains pending. Keep `main`, production `sniper.py`, and PR #1 unchanged/unmerged pending review.
