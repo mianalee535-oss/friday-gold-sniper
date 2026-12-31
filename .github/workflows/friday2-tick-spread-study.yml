@@ -1,0 +1,79 @@
+name: F.R.I.D.A.Y. XAUUSD Tick Spread Research
+
+on:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - "friday2_tick_spread_study.py"
+      - "tests/test_friday2_tick_spread_study.py"
+      - ".github/workflows/friday2-tick-spread-study.yml"
+  workflow_dispatch:
+    inputs:
+      date_from:
+        description: "Start date UTC inclusive (maximum 7-day window)"
+        required: true
+        default: "2026-01-01"
+        type: string
+      date_to:
+        description: "End date UTC exclusive"
+        required: true
+        default: "2026-01-02"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  tick-spread-study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATE_FROM: ${{ inputs.date_from || '2026-01-01' }}
+      DATE_TO: ${{ inputs.date_to || '2026-01-02' }}
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: friday-2.0-dev
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Validate date window
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import date
+          start = date.fromisoformat(os.environ["DATE_FROM"])
+          end = date.fromisoformat(os.environ["DATE_TO"])
+          if start >= end:
+              raise SystemExit("DATE_FROM must precede DATE_TO")
+          if (end - start).days > 7:
+              raise SystemExit("Maximum tick spread study window is 7 days")
+          PY
+
+      - name: Download paired XAUUSD bid/ask ticks from free Dukascopy feed
+        run: |
+          mkdir -p data
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t tick -f json -dir data -fn xauusd-ticks --retries 3 --batch-pause 1500
+
+      - name: Validate ticks and calculate feed spread distribution
+        run: |
+          python friday2_tick_spread_study.py data/xauusd-ticks.json --from-date "$DATE_FROM" --to-date-exclusive "$DATE_TO" --output tick-spread-report.json
+
+      - name: Upload raw paired ticks and research report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: friday2-xauusd-tick-spread-${{ github.run_id }}
+          path: |
+            data/xauusd-ticks.json
+            tick-spread-report.json
+          if-no-files-found: error
+          retention-days: 14
