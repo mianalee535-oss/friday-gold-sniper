@@ -191,10 +191,21 @@ def main() -> int:
             "CANDIDATE", "WAIT", "DUPLICATE", "EXPIRED", "REJECTED", "SKIP", "NO_TRADE"
         } else 1
     except (subprocess.SubprocessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
+        reason = str(exc)
+        # CalledProcessError.__str__ omits captured provider output. Preserve
+        # stderr/stdout so preview diagnostics expose the actionable cause.
+        if isinstance(exc, subprocess.CalledProcessError):
+            details = []
+            for stream_name in ("stderr", "stdout"):
+                stream_value = getattr(exc, stream_name, None)
+                if stream_value:
+                    details.append(f"{stream_name}: {stream_value}")
+            if details:
+                reason = reason + " | " + " | ".join(details)
         print(json.dumps({
             "status": "ERROR",
             "error_type": type(exc).__name__,
-            "reason": str(exc),
+            "reason": reason,
         }, indent=2))
         return 1
 
