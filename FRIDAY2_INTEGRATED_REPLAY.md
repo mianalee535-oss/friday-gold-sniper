@@ -190,3 +190,10 @@ The report includes each fold's candidate/tested/closed/open counts, win rate, e
 **Verification:** Tests cover Q1–Q4 boundaries, warm-up history, decision-window exclusion, post-window exit candles, out-of-window signal rejection and invalid years. Core CI passed 269 tests on commit `f51c1be8dfa66f5ae23a684ec739f986b0c19ca3`. The corrected real-data quarterly report is pending the historical workflow run.
 
 **Safety boundary:** BID-only Dukascopy bars, unverified costs, unavailable historical session/news snapshots and unattested thresholds remain blockers. All outputs remain research diagnostics; `live_trading_approved=false`.
+
+
+## 17. Replay timeline performance safeguard — 2026-12-31
+
+The historical timeline now validates each timeframe once and reuses its strictly chronological UTC timestamp index for binary-search as-of slicing at every M5 decision. This avoids revalidating the entire annual archive on every decision while preserving the same full-candle-close cutoff. Future bars remain unavailable to detector histories; they are only passed to the separate exit evaluator after a signal is frozen.
+
+A regression test confirms one validation pass per supplied timeframe across a complete timeline. Core CI passed **270 tests** on commit `901349acc2ae9810a134f52d7bbca6b7a2abb475` (push and PR). This is a replay-harness performance optimization, not a strategy or execution change. Actual bounded integrated replay runtime and artifact verification remain pending.
