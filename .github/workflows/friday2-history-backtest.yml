@@ -1,0 +1,101 @@
+name: F.R.I.D.A.Y. 2.0 Historical Gold Backtest
+
+on:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - ".github/workflows/friday2-history-backtest.yml"
+  workflow_dispatch:
+    inputs:
+      date_from:
+        description: "Start date (UTC, inclusive)"
+        required: true
+        default: "2026-10-01"
+        type: string
+      date_to:
+        description: "End date (UTC, exclusive)"
+        required: true
+        default: "2026-12-30"
+        type: string
+      cost_points:
+        description: "Assumed round-trip cost in XAUUSD price points (0 = gross)"
+        required: true
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  historical-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATE_FROM: ${{ inputs.date_from || '2026-10-01' }}
+      DATE_TO: ${{ inputs.date_to || '2026-12-30' }}
+      COST_POINTS: ${{ inputs.cost_points || '0' }}
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: friday-2.0-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate requested date range
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import date
+          start, end = date.fromisoformat(os.environ["DATE_FROM"]), date.fromisoformat(os.environ["DATE_TO"])
+          if start >= end:
+              raise SystemExit("DATE_FROM must be earlier than DATE_TO")
+          if (end - start).days > 120:
+              raise SystemExit("Maximum single-run history window is 120 days")
+          cost = float(os.environ["COST_POINTS"])
+          if cost < 0 or cost != cost or cost == float("inf"):
+              raise SystemExit("COST_POINTS must be finite and non-negative")
+          PY
+
+      - name: Download free Dukascopy XAUUSD bid candles
+        run: |
+          mkdir -p data
+          for spec in "m5 xauusd-m5" "m15 xauusd-m15" "h1 xauusd-h1"; do
+            set -- $spec
+            npx --yes dukascopy-node@1.52.0 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t "$1" -f json -p bid -dir data -fn "$2" --retries 3 --batch-pause 1500
+          done
+
+      - name: Convert provider candles to F.R.I.D.A.Y. dataset
+        run: |
+          python friday2_duka_import.py --m5 data/xauusd-m5.json --m15 data/xauusd-m15.json --h1 data/xauusd-h1.json --output historical_xauusd.json
+
+      - name: Run walk-forward backtest
+        run: |
+          python friday2_backtest.py historical_xauusd.json --cost-points "$COST_POINTS" > backtest-report.json
+          python - <<'PY'
+          import json
+          report = json.load(open("backtest-report.json", encoding="utf-8"))
+          print(json.dumps({k: report.get(k) for k in (
+              "status", "candidate_count", "tested_trades", "closed_trades",
+              "win_rate_pct", "expectancy_r", "total_r", "max_drawdown_r",
+              "assumed_round_trip_cost_points"
+          )}, indent=2))
+          PY
+
+      - name: Upload historical data and backtest report
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday2-xauusd-backtest-${{ github.run_id }}
+          path: |
+            historical_xauusd.json
+            backtest-report.json
+          if-no-files-found: error
+          retention-days: 14
