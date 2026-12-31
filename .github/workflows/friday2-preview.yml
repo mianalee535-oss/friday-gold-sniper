@@ -69,6 +69,10 @@ jobs:
           restore-keys: |
             friday2-position-history-
 
+      - name: Initialize empty position journal when cache is cold
+        run: |
+          python -c "from pathlib import Path; from friday2_positions import empty_state, save_positions; p=Path('.friday2_position_history.json'); save_positions(p, empty_state()) if not p.exists() else None"
+
       - name: Run read-only XAUUSD scan
         env:
           FRIDAY2_STATE_PATH: .friday2_signal_history.json
