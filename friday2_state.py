@@ -1,9 +1,7 @@
 """Small, dependency-free persistent signal deduplication store.
 
-This module is deliberately not wired into the live workflow yet. It provides
-an atomic single-writer JSON store for a future reviewed integration.
-Concurrent writers must share an external lock; atomic replace alone does not
-prevent lost updates from simultaneous read/modify/write operations.
+The preview runner uses this atomic JSON store. Callers must serialize writers:
+atomic replacement alone does not prevent concurrent read/modify/write races.
 """
 from __future__ import annotations
 
