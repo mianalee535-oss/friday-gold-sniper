@@ -641,3 +641,18 @@ A second boundary review found that `run_plan_performance_replay()` filtered fut
 PR #1 description was refreshed to reflect the actual Plan C and plan-separated replay implementation, the current validation limitations, pending seven-day replay, and live-trading restrictions. PR remains OPEN and UNMERGED. No change was made to `main` or production `sniper.py`.
 
 The seven-day historical run remains pending; its Plan A/B/C output and artifact are not yet verified. No live approval is granted. News coverage, Plan C session-time attestation, authoritative Dukascopy session interpretation, broker execution/cost contract, and full-year plan performance remain outstanding.
+
+
+## 31. Preview subprocess diagnostics and latest CI verification — 2026-12-31
+
+The preview runner previously reduced a `subprocess.CalledProcessError` to `str(exc)`, which omits captured provider output. This obscured the actual provider failure reason. The handler now appends non-empty captured stderr and stdout to the diagnostic reason while preserving the existing ERROR status and non-zero fail-closed return. It does not convert provider failures into success or permit trading.
+
+- Code commit: `9ed23992b18e9d0c071a0efa6d30f34daabba91f`.
+- Core push run [52990516594](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52990516594): **SUCCESS**, 331 Python unit tests passed.
+- Core PR run [52990523288](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52990523288): **SUCCESS**, 331 Python unit tests passed.
+- Read-only scanner push run [52990516571](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52990516571): **SUCCESS**. Its output explicitly reports global risk **UNAVAILABLE** and `allow_new_entries=false` because verified trading-session status is unavailable. This is the expected fail-closed outcome, not a valid trading signal or execution approval.
+- The three latest job logs were inspected. The prior unexplained post-test npx diagnostic was **not present** in these runs. This confirms it did not recur in these exact logs; it does not identify or explain the source of the earlier diagnostic.
+
+The historical seven-day replay runs [52986942420](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52986942420) and [52989440897](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52989440897) were rechecked. Both remained in progress at **Run bounded Plan A/B/C OHLC exit samples**; artifact upload had not started. No seven-day replay result or artifact is attested. Runtime/performance investigation remains open; no arbitrary lookback truncation has been introduced because it could change strategy semantics.
+
+The preview diagnostics fix is CI-verified. Historical Plan A/B/C seven-day replay remains pending. News/session attestation, Plan C timing attestation, broker execution/cost contract, and durable strategy edge remain unavailable/not established. Live trading remains **NOT APPROVED**; PR #1 remains unmerged and production `sniper.py` remains outside this change.
