@@ -27,6 +27,16 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_timeframe", return_value=[])
     @patch("friday2_preview.analyze_twelvedata_payloads",
+           return_value={"status": "WAIT",
+                         "reason": "Only 0 closed M5 candles; 21 required"})
+    def test_zero_closed_candles_are_data_failure(self, analyze, fetch, load):
+        self.assertEqual(friday2_preview.main(), 1)
+        self.assertEqual(fetch.call_count, 3)
+
+    @patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}, clear=True)
+    @patch("friday2_preview.load_state", return_value={"seen_signals": []})
+    @patch("friday2_preview.fetch_timeframe", return_value=[])
+    @patch("friday2_preview.analyze_twelvedata_payloads",
            return_value={"status": "CANDIDATE", "signal_id": "0123456789abcdef"})
     @patch("friday2_preview.record_signal",
            return_value={"status": "RECORDED"})
