@@ -88,3 +88,12 @@ For each layer include candidate counts, rejection counts by reason, closed/open
 **Tests added:** `tests/test_friday2_replay_pipeline.py` covers single candidate, multi-candidate conflict, CHAOS clear/block/unavailable, trap block, unavailable session, missing detector, H4 informational-only invariant, input immutability, and timezone validation.
 
 **Not yet implemented:** This is a downstream gate orchestrator, not the complete historical replay runner. It does not yet iterate a historical M5 timeline, call the baseline/Plan A/B/C engines at each decision time, maintain replay-local signal lifecycle state, or evaluate future exits. Historical news/session snapshots and broker BID/ASK remain unavailable/unattested. No production approval follows from these tests. CI must pass before this increment is considered verified.
+
+
+## 9. Historical decision timeline harness (2026-12-31)
+
+Added `replay_decision_timeline()` to `friday2_replay.py`. It advances one decision per M5 candle close, slices every supplied timeframe using its own interval-close boundary, and invokes a caller-supplied deterministic evaluator with only as-of candles. It validates chronology/OHLC and timezone-aware replay bounds; evaluator output must be a dictionary. It performs no external fetches, state writes, alerts, or order actions.
+
+Four additional tests cover per-close invocation, M15/M5 as-of alignment, future-candle exclusion, time-window filtering, and invalid evaluator output. The core workflow compile step now includes both replay modules.
+
+**Boundary:** This is a reusable timeline harness, not yet the final engine binding. A caller still needs to wire the baseline and Plan A/B/C analyzers plus chaos/trap and historical global-risk snapshots into the evaluator. Broker costs and exit/fill simulation remain unimplemented and unattested. CI run `52934812875` is queued at the time of this update.
