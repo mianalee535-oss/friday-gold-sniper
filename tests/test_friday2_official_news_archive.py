@@ -58,6 +58,11 @@ class OfficialNewsArchiveTests(unittest.TestCase):
     def test_archive_records_hashes_and_scope_without_clearance(self):
         def opener(request, timeout):
             host = __import__("urllib.parse").parse.urlparse(request.full_url).hostname
+            if request.full_url.endswith(".ics"):
+                body = (b"BEGIN:VCALENDAR\\r\\nBEGIN:VEVENT\\r\\nUID:bls-1\\r\\n"
+                        b"SUMMARY:Employment Situation\\r\\nDTSTART:20270108T133000Z\\r\\n"
+                        b"END:VEVENT\\r\\nEND:VCALENDAR\\r\\n")
+                return FakeResponse(body, "text/calendar", request.full_url)
             kind = "pdf" if host == "www.whitehouse.gov" else "html"
             body = b"%PDF-1.7 fake" if kind == "pdf" else b"<!doctype html><html><title>Schedule</title></html>"
             ctype = "application/pdf" if kind == "pdf" else "text/html"
@@ -67,10 +72,16 @@ class OfficialNewsArchiveTests(unittest.TestCase):
             self.assertEqual(manifest["status"], "COMPLETE_SNAPSHOT")
             self.assertEqual(manifest["archived_count"], len(SOURCES))
             self.assertEqual(manifest["trading_clearance"], "NEVER_GRANTED_BY_THIS_ARCHIVE")
-            self.assertEqual(manifest["event_extraction"], "NOT_IMPLEMENTED")
+            self.assertEqual(manifest["event_extraction"]["status"], "EXTRACTED_LIMITED_FIELDS")
+            self.assertEqual(manifest["event_extraction"]["event_count"], 1)
             root = Path(tmp) / "20261231T120000Z"
             saved = json.loads((root / "manifest.json").read_text())
-            self.assertEqual(len(saved["sources"]), 4)
+            self.assertEqual(len(saved["sources"]), len(SOURCES))
+            events = json.loads((root / "bls_events.json").read_text())
+            self.assertEqual(events["events"][0]["title"], "Employment Situation")
+            self.assertEqual(events["source_sha256"], next(
+                row["sha256"] for row in saved["sources"]
+                if row["source_id"] == "bls_official_ical"))
             self.assertTrue(all(len(row["sha256"]) == 64 for row in saved["sources"]))
 
     def test_any_missing_source_makes_archive_partial_and_cli_failure_status(self):
@@ -78,6 +89,11 @@ class OfficialNewsArchiveTests(unittest.TestCase):
             if "bea.gov" in request.full_url:
                 raise OSError("source offline")
             host = __import__("urllib.parse").parse.urlparse(request.full_url).hostname
+            if request.full_url.endswith(".ics"):
+                body = (b"BEGIN:VCALENDAR\\r\\nBEGIN:VEVENT\\r\\nUID:bls-1\\r\\n"
+                        b"SUMMARY:Employment Situation\\r\\nDTSTART:20270108T133000Z\\r\\n"
+                        b"END:VEVENT\\r\\nEND:VCALENDAR\\r\\n")
+                return FakeResponse(body, "text/calendar", request.full_url)
             body = b"%PDF-1.7 fake" if host == "www.whitehouse.gov" else b"<!doctype html><html></html>"
             ctype = "application/pdf" if host == "www.whitehouse.gov" else "text/html"
             return FakeResponse(body, ctype, request.full_url)
