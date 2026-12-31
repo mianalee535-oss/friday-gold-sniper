@@ -34,9 +34,22 @@ The following primary sources publish schedules for their own releases. They pro
 | U.S. Census Bureau | Census economic-indicator release schedule. | https://www.census.gov/economic-indicators/calendar-listview.html |
 | OMB / Office of Information and Regulatory Affairs | Principal Federal Economic Indicators schedule for 2027; directs users to issuing agencies for further information. | https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf |
 
-These schedules do not by themselves cover every Federal Reserve communication, Treasury announcement, unscheduled policy statement, geopolitical event, non-US event, or other catalyst relevant to gold. Some agency pages are human-readable schedules, not a unified machine-readable feed with a common schema and guaranteed update latency. No automated multi-agency collector, reconciliation, archive, or independent completeness monitor has been implemented or tested in this repository.
+These schedules do not by themselves cover every Federal Reserve communication, Treasury announcement, unscheduled policy statement, geopolitical event, non-US event, or other catalyst relevant to gold. Some agency pages are human-readable schedules, not a unified machine-readable feed with a common schema and guaranteed update latency. A raw-source snapshot collector is implemented and has archived one successful four-source snapshot; event extraction, multi-agency reconciliation and an independent completeness monitor remain unimplemented.
 
-## 3. Existing code policy and identified risk
+## 3. Official-source raw snapshot pipeline (implemented; not a trading feed)
+
+A read-only archiver now fetches and retains the raw BLS, BEA, Census and OMB 2027 schedule documents. It validates HTTPS host allowlists, same-host redirects, response status, content type, basic HTML/PDF signatures, non-empty bodies and an 8 MB per-source cap. Each source receives a UTC fetch timestamp, declared scope, byte count, Last-Modified metadata when supplied, and SHA-256 digest. The manifest explicitly records `NO_COMPLETENESS_CLAIM`, `EVENT_EXTRACTION=NOT_IMPLEMENTED`, and `trading_clearance=NEVER_GRANTED_BY_THIS_ARCHIVE`.
+
+The first GitHub Actions execution on 2026-12-31 completed successfully:
+- Workflow run: `52949439712`.
+- All four sources archived; manifest status `COMPLETE_SNAPSHOT`.
+- Artifact: `friday2-official-news-source-archive-52949439712` (237,589 bytes; retained until 2027-03-31).
+- Source hashes were recorded in the run log and manifest.
+- The workflow is configured for manual, push and weekday schedule triggers. GitHub scheduled workflows run from the default branch; because this development PR remains unmerged, recurring scheduled execution is not yet active. Do not claim continuous monitoring until the workflow is present on the default branch and a scheduled run is verified.
+
+This pipeline is raw-source evidence preservation only. It does not parse release events, reconcile event families, validate impact levels, detect unscheduled announcements, or authorize entries. One successful snapshot is not proof of sustained availability or complete coverage.
+
+## 4. Existing code policy and identified risk
 
 The current adapter in `friday2_news.py` requests USD/high-impact events and applies 30-minute pre/post windows. Those filters and buffers are code defaults, not independently validated XAUUSD risk policy. Provider confidence classifications are not independently audited. The adapter's `CLEAR` means only that no matching event was found in the returned provider payload and configured window; it must not be interpreted as comprehensive news clearance.
 
@@ -44,7 +57,7 @@ The prior global risk gate accepted a fresh `CLEAR` status without a separate co
 
 **Code hardening applied:** `assess_global_risk()` now defaults `news_coverage_attested=False` and refuses to authorize new entries unless the caller explicitly supplies a boolean attestation. Current preview and replay call sites do not supply that attestation, so they remain blocked. This is intentional. The parameter is a guardrail, not evidence: it must not be set to true until the source coverage is independently established and documented.
 
-## 4. Required evidence before news coverage can be attested
+## 5. Required evidence before news coverage can be attested
 
 1. Define the event universe relevant to XAUUSD, including USD macro releases, Federal Reserve decisions/speeches, Treasury announcements and other explicitly justified catalysts.
 2. Establish authoritative source ownership for each event family and document update latency, timezone, revisions, cancellations and unscheduled-event handling.
@@ -55,7 +68,7 @@ The prior global risk gate accepted a fresh `CLEAR` status without a separate co
 7. Add deterministic tests for stale sources, missing source families, moved/cancelled/tentative events, duplicate events, UTC/DST boundaries, source disagreement and empty-but-incomplete feeds.
 8. Record reviewer, evidence artifacts, approval scope and next review date before changing the default attestation guard.
 
-## 5. Current decision
+## 6. Current decision
 
 - ShowMyTrades endpoint contract: **CONTRACT VERIFIED**.
 - ShowMyTrades completeness/timing guarantee: **NOT ATTESTED** (provider explicitly disclaims it).
