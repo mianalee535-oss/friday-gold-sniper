@@ -83,9 +83,18 @@ class OfficialNewsArchiveTests(unittest.TestCase):
             "local_time": None, "timezone": None, "timestamp": None,
             "time_basis": "SOURCE_LOCAL_TIMEZONE_UNSPECIFIED",
         }]
+        fomc_fixture = [{
+            "source_id": "fed_fomc_calendar_2027",
+            "source_url": SOURCES["fed_fomc_calendar_2027"]["url"],
+            "title": "FOMC Policy Statement", "date": "2027-01-27",
+            "local_time": "14:00", "timezone": "America/New_York",
+            "timestamp": 1801076400,
+            "time_basis": "OFFICIAL_SOURCE_EASTERN_TIME",
+            "timezone_attestation": {"evidence_url": SOURCES["fed_fomc_release_time_policy"]["url"]},
+        }]
         with tempfile.TemporaryDirectory() as tmp, patch(
             "friday2_omb_pfei.parse_omb_pfei_pdf", return_value=omb_fixture
-        ):
+        ), patch("friday2_fomc.parse_fomc_calendar", return_value=fomc_fixture):
             manifest = archive_sources(tmp, opener=opener, fetched_at=self.now)
             self.assertEqual(manifest["status"], "COMPLETE_SNAPSHOT")
             self.assertEqual(manifest["archived_count"], len(SOURCES))
@@ -100,16 +109,22 @@ class OfficialNewsArchiveTests(unittest.TestCase):
             self.assertEqual(manifest["additional_event_extractions"]["census_schedule_2027"]["timezone_unattested_event_count"], 1)
             self.assertEqual(manifest["additional_event_extractions"]["omb_pfei_2027"]["status"],
                              "EXTRACTED_LIMITED_FIELDS")
+            self.assertEqual(manifest["additional_event_extractions"]["fed_fomc_calendar_2027"]["status"],
+                             "EXTRACTED_LIMITED_FIELDS")
+            self.assertEqual(manifest["additional_event_extractions"]["fed_fomc_calendar_2027"]["timezone_attested_event_count"], 1)
+            self.assertEqual(manifest["additional_event_extractions"]["fed_fomc_calendar_2027"]["timezone_unattested_event_count"], 0)
             self.assertEqual(manifest["event_reconciliation"]["status"],
                              "RECONCILED_AVAILABLE_SOURCES")
-            self.assertEqual(manifest["event_reconciliation"]["source_count"], 4)
-            self.assertEqual(manifest["event_reconciliation"]["event_count"], 4)
+            self.assertEqual(manifest["event_reconciliation"]["source_count"], 5)
+            self.assertEqual(manifest["event_reconciliation"]["event_count"], 5)
             root = Path(tmp) / "20261231T120000Z"
             saved = json.loads((root / "manifest.json").read_text())
             self.assertEqual(len(saved["sources"]), len(SOURCES))
             events = json.loads((root / "bls_events.json").read_text())
             omb_events = json.loads((root / "omb_events.json").read_text())
+            fomc_events = json.loads((root / "fomc_events.json").read_text())
             self.assertEqual(omb_events["events"][0]["source_id"], "omb_pfei_2027")
+            self.assertEqual(fomc_events["events"][0]["source_id"], "fed_fomc_calendar_2027")
             self.assertEqual(events["events"][0]["title"], "Employment Situation")
             self.assertEqual(events["source_sha256"], next(
                 row["sha256"] for row in saved["sources"]
