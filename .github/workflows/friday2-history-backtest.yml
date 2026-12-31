@@ -1,5 +1,6 @@
 name: F.R.I.D.A.Y. 2.0 Historical Gold Backtest
 # Download all four intervals and preserve explicit replay provenance.
+# Plan-separated output includes per-plan candidate timing telemetry for bounded replay diagnostics.
 
 on:
   push:
