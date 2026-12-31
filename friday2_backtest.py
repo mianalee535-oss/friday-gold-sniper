@@ -124,7 +124,7 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
     # higher-timeframe history at every M5 bar.
     higher_times = {tf: candle_times[tf] for tf in ("M15", "H1")}
     results, candidates = [], 0
-    next_available_index = warmup_m5
+    next_available_index = warmup_m5 - 1
     for index in range(warmup_m5 - 1, len(m5) - 1):
         decision_time = candle_times["M5"][index] + timedelta(minutes=5)
         if start_utc and decision_time < start_utc:
