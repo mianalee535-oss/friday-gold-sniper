@@ -22,6 +22,7 @@ from friday2_traps import detect_trap
 from friday2_arbitration import arbitrate_candidates
 from friday2_global_risk import assess_global_risk
 from friday2_news import fetch_economic_news
+from friday2_jaal import analyze_jaal_control
 
 
 def _emit_result(result: dict, exit_code: int, persist: bool = True) -> int:
@@ -111,6 +112,9 @@ def main() -> int:
         result["plan_c_analysis"] = analyze_plan_c_setup(
             plan_a_candles, scan_time, seen_signal_ids=seen_ids
         )
+        # Independent two-sided Jaal Control research engine. Its candidates
+        # remain non-actionable and are preserved in the full audit ledger.
+        result["jaal_control_analysis"] = analyze_jaal_control(plan_a_candles)
         result["position_monitoring"] = position_monitoring
         # Cross-plan arbitration runs before signal persistence. Multiple
         # simultaneous candidates are rejected until a priority model is
