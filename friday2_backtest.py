@@ -96,21 +96,27 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         raise ValueError("cost_points must be a finite non-negative number")
     if set(candles_by_timeframe) != set(INTERVALS):
         raise ValueError("M5, M15 and H1 candle lists are required")
+    # Normalize and validate ordering once. Binary search is only correct
+    # for strictly chronological candle arrays, so reject unordered inputs.
+    candle_times = {
+        tf: [_stamp(candle.time) for candle in candles_by_timeframe[tf]]
+        for tf in INTERVALS
+    }
+    for tf, stamps in candle_times.items():
+        if any(left >= right for left, right in zip(stamps, stamps[1:])):
+            raise ValueError(f"{tf} candles must be strictly chronological")
     m5 = candles_by_timeframe["M5"]
     higher = {tf: candles_by_timeframe[tf] for tf in ("M15", "H1")}
     # Precompute UTC starts once and use binary search for each decision.
     # This preserves the close-time cutoff while avoiding a full scan of all
     # higher-timeframe history at every M5 bar.
-    higher_times = {
-        tf: [_stamp(candle.time) for candle in higher[tf]]
-        for tf in ("M15", "H1")
-    }
+    higher_times = {tf: candle_times[tf] for tf in ("M15", "H1")}
     results, candidates = [], 0
     next_available_index = warmup_m5
     for index in range(warmup_m5 - 1, len(m5) - 1):
         if index < next_available_index:
             continue
-        decision_time = _stamp(m5[index].time) + timedelta(minutes=5)
+        decision_time = candle_times["M5"][index] + timedelta(minutes=5)
         history = {"M5": m5[max(0, index - warmup_m5 + 1):index + 1]}
         for tf, minutes in (("M15", 15), ("H1", 60)):
             latest_closed_start = decision_time - timedelta(minutes=minutes)
@@ -140,7 +146,7 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
             "direction": signal["direction"],
             "trigger_kind": trigger.get("kind", "UNKNOWN"),
             "trigger_level": trigger.get("level"),
-            "signal_hour_utc": _stamp(m5[index].time).hour,
+            "signal_hour_utc": candle_times["M5"][index].hour,
             "entry": signal["entry"],
             "stop": signal["stop"],
             "target1": signal["target1"],
