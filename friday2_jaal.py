@@ -10,7 +10,8 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timezone
 
-from friday2_core import Candle, atr, equal_levels, swing_points
+from friday2_core import (Candle, atr, equal_levels, swing_points,
+                          detect_supply_demand_zones)
 
 
 BODY_ATR_MULTIPLIER = 0.35
@@ -101,6 +102,35 @@ def build_jaal_map(candles_by_timeframe: dict) -> dict:
         levels.append({"kind": "SELL_SIDE", "price": round(price, 2),
                        "source": "EQL", "timeframe": "M15", "formed_at": m15[-1].time})
 
+    # Add active M15 supply/demand zone edges. The two edges are separately
+    # mapped so rejection and accepted-break/flip scenarios can be evaluated.
+    if m15_atr is not None:
+        for zone in detect_supply_demand_zones(m15, "M15", m15_atr):
+            if zone.invalidated:
+                continue
+            if zone.kind == "SUPPLY":
+                levels.extend([
+                    {"kind": "BUY_SIDE", "price": round(zone.low, 2),
+                     "source": "SUPPLY_ZONE_LOWER", "timeframe": "M15",
+                     "formed_at": zone.formed_at, "zone_low": round(zone.low, 2),
+                     "zone_high": round(zone.high, 2)},
+                    {"kind": "BUY_SIDE", "price": round(zone.high, 2),
+                     "source": "SUPPLY_ZONE_UPPER_FLIP", "timeframe": "M15",
+                     "formed_at": zone.formed_at, "zone_low": round(zone.low, 2),
+                     "zone_high": round(zone.high, 2)},
+                ])
+            elif zone.kind == "DEMAND":
+                levels.extend([
+                    {"kind": "SELL_SIDE", "price": round(zone.high, 2),
+                     "source": "DEMAND_ZONE_UPPER", "timeframe": "M15",
+                     "formed_at": zone.formed_at, "zone_low": round(zone.low, 2),
+                     "zone_high": round(zone.high, 2)},
+                    {"kind": "SELL_SIDE", "price": round(zone.low, 2),
+                     "source": "DEMAND_ZONE_LOWER_FLIP", "timeframe": "M15",
+                     "formed_at": zone.formed_at, "zone_low": round(zone.low, 2),
+                     "zone_high": round(zone.high, 2)},
+                ])
+
     unique = {}
     for item in levels:
         key = (item["kind"], item["price"], item["source"])
@@ -116,6 +146,7 @@ def build_jaal_map(candles_by_timeframe: dict) -> dict:
         "status": "MAPPED" if ordered else "NO_LEVELS",
         "as_of": m5[-1].time,
         "level_count": len(ordered),
+        "missing_sources": [] if prior_rows else ["PDH", "PDL: prior UTC day is outside supplied M5 history"],
         "levels": ordered,
         "parameters": {
             "swing_left_right": 2,
