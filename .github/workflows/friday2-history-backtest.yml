@@ -12,6 +12,8 @@ on:
       - "friday2_replay_data.py"
       - "friday2_replay.py"
       - "friday2_integrated_replay_cli.py"
+      - "friday2_plan_replay.py"
+      - "friday2_plan_performance_cli.py"
   workflow_dispatch:
     inputs:
       date_from:
@@ -159,7 +161,7 @@ jobs:
         run: |
           python friday2_integrated_replay_cli.py replay_xauusd.json --year 2026 --days 1 --output integrated-replay-diagnostic.json
 
-      - name: Upload historical data and replay provenance
+      - name: Run bounded Plan A/B/C OHLC exit samples\n        run: |\n          python friday2_plan_performance_cli.py replay_xauusd.json --year 2026 --days 1 --output plan-separated-replay.json\n\n      - name: Upload historical data and replay provenance
         uses: actions/upload-artifact@v7.0.2
         with:
           name: friday2-xauusd-backtest-${{ github.run_id }}
@@ -168,6 +170,6 @@ jobs:
             replay_xauusd.json
             backtest-report.json
             quarterly-stress-report.json
-            integrated-replay-diagnostic.json
+            integrated-replay-diagnostic.json\n            plan-separated-replay.json
           if-no-files-found: error
           retention-days: 14
