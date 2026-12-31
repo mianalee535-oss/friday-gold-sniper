@@ -12,7 +12,7 @@ class DukascopyLiveTests(unittest.TestCase):
     def setUp(self):
         self.payload = {
             label: [{
-                "timestamp": 1798761600000,
+                "timestamp": 1798718400000,
                 "open": 2000.0, "high": 2002.0,
                 "low": 1998.0, "close": 2001.0,
             }]
@@ -58,6 +58,36 @@ class DukascopyLiveTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "H1 returned no candles"):
             fetch_dukascopy_payloads(
                 datetime(2026, 12, 31, tzinfo=timezone.utc), runner=runner
+            )
+
+
+    def test_rejects_future_candle_timestamp(self):
+        self.payload["M5"][0]["timestamp"] = 1798761600000
+        runner = Mock(return_value=subprocess.CompletedProcess(
+            ["node"], 0, json.dumps(self.payload), ""
+        ))
+        now = datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(RuntimeError, "future candle timestamp"):
+            fetch_dukascopy_payloads(now, runner=runner)
+
+    def test_rejects_inconsistent_ohlc(self):
+        self.payload["M5"][0]["low"] = 2003.0
+        runner = Mock(return_value=subprocess.CompletedProcess(
+            ["node"], 0, json.dumps(self.payload), ""
+        ))
+        with self.assertRaisesRegex(RuntimeError, "inconsistent OHLC"):
+            fetch_dukascopy_payloads(
+                datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc), runner=runner
+            )
+
+    def test_rejects_duplicate_candle_timestamps(self):
+        self.payload["M5"].append(dict(self.payload["M5"][0]))
+        runner = Mock(return_value=subprocess.CompletedProcess(
+            ["node"], 0, json.dumps(self.payload), ""
+        ))
+        with self.assertRaisesRegex(RuntimeError, "duplicate candle timestamps"):
+            fetch_dukascopy_payloads(
+                datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc), runner=runner
             )
 
 
