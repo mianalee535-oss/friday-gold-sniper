@@ -1,7 +1,9 @@
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
+import friday2_traps
 from friday2_traps import detect_trap
 
 
@@ -18,6 +20,15 @@ def make_rows(count=30):
 class TrapTests(unittest.TestCase):
     def test_normal_market_clear(self):
         self.assertEqual(detect_trap(make_rows(), 1.0)["status"], "CLEAR")
+
+
+    def test_swing_points_computed_once_for_trap_scan(self):
+        rows = make_rows()
+        original = friday2_traps.swing_points
+        with patch.object(friday2_traps, "swing_points", wraps=original) as swings:
+            result = detect_trap(rows, 1.0)
+        self.assertEqual(result["status"], "CLEAR")
+        swings.assert_called_once_with(rows)
 
     def test_invalid_history_fails_closed(self):
         self.assertEqual(detect_trap(make_rows()[:5], 1.0)["status"], "UNAVAILABLE")
