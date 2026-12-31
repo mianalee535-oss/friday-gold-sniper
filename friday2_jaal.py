@@ -135,7 +135,19 @@ def build_jaal_map(candles_by_timeframe: dict) -> dict:
     for item in levels:
         key = (item["kind"], item["price"], item["source"])
         unique.setdefault(key, item)
-    ordered = sorted(unique.values(), key=lambda item: (item["kind"], item["price"], item["source"]))
+    latest_price = m5[-1].close
+    # Keep the map operationally compact: nearest eight levels on each side,
+    # while reserving room for PDH/PDL whenever they are actually available.
+    ordered = []
+    for kind in ("BUY_SIDE", "SELL_SIDE"):
+        side = [item for item in unique.values() if item["kind"] == kind]
+        side.sort(key=lambda item: (
+            0 if item["source"] in ("PDH", "PDL") else 1,
+            abs(item["price"] - latest_price),
+            item["source"],
+        ))
+        ordered.extend(side[:8])
+    ordered.sort(key=lambda item: (item["kind"], item["price"], item["source"]))
     for item in ordered:
         item["level_id"] = _level_id(item["kind"], item["price"], item["source"], item["formed_at"])
         item["state"] = "MAPPED"
@@ -146,7 +158,16 @@ def build_jaal_map(candles_by_timeframe: dict) -> dict:
         "status": "MAPPED" if ordered else "NO_LEVELS",
         "as_of": m5[-1].time,
         "level_count": len(ordered),
-        "missing_sources": [] if prior_rows else ["PDH", "PDL: prior UTC day is outside supplied M5 history"],
+        "missing_sources": [] if prior_rows else ["PDH", "PDL"],
+        "coverage_note": None if prior_rows else "Prior UTC day is outside supplied M5 history; PDH/PDL not fabricated",
+        "last_closed_m5": {
+            "time": m5[-1].time, "open": m5[-1].open, "high": m5[-1].high,
+            "low": m5[-1].low, "close": m5[-1].close,
+        },
+        "recent_m5_window": [
+            {"time": row.time, "high": row.high, "low": row.low, "close": row.close}
+            for row in m5[-4:]
+        ],
         "levels": ordered,
         "parameters": {
             "swing_left_right": 2,
