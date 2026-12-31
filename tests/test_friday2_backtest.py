@@ -47,8 +47,8 @@ class WalkForwardTests(unittest.TestCase):
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
         data = {
             "M5": series(start, 24, 5),
-            "M15": series(start, 24, 15),
-            "H1": series(start, 24, 60),
+            "M15": series(start - timedelta(hours=7), 40, 15),
+            "H1": series(start - timedelta(hours=22), 30, 60),
         }
         seen = []
 
