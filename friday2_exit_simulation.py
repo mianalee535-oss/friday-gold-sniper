@@ -83,6 +83,19 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
     if not isinstance(future_candles, list):
         raise ValueError("future_candles must be a list")
 
+    # Validate the entire supplied sequence before classifying any coverage gap.
+    # This prevents an early gap from hiding a later duplicate/out-of-order bar.
+    validation_previous = signal_time
+    for index, candle in enumerate(future_candles):
+        if not isinstance(candle, Candle):
+            raise ValueError(f"future candle {index} must be a Candle")
+        stamp = _timestamp(candle.time, f"future candle {index}.time")
+        if stamp <= signal_time:
+            raise ValueError("future candle must start after the signal M5 candle closes")
+        if stamp <= validation_previous:
+            raise ValueError("future candles must be strictly chronological")
+        validation_previous = stamp
+
     risk = abs(entry - stop)
     target1_r = abs(target1 - entry) / risk
     target2_r = abs(target2 - entry) / risk
