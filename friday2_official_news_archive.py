@@ -143,15 +143,34 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
             (target / f"{name}.{suffix}").write_bytes(body)
         rows.append(row)
     archived = sum(row["status"] == "ARCHIVED" for row in rows)
+    event_extraction = {"status": "NOT_AVAILABLE", "source_id": "bls_official_ical",
+                        "event_count": 0, "reason": "BLS iCalendar source unavailable"}
+    bls_row = next((row for row in rows if row["source_id"] == "bls_official_ical"), None)
+    if bls_row and bls_row["status"] == "ARCHIVED":
+        try:
+            from friday2_bls_ical import parse_bls_ical
+            events = parse_bls_ical((target / "bls_official_ical.ics").read_bytes())
+            payload = {"source_id": "bls_official_ical", "source_url": bls_row["url"],
+                       "source_sha256": bls_row["sha256"], "events": events}
+            (target / "bls_events.json").write_text(
+                json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+            event_extraction = {"status": "EXTRACTED_LIMITED_FIELDS",
+                                "source_id": "bls_official_ical", "event_count": len(events),
+                                "limitations": ["RRULE expansion not implemented",
+                                                "No impact classification",
+                                                "BLS feed is not a complete US economic calendar"]}
+        except Exception as exc:
+            event_extraction = {"status": "UNAVAILABLE", "source_id": "bls_official_ical",
+                                "event_count": 0, "reason": str(exc)[:300]}
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "fetched_at": now.astimezone(timezone.utc).isoformat(),
         "status": "COMPLETE_SNAPSHOT" if archived == len(rows) else "PARTIAL_UNAVAILABLE",
         "source_count": len(rows),
         "archived_count": archived,
         "sources": rows,
         "trading_clearance": "NEVER_GRANTED_BY_THIS_ARCHIVE",
-        "event_extraction": "NOT_IMPLEMENTED",
+        "event_extraction": event_extraction,
         "coverage_claim": "NO_COMPLETENESS_CLAIM",
     }
     (target / "manifest.json").write_text(
