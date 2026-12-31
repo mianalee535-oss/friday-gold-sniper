@@ -9,6 +9,9 @@ from typing import Optional
 
 from friday2_core import Candle, equal_levels, swing_points
 
+# Internal marker used only after the replay adapter validates complete archives.
+_REPLAY_VALIDATION_TOKEN = object()
+
 
 def _valid_candles(candles: list[Candle]) -> bool:
     if not isinstance(candles, list) or len(candles) < 4:
@@ -79,7 +82,8 @@ def detect_plan_c(candles: list[Candle],
                   edge_tolerance: float = 0.30,
                   min_range_points: float = 1.0,
                   max_range_points: float = 20.0,
-                  expected_interval_minutes: Optional[int] = None) -> dict:
+                  expected_interval_minutes: Optional[int] = None,
+                  _validation_token=None) -> dict:
     """Detect a closed-candle rejection from the completed Asian session range.
 
     The range is built from candles whose local start times fall in
@@ -90,7 +94,7 @@ def detect_plan_c(candles: list[Candle],
     from datetime import time as wall_time
     from zoneinfo import ZoneInfo
 
-    if not _valid_candles(candles):
+    if (_validation_token is not _REPLAY_VALIDATION_TOKEN and not _valid_candles(candles)):
         return {"status": "WAIT", "plan": "C", "reason": "Invalid or insufficient closed candles"}
     try:
         start_parts = [int(x) for x in range_start.split(":")]
@@ -198,14 +202,15 @@ def detect_plan_c(candles: list[Candle],
 def detect_plan_a(candles: list[Candle], atr_value: float,
                   levels: Optional[list[dict]] = None,
                   min_body_fraction: float = 0.50,
-                  min_body_atr: float = 0.45) -> dict:
+                  min_body_atr: float = 0.45,
+                  _validation_token=None) -> dict:
     """Confirm sweep candle followed by a strong displacement candle.
 
     BUY: sell-side liquidity is wicked through and reclaimed, then next candle
     closes bullish beyond the sweep candle high. SELL is the inverse.
     Sweep alone never qualifies. No retest is required for Plan A.
     """
-    if not _valid_candles(candles):
+    if (_validation_token is not _REPLAY_VALIDATION_TOKEN and not _valid_candles(candles)):
         return {"status": "WAIT", "plan": "A", "reason": "Invalid or insufficient closed candles"}
     if (not isinstance(atr_value, (int, float)) or isinstance(atr_value, bool)
             or atr_value <= 0 or atr_value != atr_value or abs(atr_value) == float("inf")):
@@ -282,7 +287,8 @@ def detect_plan_a(candles: list[Candle], atr_value: float,
 def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
-                         max_stop_points: float = 11.0) -> dict:
+                         max_stop_points: float = 11.0,
+                         _validation_token=None) -> dict:
     """Run Plan A through MTF bias, structural stop, opposing-zone and lifecycle gates.
 
     This is an independent strategy engine. It emits a candidate only after all
@@ -300,7 +306,8 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
     m5, m15, h1 = (candles_by_timeframe[tf] for tf in ("M5", "M15", "H1"))
     if any(len(rows) < 21 for rows in (m5, m15, h1)):
         return {"status": "WAIT", "plan": "A", "reason": "At least 21 closed candles per timeframe are required"}
-    if not all(_valid_candles(rows) for rows in (m5, m15, h1)):
+    if (_validation_token is not _REPLAY_VALIDATION_TOKEN
+            and not all(_valid_candles(rows) for rows in (m5, m15, h1))):
         return {"status": "WAIT", "plan": "A", "reason": "Timeframe candles failed chronology/OHLC validation"}
     try:
         if any(datetime.fromisoformat(rows[-1].time.replace("Z", "+00:00")) > now
@@ -324,7 +331,7 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
         return {"status": "WAIT", "plan": "A",
                 "reason": "M15/H1 trend and EMA20 slope are not aligned"}
 
-    detected = detect_plan_a(m5, m5_atr)
+    detected = detect_plan_a(m5, m5_atr, _validation_token=_validation_token)
     if detected.get("status") != "CANDIDATE":
         return detected
     direction = detected["direction"]
@@ -387,14 +394,15 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
 def detect_plan_b(candles: list[Candle], atr_value: float,
                   retest_window: int = 20,
                   breakout_body_atr: float = 0.45,
-                  retest_body_atr: float = 0.20) -> dict:
+                  retest_body_atr: float = 0.20,
+                  _validation_token=None) -> dict:
     """Detect a strong confirmed swing breakout followed by a held retest.
 
     Breakout levels are derived only from candles preceding the breakout.
     A candidate is returned only when the latest closed candle is the
     confirming retest, no later than retest_window candles after breakout.
     """
-    if not _valid_candles(candles):
+    if (_validation_token is not _REPLAY_VALIDATION_TOKEN and not _valid_candles(candles)):
         return {"status": "WAIT", "plan": "B", "reason": "Invalid or insufficient closed candles"}
     if (not isinstance(atr_value, (int, float)) or isinstance(atr_value, bool)
             or atr_value <= 0 or atr_value != atr_value or abs(atr_value) == float("inf")):
@@ -510,7 +518,8 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
 def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
-                         max_stop_points: float = 11.0) -> dict:
+                         max_stop_points: float = 11.0,
+                         _validation_token=None) -> dict:
     """Run Plan B through the same MTF, structural-stop, risk and lifecycle gates."""
     from friday2_core import atr, ema, detect_supply_demand_zones, detect_order_blocks, risk_gate, signal_lifecycle
 
@@ -523,7 +532,8 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
     m5, m15, h1 = (candles_by_timeframe[tf] for tf in ("M5", "M15", "H1"))
     if any(len(rows) < 21 for rows in (m5, m15, h1)):
         return {"status": "WAIT", "plan": "B", "reason": "At least 21 closed candles per timeframe are required"}
-    if not all(_valid_candles(rows) for rows in (m5, m15, h1)):
+    if (_validation_token is not _REPLAY_VALIDATION_TOKEN
+            and not all(_valid_candles(rows) for rows in (m5, m15, h1))):
         return {"status": "WAIT", "plan": "B", "reason": "Timeframe candles failed chronology/OHLC validation"}
     try:
         if any(datetime.fromisoformat(rows[-1].time.replace("Z", "+00:00")) > now
@@ -546,7 +556,7 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
     if not bullish and not bearish:
         return {"status": "WAIT", "plan": "B", "reason": "M15/H1 trend and EMA20 slope are not aligned"}
 
-    detected = detect_plan_b(m5, m5_atr)
+    detected = detect_plan_b(m5, m5_atr, _validation_token=_validation_token)
     if detected.get("status") != "CANDIDATE":
         return detected
     direction = detected["direction"]
@@ -609,7 +619,8 @@ def analyze_plan_b_setup(candles_by_timeframe: dict[str, list[Candle]],
 def analyze_plan_c_setup(candles_by_timeframe: dict[str, list[Candle]],
                          now: datetime,
                          seen_signal_ids: Optional[list[str]] = None,
-                         max_stop_points: float = 11.0) -> dict:
+                         max_stop_points: float = 11.0,
+                         _validation_token=None) -> dict:
     """Run Plan C through MTF alignment, range-anchored stop and shared risk gates.
 
     The Asian midpoint remains TP1; if it cannot satisfy the common reward/risk
@@ -629,7 +640,8 @@ def analyze_plan_c_setup(candles_by_timeframe: dict[str, list[Candle]],
     m5, m15, h1 = (candles_by_timeframe[tf] for tf in ("M5", "M15", "H1"))
     if any(len(rows) < 21 for rows in (m5, m15, h1)):
         return {"status": "WAIT", "plan": "C", "reason": "At least 21 closed candles per timeframe are required"}
-    if not all(_valid_candles(rows) for rows in (m5, m15, h1)):
+    if (_validation_token is not _REPLAY_VALIDATION_TOKEN
+            and not all(_valid_candles(rows) for rows in (m5, m15, h1))):
         return {"status": "WAIT", "plan": "C", "reason": "Timeframe candles failed chronology/OHLC validation"}
     try:
         if any(datetime.fromisoformat(rows[-1].time.replace("Z", "+00:00")) > now
@@ -642,7 +654,7 @@ def analyze_plan_c_setup(candles_by_timeframe: dict[str, list[Candle]],
             or abs(max_stop_points) == float("inf")):
         return {"status": "WAIT", "plan": "C", "reason": "Invalid maximum stop configuration"}
 
-    detected = detect_plan_c(m5, expected_interval_minutes=5)
+    detected = detect_plan_c(m5, expected_interval_minutes=5, _validation_token=_validation_token)
     if detected.get("status") != "CANDIDATE":
         return detected
 
