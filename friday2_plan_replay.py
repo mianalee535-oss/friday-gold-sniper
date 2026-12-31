@@ -96,7 +96,8 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
         counts = Counter(row["status"] for row in rows)
         candidates = sum(row["status"] == "CANDIDATE" for row in rows)
         summaries[plan] = {
-            "status": ("CANDIDATES_FOUND" if candidates else\n                       "EVALUATED_NO_CANDIDATES" if rows else "NOT_EVALUATED"),
+            "status": ("CANDIDATES_FOUND" if candidates else
+                       "EVALUATED_NO_CANDIDATES" if rows else "NOT_EVALUATED"),
             "decision_count": len(rows),
             "candidate_count": candidates,
             "status_counts": dict(sorted(counts.items())),
