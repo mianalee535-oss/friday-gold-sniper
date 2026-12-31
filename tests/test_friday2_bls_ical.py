@@ -31,8 +31,8 @@ class BLSICalTests(unittest.TestCase):
 
     def test_extracts_bls_published_us_eastern_alias(self):
         raw = calendar(
-            "BEGIN:VEVENT\\r\\nUID:bls\\r\\nDTSTART;TZID=US-Eastern:20270108T083000\\r\\n"
-            "SUMMARY:Employment Situation\\r\\nEND:VEVENT\\r\\n"
+            "BEGIN:VEVENT\r\nUID:bls\r\nDTSTART;TZID=US-Eastern:20270108T083000\r\n"
+            "SUMMARY:Employment Situation\r\nEND:VEVENT\r\n"
         )
         event = parse_bls_ical(raw)[0]
         self.assertEqual(event["timezone"], "US-Eastern")
