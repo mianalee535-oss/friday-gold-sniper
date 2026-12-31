@@ -96,6 +96,8 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
         if not isinstance(candle, Candle):
             raise ValueError(f"future candle {index} must be a Candle")
         stamp = _timestamp(candle.time, f"future candle {index}.time")
+        if stamp <= signal_time:
+            raise ValueError("future candle must start after the signal M5 candle closes")
         if stamp <= previous_bar_start:
             raise ValueError("future candles must be strictly chronological")
         elapsed_minutes = (stamp - previous_bar_start).total_seconds() / 60
