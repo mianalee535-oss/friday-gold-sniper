@@ -208,3 +208,12 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 **Interpretation:** A small positive gross expectancy is erased by a hypothetical 0.20-point cost. This is fragile, not evidence of a robust edge. No cost scenario is an attested representation of the user's broker. Do not use these figures to authorize live trading or calibrate thresholds. The workflow success means the computation and artifact upload completed, not that the strategy passed validation.
 
 **Decision remains:** live_trading_approved=false; session/news attestation remains BLOCKED; current strategy thresholds remain NOT ATTESTED.
+
+
+## 10. Replay foundation implementation and CI — 2026-12-31
+
+- Added friday2_replay.py with timezone-aware, close-time-based as-of slicing for M5/M15/H1/H4. A candle is returned only when its full interval has closed at or before the decision timestamp.
+- Added audit_candle_coverage() to report observed gaps and irregular interval spacing without guessing whether a gap is a valid weekend/daily market closure or missing provider data. Session interpretation remains NOT_ASSESSED until an authoritative instrument calendar is attested.
+- Added eight tests covering exact close boundaries, one-second-before boundary, H1 close eligibility, future-candle mutation isolation, naive timestamps, duplicate/out-of-order candles, aligned gaps and irregular gaps.
+- GitHub Actions core-test run [52933230959](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52933230959) completed successfully: **209 tests passed**.
+- This is a tested replay foundation only. The existing backtest has not yet been replaced by an integrated Plan A/B/C + H4 + CHAOS + trap + arbitration + global-risk replay. Historical news/session inputs and broker-side price/cost evidence remain unavailable. No production approval is implied.
