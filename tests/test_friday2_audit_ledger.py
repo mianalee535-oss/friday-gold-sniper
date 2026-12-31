@@ -44,7 +44,9 @@ class AuditLedgerTests(unittest.TestCase):
             self.assertEqual(second["status"], "DUPLICATE")
             rows = path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(rows), 1)
-            self.assertEqual(json.loads(rows[0])["decision_status"], "WAIT")
+            saved = json.loads(rows[0])
+            self.assertEqual(saved["decision_status"], "WAIT")
+            self.assertRegex(saved["record_hash"], r"^[0-9a-f]{64}$")
 
     def test_corrupt_existing_ledger_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -52,6 +54,18 @@ class AuditLedgerTests(unittest.TestCase):
             path.write_text("{broken\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "corrupt JSONL"):
                 append_scan_record(path, {"status": "NO_TRADE"})
+
+    def test_tampered_hashed_record_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "tampered.jsonl"
+            append_scan_record(path, {"status": "WAIT", "reason": "original"},
+                               {"github_run_id": "789", "github_run_attempt": "1"})
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            saved["scan"]["reason"] = "tampered"
+            path.write_text(json.dumps(saved) + "\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                append_scan_record(path, {"status": "NO_TRADE"},
+                                   {"github_run_id": "790", "github_run_attempt": "1"})
 
     def test_naive_timestamp_rejected(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
