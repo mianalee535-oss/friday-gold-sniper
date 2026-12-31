@@ -65,6 +65,28 @@ class PlanPerformanceReplayTests(unittest.TestCase):
                 "fixture-M5",
             )
 
+    def test_exit_bar_closing_exactly_at_exclusive_end_is_not_used(self):
+        data = {
+            "M5": [
+                Candle(START.isoformat(), 2000, 2005, 1995, 2000),
+                Candle((START + timedelta(minutes=5)).isoformat(),
+                       2000, 2021, 1995, 2018),
+                Candle((START + timedelta(minutes=10)).isoformat(),
+                       2018, 2022, 2015, 2020),
+            ],
+            "M15": make_rows(15, 2),
+            "H1": make_rows(60, 2),
+        }
+        end = START + timedelta(minutes=10)
+        with patch("friday2_plan_replay.PLAN_ANALYZERS", {
+            plan: candidate_analyzer(plan) for plan in "ABC"
+        }):
+            report = run_plan_performance_replay(data, end=end)
+
+        for plan in "ABC":
+            self.assertEqual(report["summaries"][plan]["closed_trade_count"], 0)
+            self.assertEqual(report["summaries"][plan]["unavailable_path_count"], 1)
+
     def test_missing_future_m5_bar_is_unavailable_not_a_closed_trade(self):
         data = {
             "M5": [
