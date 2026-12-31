@@ -475,9 +475,12 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         if candle_tp1:
             tp1_hit = True
             if not partial_taken:
+                # Record TP1 once, then keep scanning later closed candles.
+                # Breaking here would hide a later stop or TP2 event.
                 partial_alert = True
-                exit_candle = candle
-                break
+                partial_taken = True
+                if exit_candle is None:
+                    exit_candle = candle
 
     last = candles[-1]
     zones = [z for z in (opposing_zones or []) if not z.invalidated]
@@ -507,7 +510,7 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         "status": status,
         "last_closed_candle": last.time,
         "event_candle": exit_candle.time if exit_candle else None,
-        "partial_profit": bool(partial_alert and not stopped),
+        "partial_profit": bool(partial_alert),
         "reversal_risk": bool(reversal),
         "reversal_reasons": (["opposing_zone_close"] if zone_close else []) +
                             (["liquidity_sweep"] if sweep_against else []),
