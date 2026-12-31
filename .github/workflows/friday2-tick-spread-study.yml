@@ -12,12 +12,12 @@ on:
       date_from:
         description: "Start date UTC inclusive (maximum 7-day window)"
         required: true
-        default: "2026-01-01"
+        default: "2026-01-05"
         type: string
       date_to:
         description: "End date UTC exclusive"
         required: true
-        default: "2026-01-02"
+        default: "2026-01-06"
         type: string
 
 permissions:
@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DATE_FROM: ${{ inputs.date_from || '2026-01-01' }}
-      DATE_TO: ${{ inputs.date_to || '2026-01-02' }}
+      DATE_FROM: ${{ inputs.date_from || '2026-01-05' }}
+      DATE_TO: ${{ inputs.date_to || '2026-01-06' }}
     steps:
       - name: Checkout development branch
         uses: actions/checkout@v7.0.1
