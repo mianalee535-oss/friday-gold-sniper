@@ -6,6 +6,7 @@ M15 and H1. No network calls, orders, or messaging occur here.
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_right
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -97,6 +98,13 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         raise ValueError("M5, M15 and H1 candle lists are required")
     m5 = candles_by_timeframe["M5"]
     higher = {tf: candles_by_timeframe[tf] for tf in ("M15", "H1")}
+    # Precompute UTC starts once and use binary search for each decision.
+    # This preserves the close-time cutoff while avoiding a full scan of all
+    # higher-timeframe history at every M5 bar.
+    higher_times = {
+        tf: [_stamp(candle.time) for candle in higher[tf]]
+        for tf in ("M15", "H1")
+    }
     results, candidates = [], 0
     next_available_index = warmup_m5
     for index in range(warmup_m5 - 1, len(m5) - 1):
@@ -105,10 +113,10 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         decision_time = _stamp(m5[index].time) + timedelta(minutes=5)
         history = {"M5": m5[max(0, index - warmup_m5 + 1):index + 1]}
         for tf, minutes in (("M15", 15), ("H1", 60)):
-            history[tf] = [
-                candle for candle in higher[tf]
-                if _stamp(candle.time) + timedelta(minutes=minutes) <= decision_time
-            ][-warmup_m5:]
+            latest_closed_start = decision_time - timedelta(minutes=minutes)
+            end_index = bisect_right(higher_times[tf], latest_closed_start)
+            start_index = max(0, end_index - warmup_m5)
+            history[tf] = higher[tf][start_index:end_index]
         if any(len(history[tf]) < 21 for tf in INTERVALS):
             continue
         decision = analyze_xauusd_setup(
