@@ -181,7 +181,7 @@ class Friday2CoreTests(unittest.TestCase):
             Candle("pivot", 1994, 1997, 1990, 1992),
             Candle("pre-confirmation-touch", 1992, 1998, 1991, 1997),
             Candle("confirmed", 1993, 1996, 1992, 1994),
-            Candle("after", 1995, 1998, 1994, 1996),
+            Candle("after", 1997, 1998, 1996, 1997),
         ]
         result = classify_zone_reactions(candles, [zone])
         self.assertEqual(result[0]["status"], "NOT_TESTED")
