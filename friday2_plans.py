@@ -520,18 +520,18 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
         # index cutoff remains strict, preserving the original causal rule.
         bull_lo = bisect_left(highs_by_price, (prior_close - tolerance, -1))
         bull_hi = bisect_left(highs_by_price, (breakout.close - tolerance, -1))
-        bullish_levels = (
+        bullish_levels = [
             price for price, swing_index in highs_by_price[bull_lo:bull_hi]
             if swing_index < confirmed_before_breakout
             and breakout.close > breakout.open and breakout_location >= 0.70
-        )
+        ]
         bear_lo = bisect_right(lows_by_price, (breakout.close + tolerance, float("inf")))
         bear_hi = bisect_right(lows_by_price, (prior_close + tolerance, float("inf")))
-        bearish_levels = (
+        bearish_levels = [
             price for price, swing_index in lows_by_price[bear_lo:bear_hi]
             if swing_index < confirmed_before_breakout
             and breakout.close < breakout.open and breakout_location <= 0.30
-        )
+        ]
         end = min(latest_index, i + retest_window)
         for j in range(i + 1, end + 1):
             retest = candles[j]
