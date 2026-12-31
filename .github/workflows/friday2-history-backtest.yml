@@ -96,21 +96,38 @@ jobs:
           candles = legacy.get("M5", [])
           if not candles:
               raise SystemExit("No M5 candles downloaded")
-          first = datetime.fromisoformat(candles[0]["datetime"]).date()
-          last = datetime.fromisoformat(candles[-1]["datetime"]).date()
-          if first > start + timedelta(days=7):
-              raise SystemExit(f"History starts too late: {first}; requested {start}")
-          if last < end - timedelta(days=8):
-              raise SystemExit(f"History ends too early: {last}; requested end {end}")
           expected = set()
           cursor = start.replace(day=1)
           while cursor < end:
               expected.add(cursor.strftime("%Y-%m"))
               cursor = date(cursor.year + (cursor.month == 12), 1 if cursor.month == 12 else cursor.month + 1, 1)
-          actual = {datetime.fromisoformat(row["datetime"]).strftime("%Y-%m") for row in candles}
-          missing = sorted(expected - actual)
-          if missing:
-              raise SystemExit("Downloaded history is missing requested month(s): " + ", ".join(missing))
+
+          # Require every requested timeframe to span the date window and
+          # contain at least one candle in each requested calendar month.
+          # This is a structural presence check, not a session/gap-free claim.
+          timeframe_coverage = {}
+          for timeframe in ("M5", "M15", "H1", "H4"):
+              rows = legacy.get(timeframe, [])
+              if not rows:
+                  raise SystemExit(f"No {timeframe} candles downloaded")
+              first = datetime.fromisoformat(rows[0]["datetime"]).date()
+              last = datetime.fromisoformat(rows[-1]["datetime"]).date()
+              if first > start + timedelta(days=7):
+                  raise SystemExit(f"{timeframe} history starts too late: {first}; requested {start}")
+              if last < end - timedelta(days=8):
+                  raise SystemExit(f"{timeframe} history ends too early: {last}; requested end {end}")
+              actual = {datetime.fromisoformat(row["datetime"]).strftime("%Y-%m") for row in rows}
+              missing = sorted(expected - actual)
+              if missing:
+                  raise SystemExit(
+                      f"{timeframe} history is missing requested month(s): " + ", ".join(missing)
+                  )
+              timeframe_coverage[timeframe] = {
+                  "first_candle": rows[0]["datetime"],
+                  "last_candle": rows[-1]["datetime"],
+                  "candle_count": len(rows),
+                  "months_covered": sorted(actual),
+              }
           archive = json.load(open("replay_xauusd.json", encoding="utf-8"))
           parsed, provenance = parse_replay_dataset(archive)
           print(json.dumps({
