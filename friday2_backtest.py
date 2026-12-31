@@ -121,9 +121,13 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         outcome = _apply_cost_model(
             outcome, abs(signal["entry"] - signal["stop"]), cost_points
         )
+        trigger = decision.get("trigger") or {}
         outcome.update({
             "signal_time": m5[index].time,
             "direction": signal["direction"],
+            "trigger_kind": trigger.get("kind", "UNKNOWN"),
+            "trigger_level": trigger.get("level"),
+            "signal_hour_utc": _stamp(m5[index].time).hour,
             "entry": signal["entry"],
             "stop": signal["stop"],
             "target1": signal["target1"],
@@ -133,7 +137,20 @@ def walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]],
         # Avoid overlapping trades; OPEN trades consume their full test window.
         next_available_index = index + 1 + lookahead_m5
     summary = summarize_backtest_results(results)
+
+    def grouped_performance(key):
+        groups = {}
+        for item in results:
+            label = str(item.get(key, "UNKNOWN"))
+            groups.setdefault(label, []).append(item)
+        return {
+            label: summarize_backtest_results(items)
+            for label, items in sorted(groups.items())
+        }
+
     summary.update({
+        "performance_by_trigger": grouped_performance("trigger_kind"),
+        "performance_by_utc_hour": grouped_performance("signal_hour_utc"),
         "candidate_count": candidates,
         "tested_trades": len(results),
         "open_or_unresolved": sum(1 for item in results if item["status"] == "OPEN"),
