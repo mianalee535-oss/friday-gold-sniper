@@ -23,6 +23,22 @@ class WalkForwardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             backtest.walk_forward_backtest(data, warmup_m5=20)
 
+    def test_cost_model_deducts_round_trip_cost_from_r(self):
+        outcome = backtest._apply_cost_model(
+            {"status": "TP2", "realized_r": 1.75}, risk_points=10, cost_points=1
+        )
+        self.assertEqual(outcome["gross_realized_r"], 1.75)
+        self.assertEqual(outcome["cost_r"], 0.1)
+        self.assertEqual(outcome["realized_r"], 1.65)
+
+    def test_cost_model_rejects_invalid_costs(self):
+        for cost in (-0.1, float("nan"), float("inf"), True):
+            with self.subTest(cost=cost):
+                with self.assertRaises(ValueError):
+                    backtest._apply_cost_model(
+                        {"status": "TP2", "realized_r": 1.75}, 10, cost
+                    )
+
     def test_requires_all_three_timeframes(self):
         with self.assertRaises(ValueError):
             backtest.walk_forward_backtest({"M5": [], "M15": []})
