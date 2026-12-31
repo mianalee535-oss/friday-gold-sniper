@@ -90,9 +90,17 @@ jobs:
             echo "Research ledger has no new records"
           else
             git commit -m "Record F.R.I.D.A.Y. research scan ledger"
-            git fetch origin friday-2.0-dev
-            git rebase origin/friday-2.0-dev
-            git push origin HEAD:friday-2.0-dev
+            for attempt in 1 2 3 4 5; do
+              git fetch origin friday-2.0-dev
+              git rebase origin/friday-2.0-dev
+              if git push origin HEAD:friday-2.0-dev; then
+                exit 0
+              fi
+              echo "Ledger push raced with another dev-branch update (attempt $attempt/5)"
+              sleep $((attempt * 2))
+            done
+            echo "Unable to persist research ledger after five rebase/push attempts" >&2
+            exit 1
           fi
 
       - name: Save signal history
