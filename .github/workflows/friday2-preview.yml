@@ -12,6 +12,7 @@ on:
       - "friday2_duka_live.py"
       - "friday2_duka_live.mjs"
       - "friday2_state.py"
+      - "friday2_audit_ledger.py"
       - "friday2_positions.py"
       - "friday2_monitor.py"
       - "friday2_timeframes.py"
@@ -19,7 +20,7 @@ on:
       - ".github/workflows/friday2-preview.yml"
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -78,6 +79,19 @@ jobs:
           FRIDAY2_STATE_PATH: .friday2_signal_history.json
           FRIDAY2_POSITION_STATE_PATH: .friday2_position_history.json
         run: set -o pipefail; python friday2_preview.py | tee friday2-result.json
+
+      - name: Commit append-only research ledger
+        if: always() && hashFiles('.friday2-ledger/*.jsonl') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .friday2-ledger/
+          if git diff --cached --quiet; then
+            echo "Research ledger has no new records"
+          else
+            git commit -m "Record F.R.I.D.A.Y. research scan ledger"
+            git push origin HEAD:friday-2.0-dev
+          fi
 
       - name: Save signal history
         if: always()
