@@ -20,6 +20,7 @@ from friday2_chaos import assess_market_chaos
 from friday2_traps import detect_trap
 from friday2_arbitration import arbitrate_candidates
 from friday2_global_risk import assess_global_risk
+from friday2_news import fetch_economic_news
 
 
 def main() -> int:
@@ -138,11 +139,18 @@ def main() -> int:
                     plan_result["reason"] = "TRAP_WARNING: " + trap_diagnostics.get("reason", "Trap detected")
                     blocked.append(plan_result.get("plan", plan_key))
             result["trap_diagnostics"]["blocked_candidates"] = blocked
-        # No verified session/news calendar is currently connected. The
-        # default UNAVAILABLE context intentionally blocks every fresh entry.
-        # A future trusted provider must supply both statuses and a fresh
-        # timezone-aware news_checked_at timestamp before this gate can clear.
-        global_risk = assess_global_risk(scan_time)
+        # Fetch the free USD high-impact calendar. Any provider error or stale
+        # clock returns UNAVAILABLE and therefore blocks fresh entries.
+        news_context = fetch_economic_news(scan_time)
+        result["economic_news"] = news_context
+        # Broker-specific XAUUSD session hours are not yet verified. Keep that
+        # dimension UNAVAILABLE; a clear news feed alone must never authorize entry.
+        global_risk = assess_global_risk(
+            scan_time,
+            session_status="UNAVAILABLE",
+            news_status=news_context.get("status", "UNAVAILABLE"),
+            news_checked_at=news_context.get("news_checked_at"),
+        )
         result["global_risk"] = global_risk
         if not global_risk.get("allow_new_entries"):
             blocked = []
