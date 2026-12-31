@@ -70,6 +70,14 @@ class Friday2CoreTests(unittest.TestCase):
         ]
         self.assertAlmostEqual(atr(candles, 2), 3.0)
 
+    def test_atr_is_sma_of_true_ranges_not_wilder_smoothing(self):
+        candles = [
+            Candle("1", 10, 12, 9, 11),
+            Candle("2", 12, 15, 10, 14),  # TR = 5
+            Candle("3", 12, 13, 11, 12),  # TR = 3
+        ]
+        self.assertAlmostEqual(atr(candles, 2), 4.0)
+
     def test_equal_levels_rounds_to_two_decimals(self):
         self.assertEqual(equal_levels([(1, 2000.01), (2, 2000.04)], 0.1), [2000.03])
 
