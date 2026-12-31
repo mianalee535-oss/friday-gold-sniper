@@ -362,7 +362,7 @@ class PlanCIntegrationTests(unittest.TestCase):
         def rising_trend(minutes, first):
             rows = []
             for i in range(30):
-                close = 2000 + i * 0.5
+                close = 2050 + i * 0.5
                 stamp = first + timedelta(minutes=minutes*i)
                 rows.append(Candle(stamp.isoformat(), close - 0.1,
                                    close + 0.2, close - 0.2, close))
