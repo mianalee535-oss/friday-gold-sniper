@@ -430,5 +430,26 @@ class Friday2StateTests(unittest.TestCase):
             self.assertEqual(saved[-1]["signal_id"], "ffffffffffffffff")
 
 
+    def test_setup_rejects_bullish_sweep_with_bearish_trigger_candle(self):
+        now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
+        higher = []
+        for i in range(30):
+            close = 2000 + i * 0.3
+            higher.append(Candle(f"h{i}", close - 0.1, close + 0.5,
+                                 close - 0.5, close))
+        m5 = []
+        for i in range(30):
+            stamp = datetime(2026, 1, 1, 9, 45, tzinfo=timezone.utc) + timedelta(minutes=5*i)
+            low, high, close, open_price = 1999.0, 2001.0, 2000.0, 2000.0
+            if i == 25:
+                low = 1995.0
+            if i == 29:
+                low, high, close, open_price = 1994.5, 2002.0, 2001.0, 2002.0
+            m5.append(Candle(stamp.isoformat(), open_price, high, low, close))
+        result = analyze_xauusd_setup({"M5": m5, "M15": higher, "H1": higher}, now)
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("Bullish trigger candle", result["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()
