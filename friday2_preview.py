@@ -14,7 +14,7 @@ from friday2_duka_live import fetch_dukascopy_payloads
 from friday2_core import analyze_twelvedata_payloads, parse_closed_candles
 from friday2_state import load_state, record_signal
 from friday2_monitor import monitor_open_positions
-from friday2_timeframes import build_h4_context
+from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
 
 
 def main() -> int:
@@ -64,6 +64,7 @@ def main() -> int:
         )
         result["market_data"] = market_data
         result["higher_timeframe_context"] = {"H4": h4_context}
+        result["multi_timeframe_coordination"] = coordinate_h4_with_setup(result, h4_context)
         result["position_monitoring"] = position_monitoring
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
