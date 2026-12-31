@@ -33,6 +33,10 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 - The pull request must remain unmerged until the new core is reviewed and validated.
 - No paid APIs or new paid dependencies are required.
 
+### Persistent signal history foundation
+
+friday2_state.py provides a dependency-free JSON state store for deterministic signal IDs. It atomically writes validated state, detects duplicate IDs across process restarts, keeps the latest 500 IDs, and fails closed on corrupt or unsupported state rather than silently clearing history. It is currently **not wired into the live workflow**. Before integration, the caller must use a shared single-writer lock; atomic file replacement alone does not prevent concurrent read/modify/write races.
+
 ### Read-only market preview
 
 The optional `friday2_preview.py` runner fetches XAU/USD M5, M15, and H1 candles from Twelve Data and prints the core's candidate/WAIT result. It reads the already-configured `TWELVEDATA_API_KEY` environment variable. It does not send WhatsApp messages, write state/journal files, or place orders.
