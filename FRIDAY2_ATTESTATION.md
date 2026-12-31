@@ -174,3 +174,37 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - The scanner reported H1 candle age 96.2 minutes and H4 age 276.2 minutes. Both were accepted under current configured limits (180 and 600 minutes); those limits are NOT ATTESTED and the run does not prove those delays are appropriate.
 - Position-journal cache save emitted a non-fatal warning because the optional journal file did not exist when there were no positions. Scan artifact upload succeeded; this is a workflow hygiene item, not a Python test failure.
 
+
+
+## 9. Latest full-year baseline replay — 2026-12-31
+
+**Workflow:** GitHub Actions run [52932532317](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52932532317) — all steps completed successfully. **Artifact:** [friday2-xauusd-backtest-52932532317](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52932532317/artifacts/18316791113) (14-day retention).
+
+### Input coverage observed
+
+- Dukascopy BID-only XAUUSD export, UTC; requested interval 2026-01-01 inclusive to 2027-01-01 exclusive.
+- M5: 87,566 candles; first 2026-01-01 00:00 UTC; last 2026-12-31 08:35 UTC.
+- M15: 29,189 candles; H1: 8,662 candles.
+- All 12 calendar months had at least one M5 candle. This is month-presence coverage only; it does **not** prove gap-free trading-session coverage, expected daily breaks, or broker equivalence.
+
+### Baseline-only outcome
+
+| Metric | Result |
+|---|---:|
+| Candidates / tested trades | 551 |
+| Closed trades | 547 |
+| Win rate | 40.77% |
+| Gross expectancy (0 assumed cost) | +0.0447R |
+| Gross total | +24.4756R |
+| Max drawdown | 33.4292R |
+| Expectancy at hypothetical 0.05-point round-trip cost | +0.0322R |
+| Expectancy at hypothetical 0.10-point round-trip cost | +0.0196R |
+| Expectancy at hypothetical 0.20-point round-trip cost | -0.0055R |
+| Expectancy at hypothetical 0.30-point round-trip cost | -0.0307R |
+| Expectancy at hypothetical 0.50-point round-trip cost | -0.0810R |
+
+**Scope limitation:** This run invokes friday2_backtest.py, which replays only analyze_xauusd_setup() baseline. It does not replay Plan A/B/C, H4 coordination, CHAOS_SHIELD, trap detection, cross-plan arbitration, historical news/session gates, or broker execution. It is BID-only and uses a hypothetical cost grid; it is not a broker-fill simulation. The 48-M5-bar exit horizon, non-overlap rule and stop-first same-candle assumption remain model assumptions.
+
+**Interpretation:** A small positive gross expectancy is erased by a hypothetical 0.20-point cost. This is fragile, not evidence of a robust edge. No cost scenario is an attested representation of the user's broker. Do not use these figures to authorize live trading or calibrate thresholds. The workflow success means the computation and artifact upload completed, not that the strategy passed validation.
+
+**Decision remains:** live_trading_approved=false; session/news attestation remains BLOCKED; current strategy thresholds remain NOT ATTESTED.
