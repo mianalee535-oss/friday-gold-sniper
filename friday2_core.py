@@ -207,12 +207,18 @@ def risk_gate(direction: str, entry: float, stop: float, target1: float,
                     risk_points=round(risk, 2))
 
 
-def structure_snapshot(candles: list[Candle], timeframe: str, atr_value: Optional[float]):
+def structure_snapshot(candles: list[Candle], timeframe: str,
+                       atr_value: Optional[float], include_details: bool = True):
+    """Return a structure summary; optionally skip expensive display-only detail.
+
+    The setup engine needs only EMA/ATR and confirmed swings. Detailed zones,
+    reactions, FVGs and event lists remain available to inspection callers.
+    """
     if len(candles) < 20 or atr_value is None:
         return {"timeframe": timeframe, "ready": False, "reason": "Insufficient closed candles"}
     highs, lows = swing_points(candles)
     tolerance = max(atr_value * 0.15, 0.01)
-    return {
+    snapshot = {
         "timeframe": timeframe,
         "ready": True,
         "last_close": candles[-1].close,
@@ -222,17 +228,22 @@ def structure_snapshot(candles: list[Candle], timeframe: str, atr_value: Optiona
         "swing_lows": [round(p, 2) for _, p in lows[-8:]],
         "eqh": equal_levels(highs, tolerance),
         "eql": equal_levels(lows, tolerance),
+    }
+    if not include_details:
+        return snapshot
+    supply_demand = detect_supply_demand_zones(candles, timeframe, atr_value)
+    order_blocks = detect_order_blocks(candles, timeframe, atr_value)
+    snapshot.update({
         "fvg": [asdict(z) for z in detect_fvg(candles, timeframe)[-12:]],
-        "supply_demand": [asdict(z) for z in detect_supply_demand_zones(candles, timeframe, atr_value)[-12:]],
+        "supply_demand": [asdict(z) for z in supply_demand[-12:]],
         "zone_reactions": classify_zone_reactions(
-            candles,
-            (detect_supply_demand_zones(candles, timeframe, atr_value)
-             + detect_order_blocks(candles, timeframe, atr_value))[-24:],
+            candles, (supply_demand + order_blocks)[-24:]
         ),
-        "order_blocks": [asdict(z) for z in detect_order_blocks(candles, timeframe, atr_value)[-12:]],
+        "order_blocks": [asdict(z) for z in order_blocks[-12:]],
         "liquidity_sweeps": detect_liquidity_sweeps(candles, tolerance)[-12:],
         "breakout_retests": detect_breakout_retests(candles, tolerance)[-8:],
-    }
+    })
+    return snapshot
 
 
 
@@ -593,7 +604,7 @@ def analyze_xauusd_setup(candles_by_timeframe: dict[str, list[Candle]],
         if len(candles) < 21:
             return {"status": "WAIT", "reason": f"Insufficient closed {tf} candles"}
         volatility = atr(candles)
-        snap = structure_snapshot(candles, tf, volatility)
+        snap = structure_snapshot(candles, tf, volatility, include_details=False)
         if not snap["ready"]:
             return {"status": "WAIT", "reason": f"{tf} structure is not ready"}
         snapshots[tf] = snap
