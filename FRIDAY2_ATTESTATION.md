@@ -217,3 +217,16 @@ The read-only scanner completed successfully on commit `d5c8acacd97837ceb04b4964
 - Added eight tests covering exact close boundaries, one-second-before boundary, H1 close eligibility, future-candle mutation isolation, naive timestamps, duplicate/out-of-order candles, aligned gaps and irregular gaps.
 - GitHub Actions core-test run [52933230959](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52933230959) completed successfully: **209 tests passed**.
 - This is a tested replay foundation only. The existing backtest has not yet been replaced by an integrated Plan A/B/C + H4 + CHAOS + trap + arbitration + global-risk replay. Historical news/session inputs and broker-side price/cost evidence remain unavailable. No production approval is implied.
+
+
+## 11. Integrated exit-path simulation status — 2026-12-31
+
+- The integrated replay runner now invokes the idealized OHLC exit simulator once for each unique gate-eligible selected signal. Future M5 candles are filtered to start no earlier than the decision-time M5 close; blocked decisions do not receive exit simulation.
+- Exit outcomes are diagnostic gross R only. The simulator uses stop-first resolution when a bar touches both stop and targets, and does not model spread, ASK/BID conversion, commissions, swaps, slippage, gaps or broker fills.
+- The default TP1 partial fraction of 0.50 is a research convenience only and is explicitly **NOT ATTESTED**. It must not be treated as an approved position-management setting.
+- The integrated replay summary labels its exit outcomes as idealized OHLC diagnostics. It does not establish executable performance or trading edge.
+- Tests on commit `06d51791aa77d0c70a4bd45030cef322d6971ffc`: **255 tests passed** in GitHub Actions run [52940013179](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52940013179).
+- Final documentation commit `b1bdd620afe04724546ac87c779ce5bc7a8e7dd5`: push run [52940025391](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52940025391) and pull-request run [52940031300](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52940031300) both completed successfully.
+- Remaining evidence gaps: no full, provenance-verified integrated replay archive has yet been supplied and run; historical session/news snapshots remain unavailable; broker BID/ASK and cost/fill assumptions remain unattested; strategy thresholds and partial fraction remain uncalibrated.
+
+**Decision:** This code increment is CI-verified for the tested fixtures only. It is not a strategy validation, not broker-execution validation, and does not change `live_trading_approved=false`.
