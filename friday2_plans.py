@@ -258,3 +258,112 @@ def analyze_plan_a_setup(candles_by_timeframe: dict[str, list[Candle]],
         "risk_gate": gate.to_dict(),
         "note": "Plan A passed MTF, sweep-stop, opposing-zone and lifecycle gates; alert candidate only.",
     }
+
+
+def detect_plan_b(candles: list[Candle], atr_value: float,
+                  retest_window: int = 20,
+                  breakout_body_atr: float = 0.45,
+                  retest_body_atr: float = 0.20) -> dict:
+    """Detect a strong confirmed swing breakout followed by a held retest.
+
+    Breakout levels are derived only from candles preceding the breakout.
+    A candidate is returned only when the latest closed candle is the
+    confirming retest, no later than retest_window candles after breakout.
+    """
+    if not _valid_candles(candles):
+        return {"status": "WAIT", "plan": "B", "reason": "Invalid or insufficient closed candles"}
+    if (not isinstance(atr_value, (int, float)) or isinstance(atr_value, bool)
+            or atr_value <= 0 or atr_value != atr_value or abs(atr_value) == float("inf")):
+        return {"status": "WAIT", "plan": "B", "reason": "Invalid ATR value"}
+    if (not isinstance(retest_window, int) or isinstance(retest_window, bool)
+            or not 1 <= retest_window <= 20):
+        return {"status": "WAIT", "plan": "B", "reason": "Retest window must be between 1 and 20 candles"}
+    if (not isinstance(breakout_body_atr, (int, float)) or isinstance(breakout_body_atr, bool)
+            or breakout_body_atr <= 0 or
+            not isinstance(retest_body_atr, (int, float)) or isinstance(retest_body_atr, bool)
+            or retest_body_atr <= 0):
+        return {"status": "WAIT", "plan": "B", "reason": "Invalid breakout/retest strength thresholds"}
+
+    tolerance = max(float(atr_value) * 0.15, 0.01)
+    latest_index = len(candles) - 1
+    found = []
+    for i in range(5, latest_index):
+        breakout = candles[i]
+        breakout_range = breakout.high - breakout.low
+        if breakout_range <= 0:
+            continue
+        breakout_body = abs(breakout.close - breakout.open)
+        breakout_location = (breakout.close - breakout.low) / breakout_range
+        if breakout_body < float(atr_value) * float(breakout_body_atr):
+            continue
+        prior_highs, prior_lows = swing_points(candles[:i])
+        prior_close = candles[i - 1].close
+        bullish_levels = [price for _, price in prior_highs
+                          if prior_close <= price + tolerance
+                          and breakout.close > price + tolerance
+                          and breakout.close > breakout.open
+                          and breakout_location >= 0.70]
+        bearish_levels = [price for _, price in prior_lows
+                          if prior_close >= price - tolerance
+                          and breakout.close < price - tolerance
+                          and breakout.close < breakout.open
+                          and breakout_location <= 0.30]
+        end = min(latest_index, i + retest_window)
+        for j in range(i + 1, end + 1):
+            retest = candles[j]
+            retest_range = retest.high - retest.low
+            if retest_range <= 0:
+                continue
+            retest_body = abs(retest.close - retest.open)
+            retest_location = (retest.close - retest.low) / retest_range
+            if retest_body < float(atr_value) * float(retest_body_atr):
+                continue
+            for level in bullish_levels:
+                touched = retest.low <= level + tolerance and retest.high >= level - tolerance
+                held = retest.close > level and retest.close > retest.open and retest_location >= 0.60
+                if touched and held and j == latest_index:
+                    found.append({
+                        "direction": "BUY", "level": round(level, 2),
+                        "breakout_index": i, "retest_index": j,
+                        "breakout_time": breakout.time, "retest_time": retest.time,
+                        "retest_extreme": retest.low,
+                        "breakout_body": round(breakout_body, 3),
+                        "retest_body": round(retest_body, 3),
+                        "retest_close_location": round(retest_location, 3),
+                    })
+            for level in bearish_levels:
+                touched = retest.high >= level - tolerance and retest.low <= level + tolerance
+                held = retest.close < level and retest.close < retest.open and retest_location <= 0.40
+                if touched and held and j == latest_index:
+                    found.append({
+                        "direction": "SELL", "level": round(level, 2),
+                        "breakout_index": i, "retest_index": j,
+                        "breakout_time": breakout.time, "retest_time": retest.time,
+                        "retest_extreme": retest.high,
+                        "breakout_body": round(breakout_body, 3),
+                        "retest_body": round(retest_body, 3),
+                        "retest_close_location": round(retest_location, 3),
+                    })
+    if not found:
+        return {"status": "WAIT", "plan": "B",
+                "reason": "No strong breakout with a confirmed retest/hold on the latest closed candle"}
+    directions = {item["direction"] for item in found}
+    if len(directions) != 1:
+        return {"status": "NO_TRADE", "plan": "B",
+                "reason": "Conflicting breakout/retest directions"}
+    selected = max(found, key=lambda item: item["breakout_index"])
+    return {
+        "status": "CANDIDATE", "plan": "B",
+        "direction": selected["direction"],
+        "breakout_level": selected["level"],
+        "level_source": "CONFIRMED_PRE_BREAKOUT_SWING",
+        "breakout_candle": selected["breakout_time"],
+        "retest_candle": selected["retest_time"],
+        "retest_extreme": round(selected["retest_extreme"], 2),
+        "breakout_body": selected["breakout_body"],
+        "retest_body": selected["retest_body"],
+        "retest_close_location": selected["retest_close_location"],
+        "candles_to_retest": selected["retest_index"] - selected["breakout_index"],
+        "max_retest_candles": retest_window,
+        "note": "Closed-candle breakout/retest candidate only; MTF and global risk gates still required.",
+    }
