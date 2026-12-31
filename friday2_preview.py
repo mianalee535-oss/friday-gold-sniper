@@ -77,7 +77,7 @@ def main() -> int:
             plan_a_candles, scan_time, seen_signal_ids=seen_ids
         )
         # Plan C raw detector is reported separately until MTF/risk integration is complete.
-        result["plan_c_analysis"] = detect_plan_c(plan_a_candles["M5"])
+        result["plan_c_analysis"] = detect_plan_c(plan_a_candles["M5"], expected_interval_minutes=5)
         result["position_monitoring"] = position_monitoring
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
