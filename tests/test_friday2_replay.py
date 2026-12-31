@@ -136,5 +136,33 @@ class AsOfReplayTests(unittest.TestCase):
         self.assertEqual(validator.call_count, 2)
 
 
+    def test_timeline_caps_asof_history_to_live_fetch_limits(self):
+        from friday2_replay import replay_decision_timeline
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {"M5": candles(start, 10, 5), "M15": candles(start, 6, 15)}
+        seen = []
+        out = replay_decision_timeline(
+            data,
+            lambda _now, rows: seen.append(
+                (len(rows["M5"]), len(rows["M15"]))
+            ) or {"status": "WAIT"},
+            max_history={"M5": 3, "M15": 2},
+        )
+        self.assertEqual(len(out), 10)
+        self.assertEqual(seen[-1], (3, 2))
+
+    def test_timeline_rejects_invalid_history_limits(self):
+        from friday2_replay import replay_decision_timeline
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {"M5": candles(start, 2, 5)}
+        for limits in ({"M5": 0}, {"M5": True}, {}, {"M5": 2, "H1": 3}):
+            with self.subTest(limits=limits):
+                with self.assertRaisesRegex(ValueError, "max_history"):
+                    replay_decision_timeline(
+                        data, lambda _now, _rows: {"status": "WAIT"},
+                        max_history=limits,
+                    )
+
+
 if __name__ == "__main__":
     unittest.main()
