@@ -97,3 +97,14 @@ Added `replay_decision_timeline()` to `friday2_replay.py`. It advances one decis
 Four additional tests cover per-close invocation, M15/M5 as-of alignment, future-candle exclusion, time-window filtering, and invalid evaluator output. The core workflow compile step now includes both replay modules.
 
 **Boundary:** This is a reusable timeline harness, not yet the final engine binding. A caller still needs to wire the baseline and Plan A/B/C analyzers plus chaos/trap and historical global-risk snapshots into the evaluator. Broker costs and exit/fill simulation remain unimplemented and unattested. CI run `52934812875` is queued at the time of this update.
+
+
+## 10. Real strategy-engine adapter (2026-12-31)
+
+**Implemented (adapter + unit tests):** `friday2_replay_engine.py` now binds the actual baseline `analyze_xauusd_setup` and Plan A/B/C `analyze_*_setup` functions to one replay decision. All four receive the same M5/M15/H1 histories already sliced by `replay_decision_timeline`; H4 context is built from the supplied as-of H4 slice. The adapter then runs the existing CHAOS_SHIELD, trap detector and downstream arbitration/global-risk orchestrator.
+
+**Historical evidence contract:** Session/news values are explicit inputs. If the caller does not supply archived, decision-time-appropriate evidence, the adapter supplies UNAVAILABLE and the global gate blocks eligibility. It does not fetch current news during historical replay or manufacture historical session state. The adapter has no network, state-write, alert or order side effects.
+
+**Tests:** Added four tests for all-four-engine wiring, shared as-of input identity, fail-closed missing historical context, invalid time/context and missing timeframe rejection. CI compilation now includes the adapter.
+
+**Remaining boundary:** This increment wires one decision's actual detectors into the timeline harness, but a full dataset runner must still load and validate source-tagged M5/M15/H1/H4 histories, provide a time-indexed historical session/news archive, maintain replay-local signal deduplication state, and evaluate future exits separately. No integrated performance claim or live approval follows.
