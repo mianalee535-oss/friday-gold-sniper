@@ -120,10 +120,12 @@ def replay_decision_timeline(
         raise ValueError("M5 candles are required")
     if not callable(evaluator):
         raise ValueError("evaluator must be callable")
-    for timeframe, rows in candles_by_timeframe.items():
-        _validated_times(rows, timeframe)
+    validated_times = {
+        timeframe: _validated_times(rows, timeframe)
+        for timeframe, rows in candles_by_timeframe.items()
+    }
     m5 = candles_by_timeframe["M5"]
-    m5_stamps = _validated_times(m5, "M5")
+    m5_stamps = validated_times["M5"]
     if start_time is not None and (not isinstance(start_time, datetime)
                                    or start_time.tzinfo is None or start_time.utcoffset() is None):
         raise ValueError("start_time must be timezone-aware")
@@ -142,8 +144,17 @@ def replay_decision_timeline(
             continue
         if end_utc and decision_time > end_utc:
             continue
+        # Reuse the validated, sorted timestamp indexes for every decision.
+        # Revalidating an entire year of candles at each M5 close is O(N^2)
+        # and needlessly stalls the integrated replay. The cutoff is identical
+        # to closed_candles_as_of(): a candle is visible only after full close.
+        cutoff_by_timeframe = {
+            timeframe: decision_time - timedelta(minutes=INTERVAL_MINUTES[timeframe])
+            for timeframe in candles_by_timeframe
+        }
         as_of = {
-            timeframe: closed_candles_as_of(rows, timeframe, decision_time)
+            timeframe: rows[:bisect_right(validated_times[timeframe],
+                                           cutoff_by_timeframe[timeframe])]
             for timeframe, rows in candles_by_timeframe.items()
         }
         result = evaluator(decision_time, as_of)
