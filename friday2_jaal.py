@@ -151,9 +151,27 @@ def build_jaal_map(candles_by_timeframe: dict) -> dict:
     for item in ordered:
         item["level_id"] = _level_id(item["kind"], item["price"], item["source"], item["formed_at"])
         item["state"] = "MAPPED"
-        item["scenarios"] = (
-            ["SWEEP_REVERSAL", "BREAK_FLIP"]
-        )
+        item["scenarios"] = ["SWEEP_REVERSAL", "BREAK_FLIP"]
+        if item["kind"] == "BUY_SIDE":
+            sweep_direction, flip_direction = "SELL", "BUY"
+        else:
+            sweep_direction, flip_direction = "BUY", "SELL"
+        item["scenario_templates"] = {
+            "SWEEP_REVERSAL": {
+                "direction": sweep_direction,
+                "aggressive_entry": "DISPLACEMENT_BODY_MIDPOINT_LIMIT",
+                "confirmed_entry": "RETEST_REJECTION",
+                "stop_anchor": "TRIGGER_CANDLE_WICK",
+                "target_rule": "NEAREST_MAPPED_OPPOSING_MAGNETS",
+            },
+            "BREAK_FLIP": {
+                "direction": flip_direction,
+                "aggressive_entry": "DISPLACEMENT_BODY_MIDPOINT_LIMIT",
+                "confirmed_entry": "RETEST_REJECTION",
+                "stop_anchor": "TRIGGER_CANDLE_WICK",
+                "target_rule": "NEAREST_MAPPED_OPPOSING_MAGNETS",
+            },
+        }
     return {
         "status": "MAPPED" if ordered else "NO_LEVELS",
         "as_of": m5[-1].time,
