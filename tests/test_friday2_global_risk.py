@@ -11,9 +11,21 @@ class GlobalRiskTests(unittest.TestCase):
         self.checked = (self.now - timedelta(minutes=5)).isoformat()
 
     def test_fresh_clear_news_and_open_session_allow(self):
-        result = assess_global_risk(self.now, "OPEN", "CLEAR", self.checked)
+        result = assess_global_risk(self.now, "OPEN", "CLEAR", self.checked,
+                                    news_coverage_attested=True)
         self.assertTrue(result["allow_new_entries"])
         self.assertEqual(result["status"], "CLEAR")
+
+    def test_clear_single_provider_without_coverage_attestation_fails_closed(self):
+        result = assess_global_risk(self.now, "OPEN", "CLEAR", self.checked)
+        self.assertFalse(result["allow_new_entries"])
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertIn("coverage", result["reason"])
+
+    def test_non_boolean_coverage_attestation_fails_closed(self):
+        result = assess_global_risk(self.now, "OPEN", "CLEAR", self.checked,
+                                    news_coverage_attested="yes")
+        self.assertFalse(result["allow_new_entries"])
 
     def test_missing_session_fails_closed(self):
         result = assess_global_risk(self.now, "UNAVAILABLE", "CLEAR", self.checked)
