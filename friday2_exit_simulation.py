@@ -31,13 +31,35 @@ def _finite_number(value: object, field: str) -> float:
     return float(value)
 
 
+def _unavailable_gap(previous: datetime, current: datetime, realized_r: float,
+                     remaining: float, tp1_taken: bool, events: list[dict]) -> dict:
+    elapsed = (current - previous).total_seconds() / 60
+    return {
+        "status": "UNAVAILABLE",
+        "reason": "M5 archive has a timestamp gap; session closure is not attested",
+        "realized_r": round(realized_r, 4),
+        "tp1_taken": tp1_taken,
+        "remaining_fraction": round(remaining, 8),
+        "exit_time": None,
+        "events": events,
+        "coverage_gap": {
+            "from": previous.isoformat(),
+            "to": current.isoformat(),
+            "elapsed_minutes": round(elapsed, 3),
+            "expected_interval_minutes": 5,
+        },
+        "execution_model": "IDEALIZED_OHLC_R_ONLY_NOT_BROKER_EXECUTION",
+    }
+
+
 def simulate_exit_path(signal: dict, future_candles: list[Candle],
                        partial_fraction: float = 0.5) -> dict:
-    """Simulate exits using only bars strictly after the frozen signal candle.
+    """Simulate exits using only contiguous M5 bars after the frozen signal.
 
-    OHLC ambiguity is resolved conservatively: any stop touched in a candle
-    takes precedence over all profit targets in that candle. If TP1 and TP2
-    are both touched without a stop touch, TP1 is booked before TP2.
+    A missing five-minute bar makes the remaining path UNAVAILABLE rather than
+    OPEN or CLOSED. The runner has no attested session calendar to distinguish
+    a legitimate market closure from missing archive data. OHLC ambiguity is
+    resolved conservatively: a stop takes precedence over targets in a bar.
     """
     if not isinstance(signal, dict):
         raise ValueError("signal must be an object")
@@ -64,10 +86,7 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
     risk = abs(entry - stop)
     target1_r = abs(target1 - entry) / risk
     target2_r = abs(target2 - entry) / risk
-    # Engine candle_time is the M5 candle START; future bars cannot begin
-    # until that signal candle has fully closed five minutes later.
-    earliest_future_start = signal_time + timedelta(minutes=5)
-    previous_bar_start = None
+    previous_bar_start = signal_time
     events = []
     remaining = 1.0
     realized_r = 0.0
@@ -77,10 +96,13 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
         if not isinstance(candle, Candle):
             raise ValueError(f"future candle {index} must be a Candle")
         stamp = _timestamp(candle.time, f"future candle {index}.time")
-        if stamp < earliest_future_start:
-            raise ValueError("future candles must start after the signal M5 candle closes")
-        if previous_bar_start is not None and stamp <= previous_bar_start:
+        if stamp <= previous_bar_start:
             raise ValueError("future candles must be strictly chronological")
+        elapsed_minutes = (stamp - previous_bar_start).total_seconds() / 60
+        if elapsed_minutes != 5:
+            return _unavailable_gap(
+                previous_bar_start, stamp, realized_r, remaining, tp1_taken, events
+            )
         previous_bar_start = stamp
         o = _finite_number(candle.open, f"future candle {index}.open")
         h = _finite_number(candle.high, f"future candle {index}.high")
@@ -94,7 +116,6 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
         else:
             stop_hit, tp1_hit, tp2_hit = h >= stop, low <= target1, low <= target2
 
-        # Stop-first is deliberately conservative for ambiguous OHLC bars.
         if stop_hit:
             loss_r = -remaining
             realized_r += loss_r
@@ -143,6 +164,6 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
         "status": "OPEN", "realized_r": round(realized_r, 4),
         "tp1_taken": tp1_taken, "remaining_fraction": round(remaining, 8),
         "exit_time": None, "events": events,
-        "path_assumption": "No forced liquidation at end of supplied horizon.",
+        "path_assumption": "No forced liquidation at end of supplied horizon; supplied M5 bars were contiguous.",
         "execution_model": "IDEALIZED_OHLC_R_ONLY_NOT_BROKER_EXECUTION",
     }
