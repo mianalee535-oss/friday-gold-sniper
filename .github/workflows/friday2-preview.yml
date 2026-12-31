@@ -17,6 +17,8 @@ on:
       - "friday2_monitor.py"
       - "friday2_timeframes.py"
       - "friday2_plans.py"
+      - "friday2_jaal.py"
+      - "tests/test_friday2_jaal.py"
       - ".github/workflows/friday2-preview.yml"
 
 permissions:
