@@ -13,6 +13,7 @@ import subprocess
 from friday2_duka_live import fetch_dukascopy_payloads
 from friday2_core import analyze_twelvedata_payloads, parse_closed_candles, atr
 from friday2_state import load_state, record_signal
+from friday2_audit_ledger import append_scan_record, default_ledger_path
 from friday2_monitor import monitor_open_positions
 from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
 from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, analyze_plan_c_setup
@@ -21,6 +22,27 @@ from friday2_traps import detect_trap
 from friday2_arbitration import arbitrate_candidates
 from friday2_global_risk import assess_global_risk
 from friday2_news import fetch_economic_news
+
+
+def _emit_result(result: dict, exit_code: int, persist: bool = True) -> int:
+    """Persist the complete decision before emitting the same JSON to stdout."""
+    result.setdefault("scan_time", datetime.now(timezone.utc).isoformat())
+    result["research_classification"] = {
+        "status": "RESEARCH_ONLY",
+        "actionable": False,
+        "reason": "Session and news gates are not both independently attested",
+    }
+    if persist:
+        metadata = {
+            "github_run_id": os.environ.get("GITHUB_RUN_ID"),
+            "github_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+            "github_ref": os.environ.get("GITHUB_REF"),
+            "github_sha": os.environ.get("GITHUB_SHA"),
+            "source": "friday2_preview",
+        }
+        append_scan_record(default_ledger_path(), result, metadata)
+    print(json.dumps(result, indent=2, default=str))
+    return exit_code
 
 
 def main() -> int:
@@ -52,13 +74,12 @@ def main() -> int:
             if age is None or age < 0 or age > max_age_minutes[timeframe]:
                 stale.append(timeframe)
         if stale:
-            print(json.dumps({
+            return _emit_result({
                 "status": "DATA_STALE",
                 "reason": "Latest candle exceeds freshness limit for: " + ", ".join(stale),
                 "market_data": market_data,
                 "freshness_limits_minutes": max_age_minutes,
-            }, indent=2, default=str))
-            return 1
+            }, 1)
         m5_closed_for_chaos = parse_closed_candles(raw["M5"], scan_time, intervals["M5"])
         chaos_shield = assess_market_chaos(m5_closed_for_chaos)
         trap_diagnostics = detect_trap(m5_closed_for_chaos, atr(m5_closed_for_chaos) or 0)
@@ -184,12 +205,11 @@ def main() -> int:
         if (result.get("status") == "WAIT"
                 and str(result.get("reason", "")).startswith("Only 0 closed ")):
             result["status"] = "DATA_UNAVAILABLE"
-            print(json.dumps(result, indent=2, default=str))
-            return 1
-        print(json.dumps(result, indent=2, default=str))
-        return 0 if result.get("status") in {
+            return _emit_result(result, 1)
+        exit_code = 0 if result.get("status") in {
             "CANDIDATE", "WAIT", "DUPLICATE", "EXPIRED", "REJECTED", "SKIP", "NO_TRADE"
         } else 1
+        return _emit_result(result, exit_code)
     except (subprocess.SubprocessError, RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
         reason = str(exc)
         # CalledProcessError.__str__ omits captured provider output. Preserve
@@ -202,12 +222,18 @@ def main() -> int:
                     details.append(f"{stream_name}: {stream_value}")
             if details:
                 reason = reason + " | " + " | ".join(details)
-        print(json.dumps({
+        error_result = {
             "status": "ERROR",
             "error_type": type(exc).__name__,
             "reason": reason,
-        }, indent=2))
-        return 1
+        }
+        # If the ledger itself failed, avoid recursively attempting to append
+        # another record; stdout still preserves the failure for the run log.
+        try:
+            return _emit_result(error_result, 1, persist=False)
+        except Exception:
+            print(json.dumps(error_result, indent=2))
+            return 1
 
 
 if __name__ == "__main__":
