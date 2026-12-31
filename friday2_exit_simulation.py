@@ -7,7 +7,7 @@ commission, slippage, gaps, queueing or intrabar price paths.
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
 
@@ -41,6 +41,8 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
     """
     if not isinstance(signal, dict):
         raise ValueError("signal must be an object")
+    if signal.get("timeframe", "M5") != "M5":
+        raise ValueError("exit simulation currently requires an M5 signal")
     direction = signal.get("direction")
     if direction not in ("BUY", "SELL"):
         raise ValueError("signal direction must be BUY or SELL")
@@ -62,7 +64,9 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
     risk = abs(entry - stop)
     target1_r = abs(target1 - entry) / risk
     target2_r = abs(target2 - entry) / risk
-    previous = signal_time
+    # Engine candle_time is the M5 candle START; future bars cannot begin
+    # until that signal candle has fully closed five minutes later.
+    previous = signal_time + timedelta(minutes=5)
     events = []
     remaining = 1.0
     realized_r = 0.0
@@ -72,8 +76,10 @@ def simulate_exit_path(signal: dict, future_candles: list[Candle],
         if not isinstance(candle, Candle):
             raise ValueError(f"future candle {index} must be a Candle")
         stamp = _timestamp(candle.time, f"future candle {index}.time")
-        if stamp <= previous:
-            raise ValueError("future candles must be strictly after signal and chronological")
+        if stamp < previous:
+            raise ValueError("future candles must start after the signal M5 candle closes and be chronological")
+        if stamp == previous and events and events[-1].get("time") == candle.time:
+            raise ValueError("future candles must be strictly chronological")
         previous = stamp
         o = _finite_number(candle.open, f"future candle {index}.open")
         h = _finite_number(candle.high, f"future candle {index}.high")
