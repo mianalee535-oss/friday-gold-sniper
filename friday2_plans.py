@@ -147,6 +147,12 @@ def detect_plan_c(candles: list[Candle],
     latest = candles[-1]
     if datetime.fromisoformat(latest.time.replace("Z", "+00:00")).astimezone(tz).date() != latest_stamp.date():
         return {"status": "WAIT", "plan": "C", "reason": "Latest candle is not on the range session date"}
+    if latest.close > range_high or latest.close < range_low:
+        return {"status": "INACTIVE", "plan": "C",
+                "reason": "Asian range breakout confirmed; Plan C is deactivated",
+                "breakout_direction": "UP" if latest.close > range_high else "DOWN",
+                "next_plan_eligible": "B",
+                "range_high": round(range_high, 2), "range_low": round(range_low, 2)}
     body = abs(latest.close - latest.open)
     lower_wick = min(latest.open, latest.close) - latest.low
     upper_wick = latest.high - max(latest.open, latest.close)
