@@ -34,7 +34,7 @@ The following primary sources publish schedules for their own releases. They pro
 | U.S. Census Bureau | Census economic-indicator release schedule. | https://www.census.gov/economic-indicators/calendar-listview.html |
 | OMB / Office of Information and Regulatory Affairs | Principal Federal Economic Indicators schedule for 2027; directs users to issuing agencies for further information. | https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf |
 
-These schedules do not by themselves cover every Federal Reserve communication, Treasury announcement, unscheduled policy statement, geopolitical event, non-US event, or other catalyst relevant to gold. They remain separate agency schedules, not a unified calendar with guaranteed completeness or update latency. The snapshot pipeline now extracts limited source facts from the official BLS iCalendar, BEA schedule table and Census list-view calendar, while retaining the raw source documents and hashes. OMB remains a raw PDF archive only; no event extraction is claimed for it.
+These schedules do not by themselves cover every Federal Reserve communication, Treasury announcement, unscheduled policy statement, geopolitical event, non-US event, or other catalyst relevant to gold. They remain separate agency schedules, not a unified calendar with guaranteed completeness or update latency. The snapshot pipeline extracts limited source facts from the official BLS iCalendar, BEA schedule table, Census list-view calendar and OMB PFEI PDF, while retaining raw source documents and hashes.
 
 ## 3. Official-source raw snapshot pipeline (implemented; not a trading feed)
 
@@ -53,9 +53,11 @@ The BLS iCalendar parser extracted 309 events from the verified archive run. It 
 
 The BEA parser extracted 50 rows, including three rows marked “To Be Announced”; those retain an unavailable date/time rather than receiving an invented timestamp. The Census parser extracted 164 rows using the page's date/time sort key. BEA and Census times remain source-local because the archived pages do not establish a timezone contract in the parser's evidence scope; no UTC conversion is performed.
 
-A provenance-preserving reconciliation artifact contains 523 records across the three parsed sources. It retains source IDs and SHA-256 hashes, flags possible same-title/same-date cross-source matches, and never silently merges them. In the verified snapshot, no possible-match groups were detected. OMB remains archived as raw PDF only.
+A provenance-preserving reconciliation artifact from the initial parser snapshot contained 523 records across BLS, BEA and Census. The OMB parser was subsequently added and independently exercised against the live official PDF. It uses pinned `pdfplumber==0.11.11`, requires at least four pages, six month-header tables and 100 extracted dated rows, preserves PDF page/table provenance, validates month/day values, and reads the PDF's release-time footnotes. Footnote 1 is retained as 12:00 and footnote 2 as 15:00; the EIA holiday-adjustment footnote 6 is preserved without inventing a fixed release time. OMB times remain source-local with timezone and UTC timestamp unset.
 
-Latest verified archive workflow: `52956052894`; BLS 309, BEA 50, Census 164; reconciliation 523 events; source snapshot and extraction succeeded. The associated core push and PR CI runs also succeeded at commit `6ac1a6b7a08d14bae4c09639561549c278f889cf`.
+The latest verified OMB-enabled snapshot reconciled 912 records across four parsed sources: BLS 309, BEA 50, Census 164 and OMB 389. It retained source IDs and SHA-256 hashes, flagged possible same-title/same-date cross-source matches, and never silently merged them. In this snapshot, no possible-match groups were detected.
+
+Latest OMB-enabled archive workflow: `52958442593` (2026-12-31); all five raw sources archived, OMB PDF SHA-256 `20482c7a2c35871c387c0d86d77d2f63a9e1dcc53ec301b32d331845414bde20`, OMB 389 events extracted, four parsed sources reconciled into 912 records, no possible-match groups, artifact `friday2-official-news-source-archive-52958442593` (299,021 bytes; 90-day retention). The core test run `52958442595` passed 306 tests at the same development revision. This verifies one live extraction snapshot, not sustained availability or complete coverage.
 
 This pipeline is evidence preservation and limited schedule extraction only. It does not classify market impact, expand recurring rules, detect unscheduled announcements, establish complete XAUUSD event coverage, or authorize entries. One successful snapshot is not proof of sustained availability or complete coverage.
 
@@ -86,7 +88,8 @@ The prior global risk gate accepted a fresh `CLEAR` status without a separate co
 - Comprehensive multi-agency XAUUSD news coverage: **UNAVAILABLE / NOT ATTESTED**.
 - USD-only/high-impact selection and 30/30-minute buffers: **NOT ATTESTED**.
 - One timestamped official-source snapshot and limited BLS/BEA/Census extraction: **VERIFIED FOR THAT RUN ONLY**.
-- OMB event extraction and recurring-rule expansion: **NOT IMPLEMENTED**.
+- OMB PFEI event extraction: **IMPLEMENTED AND VERIFIED FOR ONE LIVE SNAPSHOT (389 rows)**; timezone/UTC conversion and impact classification remain unavailable.
+- BLS recurring-rule expansion: **NOT IMPLEMENTED**.
 - Historical news archive suitable for replay / coverage-latency study: **UNAVAILABLE**.
 - New-entry authorization from news status: **BLOCKED until independent coverage attestation**.
 
