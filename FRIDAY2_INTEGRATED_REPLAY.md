@@ -141,3 +141,12 @@ The same per-timeframe object is required for M15, H1 and H4, with matching inte
 **Tests:** Ten tests cover provenance, four-timeframe requirements, schema/instrument, side and interval validation, chronology, timestamps/prices, gap reporting, local file loading and invalid JSON. CI compile step includes the loader.
 
 **Remaining boundary:** No historical archive has been supplied or independently attested by this increment. The loader does not create historical candles, prove provider completeness, classify gaps as market closures, supply historical session/news context, or establish ASK/spread/commission/fill data. A real archive must be loaded and its provenance independently verified before any replay results are treated as evidence.
+
+
+## 12. Sequential integrated replay runner (2026-12-31)
+
+**Implemented:** `friday2_integrated_replay.py` runs the as-of M5 timeline through the real-engine adapter sequentially. It calls a caller-supplied historical-context provider at each decision time, passes only the archived context returned for that timestamp, and maintains an in-memory replay-local seen-signal list. Only a gate-eligible selected signal ID is added, matching the intended post-gate lifecycle boundary. No live network calls, persistent state writes, alerts or orders occur.
+
+**Tests:** Four tests cover sequential invocation, as-of candle slicing, replay-local duplicate state, missing context pass-through, invalid context and required callback. CI compilation includes the runner.
+
+**Remaining boundary:** This runner is an orchestration API, not a source of historical evidence. It cannot create a trusted session/news archive; absent context remains fail-closed. Its eligibility counters are diagnostic only. Future exit simulation, full real-data run, execution costs, walk-forward validation and attestation remain outstanding.
