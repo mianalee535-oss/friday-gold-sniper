@@ -30,6 +30,15 @@ class JaalControlTests(unittest.TestCase):
         self.assertIn("PDL", sources)
         self.assertTrue(all(level["scenarios"] == ["SWEEP_REVERSAL", "BREAK_FLIP"]
                             for level in result["levels"]))
+        for level in result["levels"]:
+            templates = level["scenario_templates"]
+            expected_sweep, expected_flip = (
+                ("SELL", "BUY") if level["kind"] == "BUY_SIDE" else ("BUY", "SELL")
+            )
+            self.assertEqual(templates["SWEEP_REVERSAL"]["direction"], expected_sweep)
+            self.assertEqual(templates["BREAK_FLIP"]["direction"], expected_flip)
+            self.assertEqual(templates["SWEEP_REVERSAL"]["aggressive_entry"],
+                             "DISPLACEMENT_BODY_MIDPOINT_LIMIT")
         self.assertTrue(all(level["level_id"] for level in result["levels"]))
         self.assertLessEqual(len(result["levels"]), 16)
 
