@@ -41,7 +41,7 @@ friday2_state.py provides a dependency-free JSON state store for deterministic s
 
 ### Read-only market preview
 
-The optional `friday2_preview.py` runner obtains recent XAUUSD BID candles for M5, M15, and H1 from Dukascopy via the free open-source `dukascopy-node` package. The Node dependency is installed by the development scanner workflow; no Twelve Data API key or paid service is required for this data path. The provider's latest candle may still be forming, so the Python core independently filters each candle by its close time before analysis. The runner prints the candidate/WAIT result and persists candidate IDs to the signal-history file. It does not send WhatsApp messages or place orders.
+The optional `friday2_preview.py` runner obtains recent XAUUSD BID candles for M5, M15, H1, and H4 from Dukascopy via the free open-source `dukascopy-node` package. The Node dependency is installed by the development scanner workflow; no Twelve Data API key or paid service is required for this data path. The provider's latest candle may still be forming, so the Python core independently filters each candle by its close time before analysis. The runner prints the candidate/WAIT result and persists candidate IDs to the signal-history file. It does not send WhatsApp messages or place orders.
 
 Install Node.js 22 and the pinned free package before running the preview locally:
 
@@ -50,7 +50,7 @@ npm install --no-save --no-package-lock dukascopy-node@1.52.0
 python friday2_preview.py
 ```
 
-Dukascopy's real-time method is documented as experimental and may change in future package releases. It is a read-only market-data feed, not a broker execution connection. The scanner workflow reports provider errors or insufficient closed candles as failures rather than presenting an empty-data run as a healthy no-signal scan. It also fails closed before strategy evaluation if the newest candle is older than 20 minutes on M5, 45 minutes on M15, or 180 minutes on H1; the artifact records raw/closed counts, newest candle time, and its age.
+Dukascopy's real-time method is documented as experimental and may change in future package releases. It is a read-only market-data feed, not a broker execution connection. The scanner workflow reports provider errors or insufficient closed candles as failures rather than presenting an empty-data run as a healthy no-signal scan. It also fails closed before strategy evaluation if the newest candle is older than 20 minutes on M5, 45 minutes on M15, 180 minutes on H1, or 600 minutes on H4; the artifact records raw/closed counts, newest candle time, and its age.
 
 ### Tests
 
@@ -69,7 +69,7 @@ Supply/demand and order-block outputs are deterministic technical candidates, no
 
 ### Historical walk-forward backtesting
 
-The offline `friday2_backtest.py` runner accepts a JSON export with three arrays named `M5`, `M15`, and `H1`. Each array contains Twelve Data-style candle objects with `datetime`, `open`, `high`, `low`, and `close` fields. Example structure:
+The offline `friday2_backtest.py` runner accepts a JSON export with three arrays named `M5`, `M15`, and `H1` (H4 coordination is evaluated separately by the read-only preview). Each array contains Twelve Data-style candle objects with `datetime`, `open`, `high`, `low`, and `close` fields. Example structure:
 
 ```json
 {
