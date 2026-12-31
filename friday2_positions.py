@@ -186,19 +186,26 @@ def record_monitoring(path: str | os.PathLike, position_id: str, monitoring: dic
         return {"status": "TERMINAL", "position": position, "new_events": []}
     # Terminal events take precedence over non-terminal warnings.
     event_types = []
+    # Preserve a TP1 event even when a later candle in this same batch reaches
+    # SL/TP2. The core reports the exact TP1 candle separately.
+    if (monitoring.get("partial_profit") or status == "TP1_PARTIAL_ALERT") and not position["partial_taken"]:
+        event_types.append("TP1_PARTIAL_ALERT")
     if monitoring.get("stop_touched") or status == "STOP_TOUCHED":
-        event_types = ["STOP_TOUCHED"]
+        event_types.append("STOP_TOUCHED")
     elif monitoring.get("tp2_touched") or status == "TP2_TOUCHED":
-        event_types = ["TP2_TOUCHED"]
-    else:
-        if monitoring.get("partial_profit") or status == "TP1_PARTIAL_ALERT":
-            event_types.append("TP1_PARTIAL_ALERT")
-        if monitoring.get("reversal_risk") or status == "REVERSAL_WARNING":
-            event_types.append("REVERSAL_WARNING")
+        event_types.append("TP2_TOUCHED")
+    elif monitoring.get("reversal_risk") or status == "REVERSAL_WARNING":
+        event_types.append("REVERSAL_WARNING")
     created = []
     known = {e["event_id"] for e in position["events"]}
     for event_type in event_types:
-        seed = f"{position_id}|{event_type}|{monitoring.get('event_candle') or monitoring.get('last_closed_candle') or stamp}"
+        if event_type == "TP1_PARTIAL_ALERT":
+            event_candle = monitoring.get("tp1_event_candle") or monitoring.get("event_candle")
+        elif event_type == "REVERSAL_WARNING":
+            event_candle = monitoring.get("last_closed_candle")
+        else:
+            event_candle = monitoring.get("event_candle") or monitoring.get("last_closed_candle")
+        seed = f"{position_id}|{event_type}|{event_candle or stamp}"
         import hashlib
         event_id = hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16]
         if event_id in known:
@@ -218,7 +225,7 @@ def record_monitoring(path: str | os.PathLike, position_id: str, monitoring: dic
         position["status"] = "TP1_PARTIAL_ALERT"
     elif any(e["event_type"] == "REVERSAL_WARNING" for e in created):
         position["status"] = "REVERSAL_WARNING"
-    position["last_checked"] = stamp
+    position["last_checked"] = monitoring.get("last_closed_candle") or stamp
     save_positions(path, state)
     return {"status": "UPDATED" if created else "NO_NEW_EVENT",
             "position": position, "new_events": created}
