@@ -84,7 +84,7 @@ class AuditLedgerTests(unittest.TestCase):
             append_scan_record(path, {"status": "WAIT"},
                                {"github_run_id": "803", "github_run_attempt": "1"})
             rows = path.read_text(encoding="utf-8").splitlines()
-            path.write_text(rows[0] + "\\n" + rows[2] + "\\n", encoding="utf-8")
+            path.write_text(rows[0] + "\n" + rows[2] + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "integrity check failed"):
                 append_scan_record(path, {"status": "NO_TRADE"},
                                    {"github_run_id": "804", "github_run_attempt": "1"})
