@@ -55,7 +55,7 @@ def reconcile_event_sources(payloads: dict) -> dict:
     groups = defaultdict(list)
     for index, event in enumerate(records):
         if event.get("date") is not None:
-            groups((_title_key(event["title"]), event["date"])).append(index)
+            groups[(_title_key(event["title"]), event["date"])].append(index)
 
     possible_match_groups = []
     for (title, event_date), indexes in groups.items():
