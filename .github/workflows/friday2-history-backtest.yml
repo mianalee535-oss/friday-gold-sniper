@@ -35,8 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      DATE_FROM: ${{ inputs.date_from || '2026-10-01' }}
-      DATE_TO: ${{ inputs.date_to || '2026-12-31' }}
+      DATE_FROM: ${{ inputs.date_from || '2026-01-01' }}
+      DATE_TO: ${{ inputs.date_to || '2027-01-01' }}
       COST_POINTS: ${{ inputs.cost_points || '0' }}
     steps:
       - name: Checkout development branch
@@ -80,6 +80,37 @@ jobs:
       - name: Convert provider candles to F.R.I.D.A.Y. dataset
         run: |
           python friday2_duka_import.py --m5 data/xauusd-m5.json --m15 data/xauusd-m15.json --h1 data/xauusd-h1.json --output historical_xauusd.json
+
+      - name: Verify downloaded history covers the requested range
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import date, datetime, timedelta
+          start = date.fromisoformat(os.environ["DATE_FROM"])
+          end = date.fromisoformat(os.environ["DATE_TO"])
+          data = json.load(open("historical_xauusd.json", encoding="utf-8"))
+          candles = data.get("M5", [])
+          if not candles:
+              raise SystemExit("No M5 candles downloaded")
+          first = datetime.fromisoformat(candles[0]["datetime"]).date()
+          last = datetime.fromisoformat(candles[-1]["datetime"]).date()
+          if first > start + timedelta(days=7):
+              raise SystemExit(f"History starts too late: {first}; requested {start}")
+          if last < end - timedelta(days=8):
+              raise SystemExit(f"History ends too early: {last}; requested end {end}")
+          expected = set()
+          cursor = start.replace(day=1)
+          while cursor < end:
+              expected.add(cursor.strftime("%Y-%m"))
+              cursor = date(cursor.year + (cursor.month == 12), 1 if cursor.month == 12 else cursor.month + 1, 1)
+          actual = {datetime.fromisoformat(row["datetime"]).strftime("%Y-%m") for row in candles}
+          missing = sorted(expected - actual)
+          if missing:
+              raise SystemExit("Downloaded history is missing requested month(s): " + ", ".join(missing))
+          print(json.dumps({"requested_from": str(start), "requested_to_exclusive": str(end),
+                            "first_m5": candles[0]["datetime"], "last_m5": candles[-1]["datetime"],
+                            "months_covered": sorted(actual), "m5_count": len(candles)}, indent=2))
+          PY
 
       - name: Run walk-forward backtest
         run: |
