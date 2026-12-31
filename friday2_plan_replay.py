@@ -15,6 +15,45 @@ from friday2_plans import (
 )
 
 
+class _CandlePrefix(list):
+    """Read-only list-compatible view over a closed prefix of an archive list."""
+
+    __slots__ = ("_rows", "_stop")
+
+    def __init__(self, rows: list[Candle], stop: int):
+        self._rows = rows
+        self._stop = stop
+
+    def __len__(self):
+        return self._stop
+
+    def __iter__(self):
+        for index in range(self._stop):
+            yield self._rows[index]
+
+    def __reversed__(self):
+        for index in range(self._stop - 1, -1, -1):
+            yield self._rows[index]
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            start, stop, step = index.indices(self._stop)
+            return [self._rows[i] for i in range(start, stop, step)]
+        if not isinstance(index, int):
+            raise TypeError("Candle prefix indices must be integers or slices")
+        if index < 0:
+            index += self._stop
+        if index < 0 or index >= self._stop:
+            raise IndexError("Candle prefix index out of range")
+        return self._rows[index]
+
+    def _immutable(self, *args, **kwargs):
+        raise TypeError("Candle prefix views are read-only")
+
+    append = clear = extend = insert = pop = remove = reverse = sort = _immutable
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _immutable
+
+
 TIMEFRAME_MINUTES = {"M5": 5, "M15": 15, "H1": 60}
 PLAN_ANALYZERS: dict[str, Callable] = {
     "A": analyze_plan_a_setup,
@@ -121,7 +160,7 @@ def run_plan_candidate_replay(candles_by_timeframe: dict[str, list[Candle]],
         for tf, minutes in TIMEFRAME_MINUTES.items():
             cutoff = decision_time.astimezone(timezone.utc) - timedelta(minutes=minutes)
             stop = bisect_right(stamps_by_tf[tf], cutoff)
-            sliced[tf] = candles_by_timeframe[tf][:stop]
+            sliced[tf] = _CandlePrefix(candles_by_timeframe[tf], stop)
         ema_context = {}
         for tf in ("M15", "H1"):
             count = len(sliced[tf])
