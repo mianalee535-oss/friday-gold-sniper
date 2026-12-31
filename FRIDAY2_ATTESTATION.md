@@ -685,3 +685,15 @@ The plan replay adapter already validates chronological timestamps and now valid
 - Both latest logs were inspected; neither contains the previously unexplained npx diagnostic.
 
 This removes repeated full-prefix validation from the trusted replay loop, but does not yet establish end-to-end runtime or wall-clock speedup. A measured seven-day replay benchmark remains outstanding. Earlier seven-day workflow runs [52986942420](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52986942420) and [52989440897](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52989440897) were still observed in the Plan A/B/C sample step with no artifact uploaded. No result is inferred from those runs. Live trading remains **NOT APPROVED**.
+
+
+## 34. Dukascopy XAU/USD trading-hours source scope review — 2026-12-31
+
+Official Dukascopy documentation was reviewed for a narrow provider-platform trading-hours fact:
+
+- Dukascopy Europe General Features states most instruments trade from Sunday 21:00 GMT in summer / 22:00 GMT in winter to Friday 21:00 GMT summer / 22:00 GMT winter, and lists the XAU/USD daily trading break as 21:00–22:00 summer / 22:00–23:00 winter. It separately states an expanded 17:00–21:00 summer / 18:00–22:00 winter interruption on US national holidays. Source: https://www.dukascopy.com/europe/english/forex/forex-trading-accounts/link/ (reviewed 2026-12-31; relevant page section “Trading Hours”).
+- Dukascopy JForex Trading Sessions lists XAU (Gold) in America/New_York time, 18:00–17:00, and carries a disclaimer that the website information may be incomplete or outdated. Source: https://wiki.dukascopy.com/en/manuals/jforex4-desktop/trading-sessions/ (reviewed 2026-12-31; “Precious Metals”). The daily break aligns with the Dukascopy Europe page after daylight-saving conversion.
+
+**Attestation boundary:** These sources attest trading-hour information for Dukascopy platform/product scopes only. They do not attest the completeness, candle emission behavior, holiday gaps, timestamp/session conventions, or historical archive continuity of the separate `dukascopy-node@1.52.0` BID download pipeline. They also do not attest the user's unknown broker/account schedule. Therefore the replay archive's session interpretation remains **NOT ATTESTED**, and no missing candles may be reclassified as normal closed-market periods on this evidence alone.
+
+Plan C's current 08:00–12:00 Asia/Muscat window (04:00–08:00 UTC) lies outside the documented daily XAU/USD maintenance break in the cited Dukascopy schedules, but that fact does not establish that this is an optimal or validated “Asia session” strategy window. Plan C timing remains **NOT ATTESTED / NOT PERFORMANCE-VALIDATED**; no default was changed and no trading gate was enabled.
