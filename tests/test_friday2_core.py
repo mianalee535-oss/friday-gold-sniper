@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from friday2_core import (
     Candle, Zone, parse_closed_candles, ema, atr, swing_points,
     equal_levels, detect_fvg, risk_gate, structure_snapshot,
-    detect_supply_demand_zones, detect_order_blocks, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup, analyze_twelvedata_payloads, evaluate_trade_path, summarize_backtest_results,
+    detect_supply_demand_zones, detect_order_blocks, classify_zone_reactions, detect_liquidity_sweeps, detect_breakout_retests, monitor_position, signal_lifecycle, analyze_xauusd_setup, analyze_twelvedata_payloads, evaluate_trade_path, summarize_backtest_results,
 )
 
 
@@ -163,6 +163,25 @@ class Friday2CoreTests(unittest.TestCase):
         ]
         sweeps = detect_liquidity_sweeps(candles, 0.1)
         self.assertTrue(any(s["kind"] == "BUY_SIDE_SWEEP" for s in sweeps))
+
+    def test_zone_reaction_requires_bullish_close_above_demand(self):
+        zone = Zone("DEMAND", 1990, 1995, "M5", "formed")
+        candles = [
+            Candle("formed", 1994, 1997, 1990, 1992),
+            Candle("touch", 1993, 1998, 1992, 1996),
+        ]
+        result = classify_zone_reactions(candles, [zone])
+        self.assertEqual(result[0]["status"], "BULLISH_REJECTION")
+        self.assertEqual(result[0]["reaction_time"], "touch")
+
+    def test_zone_touch_without_confirmation_is_not_rejection(self):
+        zone = Zone("SUPPLY", 2005, 2010, "M15", "formed")
+        candles = [
+            Candle("formed", 2007, 2011, 2006, 2008),
+            Candle("touch", 2008, 2011, 2007, 2009),
+        ]
+        result = classify_zone_reactions(candles, [zone])
+        self.assertEqual(result[0]["status"], "TOUCHED_NO_CONFIRMATION")
 
     def test_snapshot_exposes_new_structure_fields(self):
         candles = [Candle(str(i), 10+i*0.1, 11+i*0.1, 9+i*0.1, 10.5+i*0.1) for i in range(25)]
