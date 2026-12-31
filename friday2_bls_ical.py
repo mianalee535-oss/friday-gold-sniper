@@ -66,8 +66,11 @@ def _parse_start(params: dict, value: str) -> dict:
         zone_name = params.get("TZID")
         if not zone_name:
             raise CalendarUnavailable("Floating DTSTART has no explicit timezone")
+        # BLS's published feed uses the non-IANA label "US-Eastern".
+        # Its VTIMEZONE block defines the standard US Eastern DST rules.
+        zone_lookup = {"US-Eastern": "America/New_York"}.get(zone_name, zone_name)
         try:
-            parsed = parsed.replace(tzinfo=ZoneInfo(zone_name))
+            parsed = parsed.replace(tzinfo=ZoneInfo(zone_lookup))
         except ZoneInfoNotFoundError as exc:
             raise CalendarUnavailable("Unknown DTSTART timezone") from exc
     return {"date": parsed.date().isoformat(),
