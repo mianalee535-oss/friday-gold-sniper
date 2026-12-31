@@ -775,3 +775,22 @@ The cache is a semantics-preserving optimization supported by prefix-equivalence
 
 
 **Latest attestation documentation CI:** the update to section 39 was committed as `7c47601548e913a35cd0909a071fcb278ac47f09`. Push [52992954527](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992954527) and PR [52992963837](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992963837) both completed successfully with 343 Python tests; inspected logs contained no npx diagnostic.
+
+
+## 40. Latest read-only scanner artifact review — 2026-12-31
+
+The read-only scanner run [52992826083](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52992826083) completed successfully and its artifact was downloaded and inspected. Artifact `friday2-scan-52992826083`, ID `18342210211`, ZIP SHA-256 `d9f4e3e749486ea1d836676676ff998b33da65f07bb56be5d01fc678f330129d`, JSON SHA-256 `dcd2f46bbb7812abc802feaa44cd227e003bd3d3fbaa6dd270f2949302dfcc65`, retained through 2027-01-07 15:42:49 UTC.
+
+Observed output:
+- Overall scanner status **WAIT**: no fresh M5 liquidity sweep or breakout/retest confirmation.
+- Plan A: WAIT; sweep found but next candle lacked strong displacement.
+- Plan B: WAIT; no strong breakout with confirmed retest/hold on latest closed candle.
+- Plan C: WAIT; Asian range width 22.38 exceeded the configured 20-point maximum.
+- Trap diagnostics: **NO_TRADE** because conflicting trap directions were detected at the same decision point.
+- H4 context: READY / BEARISH, explicitly informational only and not an authorization gate.
+- Position monitoring: no open positions or new position-monitoring events.
+- Cross-plan arbitration: NO_CANDIDATE.
+- Global risk: **UNAVAILABLE**, `allow_new_entries=false`, because verified trading-session status was unavailable. This correctly blocked entries.
+- Economic news payload showed zero events from ShowMyTrades, but that does not attest complete news coverage. The news source limitations and fail-closed global risk policy in the earlier attestation sections remain in force; do not interpret this payload as proof that the protection window had no relevant event.
+
+This artifact validates that the current read-only scanner can complete a run and block entries when session status is unattested. It does not validate profitable signals, strategy edge, broker execution, or live readiness. No orders were placed. Live trading remains **NOT APPROVED**.
