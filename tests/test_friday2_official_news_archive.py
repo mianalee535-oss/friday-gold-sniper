@@ -63,6 +63,16 @@ class OfficialNewsArchiveTests(unittest.TestCase):
                         b"SUMMARY:Employment Situation\r\nDTSTART:20270108T133000Z\r\n"
                         b"END:VEVENT\r\nEND:VCALENDAR\r\n")
                 return FakeResponse(body, "text/calendar", request.full_url)
+            if host == "www.bea.gov":
+                body = (b'<html><th>Year 2027</th><tr><td class="scheduled-date">'
+                        b'<div class="release-date">January 7</div><small>8:30 AM</small></td>'
+                        b'<td class="release-title">U.S. International Trade</td></tr></html>')
+                return FakeResponse(body, "text/html", request.full_url)
+            if host == "www.census.gov":
+                body = (b'<tr><td><a>Construction Spending</a></td>'
+                        b'<td sorttable_customkey="202701041000">January 4, 2027</td>'
+                        b'<td>10:00 AM</td><td>November 2026</td></tr>')
+                return FakeResponse(body, "text/html", request.full_url)
             kind = "pdf" if host == "www.whitehouse.gov" else "html"
             body = b"%PDF-1.7 fake" if kind == "pdf" else b"<!doctype html><html><title>Schedule</title></html>"
             ctype = "application/pdf" if kind == "pdf" else "text/html"
@@ -74,6 +84,10 @@ class OfficialNewsArchiveTests(unittest.TestCase):
             self.assertEqual(manifest["trading_clearance"], "NEVER_GRANTED_BY_THIS_ARCHIVE")
             self.assertEqual(manifest["event_extraction"]["status"], "EXTRACTED_LIMITED_FIELDS")
             self.assertEqual(manifest["event_extraction"]["event_count"], 1)
+            self.assertEqual(manifest["additional_event_extractions"]["bea_schedule_2027"]["status"],
+                             "EXTRACTED_LIMITED_FIELDS")
+            self.assertEqual(manifest["additional_event_extractions"]["census_schedule_2027"]["status"],
+                             "EXTRACTED_LIMITED_FIELDS")
             root = Path(tmp) / "20261231T120000Z"
             saved = json.loads((root / "manifest.json").read_text())
             self.assertEqual(len(saved["sources"]), len(SOURCES))
