@@ -47,7 +47,8 @@ class GlobalRiskTests(unittest.TestCase):
 
     def test_stale_news_fails_closed(self):
         old = (self.now - timedelta(minutes=31)).isoformat()
-        result = assess_global_risk(self.now, "OPEN", "CLEAR", old)
+        result = assess_global_risk(self.now, "OPEN", "CLEAR", old,
+                                    news_coverage_attested=True)
         self.assertFalse(result["allow_new_entries"])
         self.assertIn("stale", result["reason"])
 
