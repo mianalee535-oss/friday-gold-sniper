@@ -36,7 +36,12 @@ def _parse_dataset(data: dict) -> dict[str, list[Candle]]:
             if not isinstance(row, dict):
                 raise ValueError(f"{timeframe} contains a non-object candle")
             stamp = _stamp(row["datetime"])
-            values = [float(row[key]) for key in ("open", "high", "low", "close")]
+            raw_values = [row[key] for key in ("open", "high", "low", "close")]
+            # JSON booleans are Python ints; reject them before float()
+            # so malformed true/false prices cannot become 1.0/0.0.
+            if any(isinstance(value, bool) for value in raw_values):
+                raise ValueError(f"{timeframe} contains boolean OHLC prices")
+            values = [float(value) for value in raw_values]
             o, h, low, close = values
             if any(v <= 0 or not (float("-inf") < v < float("inf")) for v in values):
                 raise ValueError(f"{timeframe} contains invalid OHLC prices")
