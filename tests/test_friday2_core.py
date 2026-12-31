@@ -388,6 +388,9 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(result["direction"], "BUY")
         self.assertEqual(result["trigger"]["kind"], "SELL_SIDE_SWEEP")
         self.assertLessEqual(result["risk_gate"]["risk_points"], 11.0)
+        # BUY stop must sit beyond the actual sell-side sweep wick, not an
+        # unrelated older swing selected only because it is nearby.
+        self.assertLess(result["signal"]["stop"], result["trigger"]["extreme"])
 
     def test_twelvedata_adapter_requires_all_intervals(self):
         now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
