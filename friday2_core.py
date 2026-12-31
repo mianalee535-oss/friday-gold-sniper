@@ -353,11 +353,12 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
                      target2: float, candles: list[Candle],
                      partial_taken: bool = False,
                      opposing_zones: Optional[list[Zone]] = None) -> dict:
-    """Monitor an open idea using closed candles only; never sends broker orders.
+    """Monitor every supplied closed candle in chronological order.
 
-    TP1 creates a partial-profit alert, not an execution. Stop/targets are never
-    silently moved. A reversal warning requires a confirmed opposing sweep or
-    a close through a valid opposing zone.
+    Stop is evaluated before targets within the same candle because OHLC data
+    cannot reveal intrabar order. TP1 alerts are emitted even when the latest
+    candle has retraced, rather than checking only the final candle. This
+    function remains alert-only and never executes or changes a trade.
     """
     if direction not in ("BUY", "SELL") or not candles:
         return {"status": "WAIT", "reason": "Invalid direction or no closed candles",
@@ -372,15 +373,42 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
     if direction == "SELL" and not target2 < target1 < entry < stop:
         return {"status": "WAIT", "reason": "SELL levels are not ordered",
                 "partial_profit": False, "reversal_risk": False}
+
+    stopped = False
+    tp1_hit = False
+    tp2_hit = False
+    partial_alert = False
+    exit_candle = None
+    for candle in candles:
+        if direction == "BUY":
+            candle_stop = candle.low <= stop
+            candle_tp1 = candle.high >= target1
+            candle_tp2 = candle.high >= target2
+        else:
+            candle_stop = candle.high >= stop
+            candle_tp1 = candle.low <= target1
+            candle_tp2 = candle.low <= target2
+
+        # Conservative rule: if stop and target overlap in one candle,
+        # assume stop happened first and do not credit that candle's target.
+        if candle_stop:
+            stopped = True
+            exit_candle = candle
+            break
+        if candle_tp2:
+            tp1_hit = True
+            tp2_hit = True
+            partial_alert = not partial_taken
+            exit_candle = candle
+            break
+        if candle_tp1:
+            tp1_hit = True
+            if not partial_taken:
+                partial_alert = True
+                exit_candle = candle
+                break
+
     last = candles[-1]
-    if direction == "BUY":
-        stopped = last.low <= stop
-        tp1_hit = last.high >= target1
-        tp2_hit = last.high >= target2
-    else:
-        stopped = last.high >= stop
-        tp1_hit = last.low <= target1
-        tp2_hit = last.low <= target2
     zones = [z for z in (opposing_zones or []) if not z.invalidated]
     zone_close = any(
         (direction == "BUY" and z.kind in ("SUPPLY", "BEAR_OB")
@@ -393,11 +421,12 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
     sweeps = detect_liquidity_sweeps(candles)
     sweep_against = any(s["kind"] == sweep_kind and s["time"] == last.time for s in sweeps)
     reversal = zone_close or sweep_against
+
     if stopped:
         status = "STOP_TOUCHED"
     elif tp2_hit:
         status = "TP2_TOUCHED"
-    elif tp1_hit and not partial_taken:
+    elif partial_alert:
         status = "TP1_PARTIAL_ALERT"
     elif reversal:
         status = "REVERSAL_WARNING"
@@ -406,7 +435,8 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
     return {
         "status": status,
         "last_closed_candle": last.time,
-        "partial_profit": bool(tp1_hit and not partial_taken and not stopped),
+        "event_candle": exit_candle.time if exit_candle else None,
+        "partial_profit": bool(partial_alert and not stopped),
         "reversal_risk": bool(reversal),
         "reversal_reasons": (["opposing_zone_close"] if zone_close else []) +
                             (["liquidity_sweep"] if sweep_against else []),
@@ -415,7 +445,6 @@ def monitor_position(direction: str, entry: float, stop: float, target1: float,
         "tp2_touched": bool(tp2_hit),
         "note": "Alert only; no broker execution and no automatic level changes.",
     }
-
 
 
 def signal_lifecycle(signal: dict, now: datetime, seen_signal_ids: Optional[list[str]] = None,
