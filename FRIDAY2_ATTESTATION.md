@@ -530,3 +530,18 @@ No strategy thresholds, session defaults, plan enablement, production code, or l
 - The recurring `npx` CalledProcessError observed after Python tests in the CI logs remains **UNRESOLVED**; the checked workflow has no explicit `npx` step, and its originating process has not been identified.
 
 **Attestation decision:** The causal, plan-separated candidate replay implementation is **IMPLEMENTED / UNIT-TESTED / CI-VERIFIED** for the scope above. Plan-specific historical performance and execution realism remain **NOT EVALUATED / NOT ATTESTED**. Section 23's broader requirements for exit simulation, trade statistics, provenance, and chronological holdouts remain open. No trading parameters or live gates were changed. `main` and production `sniper.py` remain untouched; live trading remains **NOT APPROVED**.
+
+
+## 25. Plan-separated OHLC exit replay — implementation added, verification pending — 2026-12-31
+
+**Code changes on `friday-2.0-dev`:**
+- Added `run_plan_performance_replay()` to `friday2_plan_replay.py`. It takes each independently generated Plan A/B/C candidate, checks that the candidate signal candle matches its causal M5 decision close, and passes only subsequent M5 candles to the existing conservative `simulate_exit_path()`.
+- Each plan has an independent trade ledger and summary. Signal IDs are deduplicated within each plan. Per-trade output carries the supplied M5/M15/H1 provenance block when present.
+- Summary fields include candidate count, closed paths, open horizons, unavailable paths, win/loss counts, win rate, expectancy in R, total realized R, and sequential closed-trade drawdown.
+- Invalid/missing signal timestamps, mismatched decision timestamps, malformed signals and M5 archive gaps are not counted as closed trades; they are marked unavailable.
+- The simulator's existing 50% TP1 partial fraction is exposed as an explicit research assumption. It is not broker-attested. Costs, spread, commission, slippage, financing, fills and portfolio capital constraints are not modelled. Overlapping candidates are evaluated independently and must not be interpreted as a portfolio equity curve.
+- Added tests for independent Plan A/B/C TP1/TP2 outcomes, missing-M5-bar fail-closed behavior, and no-candidate status.
+
+**Verification state:** The code and tests have been committed to `friday-2.0-dev`, but no GitHub Actions run was returned for the latest commits when checked on 2026-12-31. Therefore this increment is **IMPLEMENTED / TESTS ADDED / CI VERIFICATION PENDING**, not complete. Do not use any performance figures until the test suite passes and a real historical archive replay has been executed.
+
+**Research interpretation:** Even after CI passes, results from this module are idealized OHLC R outcomes only. They do not establish strategy edge, broker-equivalent execution, session completeness, or live readiness. A gap in M5 history remains `UNAVAILABLE` because the instrument session calendar is not attested. Live trading remains **NOT APPROVED**.
