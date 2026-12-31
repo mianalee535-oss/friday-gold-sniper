@@ -2,6 +2,8 @@
 
 ## F.R.I.D.A.Y. 2.0 development core
 
+**Strict attestation policy:** No integration, provider, threshold, schedule, or setting is trusted for trading until independently evidenced and recorded. Unverified items remain unavailable and fail closed. See [FRIDAY2_ATTESTATION.md](FRIDAY2_ATTESTATION.md) for the current evidence register.
+
 The deterministic analysis core lives in `friday2_core.py`. It is being developed separately from the existing `sniper.py` automation so new logic can be tested before any production integration.
 
 ### Current analysis features
