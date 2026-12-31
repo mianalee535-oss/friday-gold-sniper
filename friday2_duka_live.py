@@ -18,7 +18,7 @@ TIMEFRAMES = {
 }
 
 
-def fetch_dukasopy_payloads(now: datetime | None = None,
+def fetch_dukascopy_payloads(now: datetime | None = None,
                              runner=subprocess.run) -> dict[str, list[dict]]:
     """Download recent BID candles for each timeframe using the free CLI."""
     now = now or datetime.now(timezone.utc)
