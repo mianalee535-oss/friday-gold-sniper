@@ -13,6 +13,22 @@ from friday2_core import Candle, equal_levels, swing_points
 _REPLAY_VALIDATION_TOKEN = object()
 
 
+class _PlanBSwingCache:
+    """Immutable swing index sorted by price for causal range queries."""
+
+    __slots__ = ("highs_by_price", "lows_by_price")
+
+    def __init__(self, swings):
+        highs, lows = swings
+        self.highs_by_price = tuple(sorted((price, index) for index, price in highs))
+        self.lows_by_price = tuple(sorted((price, index) for index, price in lows))
+
+
+def _build_plan_b_swing_cache(candles):
+    """Build the trusted replay cache once for the complete validated archive."""
+    return _PlanBSwingCache(swing_points(candles))
+
+
 def _valid_candles(candles: list[Candle]) -> bool:
     if not isinstance(candles, list) or len(candles) < 4:
         return False
@@ -459,25 +475,35 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
     # i, swing_points(candles[:i]) therefore contains exactly the full-series
     # swing points with index < i - 2. Binary-search that causal prefix to
     # preserve the original as-of rule without rescanning every prefix.
-    from bisect import bisect_left
+    from bisect import bisect_left, bisect_right
     if _precomputed_swings is None:
-        all_swing_highs, all_swing_lows = swing_points(candles)
+        cache = _build_plan_b_swing_cache(candles)
     else:
         if _validation_token is not _REPLAY_VALIDATION_TOKEN:
             return {"status": "WAIT", "plan": "B",
                     "reason": "Precomputed swing cache is restricted to validated replay"}
-        try:
-            all_swing_highs, all_swing_lows = _precomputed_swings
-            if not isinstance(all_swing_highs, list) or not isinstance(all_swing_lows, list):
-                raise ValueError
-            if any(not isinstance(item, tuple) or len(item) != 2
-                   or not isinstance(item[0], int) or not isinstance(item[1], (int, float))
-                   for item in all_swing_highs + all_swing_lows):
-                raise ValueError
-        except (TypeError, ValueError):
-            return {"status": "WAIT", "plan": "B", "reason": "Invalid precomputed swing cache"}
-    high_indices = [index for index, _ in all_swing_highs]
-    low_indices = [index for index, _ in all_swing_lows]
+        if isinstance(_precomputed_swings, _PlanBSwingCache):
+            cache = _precomputed_swings
+        else:
+            # Retain the legacy validated (highs, lows) tuple accepted by
+            # direct tests/callers; the replay path uses the prebuilt index.
+            try:
+                all_swing_highs, all_swing_lows = _precomputed_swings
+                if not isinstance(all_swing_highs, list) or not isinstance(all_swing_lows, list):
+                    raise ValueError
+                if any(not isinstance(item, tuple) or len(item) != 2
+                       or not isinstance(item[0], int) or not isinstance(item[1], (int, float))
+                       for item in all_swing_highs):
+                    raise ValueError
+                if any(not isinstance(item, tuple) or len(item) != 2
+                       or not isinstance(item[0], int) or not isinstance(item[1], (int, float))
+                       for item in all_swing_lows):
+                    raise ValueError
+                cache = _PlanBSwingCache((all_swing_highs, all_swing_lows))
+            except (TypeError, ValueError):
+                return {"status": "WAIT", "plan": "B", "reason": "Invalid precomputed swing cache"}
+    highs_by_price = cache.highs_by_price
+    lows_by_price = cache.lows_by_price
     first_possible_breakout = max(5, latest_index - retest_window)
     for i in range(first_possible_breakout, latest_index):
         breakout = candles[i]
@@ -489,19 +515,23 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
         if breakout_body < float(atr_value) * float(breakout_body_atr):
             continue
         confirmed_before_breakout = i - 2
-        prior_highs = all_swing_highs[:bisect_left(high_indices, confirmed_before_breakout)]
-        prior_lows = all_swing_lows[:bisect_left(low_indices, confirmed_before_breakout)]
         prior_close = candles[i - 1].close
-        bullish_levels = [price for _, price in prior_highs
-                          if prior_close <= price + tolerance
-                          and breakout.close > price + tolerance
-                          and breakout.close > breakout.open
-                          and breakout_location >= 0.70]
-        bearish_levels = [price for _, price in prior_lows
-                          if prior_close >= price - tolerance
-                          and breakout.close < price - tolerance
-                          and breakout.close < breakout.open
-                          and breakout_location <= 0.30]
+        # Report only swings inside the price band that could qualify. The
+        # index cutoff remains strict, preserving the original causal rule.
+        bull_lo = bisect_left(highs_by_price, (prior_close - tolerance, -1))
+        bull_hi = bisect_left(highs_by_price, (breakout.close - tolerance, -1))
+        bullish_levels = (
+            price for price, swing_index in highs_by_price[bull_lo:bull_hi]
+            if swing_index < confirmed_before_breakout
+            and breakout.close > breakout.open and breakout_location >= 0.70
+        )
+        bear_lo = bisect_right(lows_by_price, (breakout.close + tolerance, float("inf")))
+        bear_hi = bisect_right(lows_by_price, (prior_close + tolerance, float("inf")))
+        bearish_levels = (
+            price for price, swing_index in lows_by_price[bear_lo:bear_hi]
+            if swing_index < confirmed_before_breakout
+            and breakout.close < breakout.open and breakout_location <= 0.30
+        )
         end = min(latest_index, i + retest_window)
         for j in range(i + 1, end + 1):
             retest = candles[j]
