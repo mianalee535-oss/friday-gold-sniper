@@ -7,6 +7,24 @@ from friday2_plan_replay import closed_slice, run_plan_candidate_replay
 
 
 class CausalSliceTests(unittest.TestCase):
+    def test_candle_prefix_is_zero_copy_read_only_and_list_compatible(self):
+        from friday2_plan_replay import _CandlePrefix
+
+        rows = [
+            Candle(f"2026-01-01T00:{minute:02d}:00+00:00", 100, 101, 99, 100)
+            for minute in (0, 5, 10, 15)
+        ]
+        view = _CandlePrefix(rows, 3)
+        self.assertIsInstance(view, list)
+        self.assertIs(view._rows, rows)
+        self.assertEqual(len(view), 3)
+        self.assertIs(view[0], rows[0])
+        self.assertIs(view[-1], rows[2])
+        self.assertEqual(view[1:], rows[1:3])
+        self.assertEqual(list(reversed(view)), list(reversed(rows[:3])))
+        with self.assertRaisesRegex(TypeError, "read-only"):
+            view.append(rows[3])
+
     def test_excludes_still_forming_and_future_candles(self):
         rows = [
             Candle("2026-01-01T00:00:00+00:00", 100, 101, 99, 100),
