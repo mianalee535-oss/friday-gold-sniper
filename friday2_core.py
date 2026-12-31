@@ -29,6 +29,7 @@ class Zone:
     formed_at: str
     touches: int = 0
     invalidated: bool = False
+    confirmed_at: Optional[str] = None
 
 
 @dataclass
@@ -236,7 +237,8 @@ def detect_supply_demand_zones(candles: list[Candle], timeframe: str,
     for index, price in lows:
         pivot = candles[index]
         zone = Zone("DEMAND", round(pivot.low, 2),
-                    round(max(pivot.open, pivot.close), 2), timeframe, pivot.time)
+                    round(max(pivot.open, pivot.close), 2), timeframe, pivot.time,
+                    confirmed_at=candles[index + right].time)
         for later in candles[index + right + 1:]:
             if later.close < zone.low:
                 zone.invalidated = True
@@ -247,7 +249,8 @@ def detect_supply_demand_zones(candles: list[Candle], timeframe: str,
     for index, price in highs:
         pivot = candles[index]
         zone = Zone("SUPPLY", round(min(pivot.open, pivot.close), 2),
-                    round(pivot.high, 2), timeframe, pivot.time)
+                    round(pivot.high, 2), timeframe, pivot.time,
+                    confirmed_at=candles[index + right].time)
         for later in candles[index + right + 1:]:
             if later.close > zone.high:
                 zone.invalidated = True
@@ -275,8 +278,9 @@ def classify_zone_reactions(candles: list[Candle], zones: list[Zone]) -> list[di
                 "status": "INVALIDATED", "reaction_time": None,
             })
             continue
+        known_at = zone.confirmed_at or zone.formed_at
         formed_index = next(
-            (i for i, candle in enumerate(candles) if candle.time == zone.formed_at),
+            (i for i, candle in enumerate(candles) if candle.time == known_at),
             None,
         )
         if formed_index is None:
@@ -343,7 +347,8 @@ def detect_order_blocks(candles: list[Candle], timeframe: str,
             continue
         j, origin = candidates[-1]
         low, high = sorted((origin.open, origin.close))
-        zone = Zone(kind, round(low, 2), round(high, 2), timeframe, origin.time)
+        zone = Zone(kind, round(low, 2), round(high, 2), timeframe, origin.time,
+                    confirmed_at=current.time)
         for later in candles[i + 1:]:
             if (kind == "BULL_OB" and later.close < zone.low) or (
                     kind == "BEAR_OB" and later.close > zone.high):
