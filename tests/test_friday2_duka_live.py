@@ -12,7 +12,7 @@ class DukascopyLiveTests(unittest.TestCase):
     def setUp(self):
         self.payload = {
             label: [{
-                "timestamp": 1798718400000,
+                "timestamp": 1798761600000,
                 "open": 2000.0, "high": 2002.0,
                 "low": 1998.0, "close": 2001.0,
             }]
@@ -23,7 +23,7 @@ class DukascopyLiveTests(unittest.TestCase):
         runner = Mock(return_value=subprocess.CompletedProcess(
             ["node"], 0, json.dumps(self.payload), ""
         ))
-        now = datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc)
+        now = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)
         result = fetch_dukascopy_payloads(now, runner=runner)
         self.assertEqual(set(result), {"M5", "M15", "H1"})
         self.assertEqual(result["M5"][0]["datetime"], "2027-01-01T00:00:00+00:00")
@@ -37,7 +37,7 @@ class DukascopyLiveTests(unittest.TestCase):
         runner = Mock(side_effect=subprocess.CalledProcessError(1, ["node"]))
         with self.assertRaises(subprocess.CalledProcessError):
             fetch_dukascopy_payloads(
-                datetime(2026, 12, 31, tzinfo=timezone.utc), runner=runner
+                datetime(2027, 1, 1, tzinfo=timezone.utc), runner=runner
             )
 
     def test_rejects_boolean_ohlc_value(self):
