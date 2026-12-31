@@ -31,7 +31,7 @@ class IntegratedReplayEngineTests(unittest.TestCase):
     def test_calls_all_four_real_engines_with_same_asof_data(self):
         candidate = {
             "status": "CANDIDATE", "direction": "BUY",
-            "signal": {"entry": 2001, "stop": 1999, "target1": 2004, "target2": 2005},
+            "signal": {"direction": "BUY", "entry": 2001, "stop": 1999, "target1": 2004, "target2": 2005},
             "signal_id": "fixture",
         }
         with patch("friday2_replay_engine.analyze_xauusd_setup", return_value=candidate) as base, \
