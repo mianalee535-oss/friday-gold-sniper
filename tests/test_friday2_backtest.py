@@ -192,7 +192,7 @@ class WalkForwardTests(unittest.TestCase):
         captured = []
 
         def fake_backtest(fold_data, **kwargs):
-            captured.append(fold_data)
+            captured.append((fold_data, kwargs))
             return {
                 "candidate_count": 0, "tested_trades": 0, "closed_trades": 0,
                 "open_or_unresolved": 0, "win_rate_pct": None,
@@ -209,13 +209,15 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual([x["fold"] for x in report["folds"]], ["Q1", "Q2", "Q3", "Q4"])
         self.assertFalse(report["live_trading_approved"])
         self.assertEqual(len(captured), 4)
-        for index, (fold, fold_data) in enumerate(zip(report["folds"], captured)):
+        for index, (fold, captured_item) in enumerate(zip(report["folds"], captured)):
+            fold_data, kwargs = captured_item
             start = datetime.fromisoformat(fold["window_start_utc"])
             end = datetime.fromisoformat(fold["window_end_exclusive_utc"])
-            self.assertTrue(all(backtest._stamp(c.time) < end for c in fold_data["M5"]))
-            self.assertTrue(all(backtest._stamp(c.time) < end for c in fold_data["M15"]))
-            self.assertTrue(all(backtest._stamp(c.time) < end for c in fold_data["H1"]))
+            self.assertEqual(kwargs["decision_start_time"], start)
+            self.assertEqual(kwargs["decision_end_time"], end)
             self.assertGreaterEqual(fold["m5_warmup_bars_before_window"], 0)
+            if index < 3:
+                self.assertTrue(any(backtest._stamp(c.time) >= end for c in fold_data["M5"]))
             if index > 0:
                 self.assertTrue(any(backtest._stamp(c.time) < start for c in fold_data["M5"]))
 
@@ -242,6 +244,63 @@ class WalkForwardTests(unittest.TestCase):
             with self.subTest(year=year):
                 with self.assertRaises(ValueError):
                     backtest.quarterly_walk_forward_backtest(data, year=year)
+
+
+    def test_decision_window_excludes_late_signals_but_exit_uses_post_window_bars(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {
+            "M5": series(start, 32, 5),
+            "M15": series(start - timedelta(hours=8), 40, 15),
+            "H1": series(start - timedelta(hours=22), 30, 60),
+        }
+        seen = []
+        future_seen = []
+
+        def fake_analyze(history, now, **kwargs):
+            seen.append((now, history))
+            if len(seen) == 1:
+                return {"status": "CANDIDATE", "signal": {
+                    "direction": "BUY", "entry": 2000, "stop": 1990,
+                    "target1": 2015, "target2": 2020}}
+            return {"status": "WAIT"}
+
+        def fake_exit(direction, entry, stop, target1, target2, future):
+            future_seen.extend(future)
+            return {"status": "TP2", "realized_r": 1.75}
+
+        with patch.object(backtest, "analyze_xauusd_setup", side_effect=fake_analyze):
+            with patch.object(backtest, "evaluate_trade_path", side_effect=fake_exit):
+                report = backtest.walk_forward_backtest(
+                    data, warmup_m5=21, lookahead_m5=8,
+                    decision_start_time=start + timedelta(minutes=105),
+                    decision_end_time=start + timedelta(minutes=120),
+                )
+
+        self.assertEqual(report["candidate_count"], 1)
+        self.assertEqual(len(seen), 3)
+        self.assertTrue(all(backtest._stamp(c.time) < start + timedelta(minutes=120)
+                            for _, history in seen for c in history["M5"]))
+        self.assertTrue(future_seen)
+        self.assertTrue(all(backtest._stamp(c.time) >= seen[0][0] for c in future_seen))
+        self.assertTrue(any(backtest._stamp(c.time) >= start + timedelta(minutes=120)
+                            for c in future_seen))
+
+    def test_decision_window_requires_ordered_timezone_aware_bounds(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {
+            "M5": series(start, 24, 5),
+            "M15": series(start - timedelta(hours=7), 40, 15),
+            "H1": series(start - timedelta(hours=22), 30, 60),
+        }
+        with self.assertRaisesRegex(ValueError, "decision_start_time must be timezone-aware"):
+            backtest.walk_forward_backtest(
+                data, decision_start_time=datetime(2026, 1, 1)
+            )
+        with self.assertRaisesRegex(ValueError, "must be before"):
+            backtest.walk_forward_backtest(
+                data, decision_start_time=start,
+                decision_end_time=start,
+            )
 
 
 if __name__ == "__main__":
