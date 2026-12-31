@@ -363,6 +363,7 @@ def run_plan_performance_replay(
         "summaries": summaries,
         "trades": plan_trades,
         "candidate_diagnostics": candidate_report["summaries"],
+        "candidate_replay_elapsed_seconds": candidate_report["replay_elapsed_seconds"],
         "provenance": provenance or {
             "status": "UNAVAILABLE_NOT_SUPPLIED",
         },
