@@ -32,12 +32,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout development branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           ref: friday-2.0-dev
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
           node-version: "22"
 
@@ -45,12 +45,12 @@ jobs:
         run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
 
       - name: Restore signal history
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5.0.1
         with:
           path: .friday2_signal_history.json
           key: friday2-signal-history-${{ github.run_id }}-${{ github.run_attempt }}
@@ -62,7 +62,7 @@ jobs:
           python -c "from pathlib import Path; from friday2_state import empty_state, save_state; p=Path('.friday2_signal_history.json'); save_state(p, empty_state()) if not p.exists() else None"
 
       - name: Restore position journal
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5.0.1
         with:
           path: .friday2_position_history.json
           key: friday2-position-history-${{ github.run_id }}-${{ github.run_attempt }}
@@ -77,21 +77,21 @@ jobs:
 
       - name: Save signal history
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5.0.1
         with:
           path: .friday2_signal_history.json
           key: friday2-signal-history-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save position journal
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5.0.1
         with:
           path: .friday2_position_history.json
           key: friday2-position-history-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload scan result
         if: always() && hashFiles('friday2-result.json') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: friday2-scan-${{ github.run_id }}
           path: friday2-result.json
