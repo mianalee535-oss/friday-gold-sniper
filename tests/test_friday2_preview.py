@@ -66,7 +66,9 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
     @patch("friday2_preview.analyze_twelvedata_payloads",
-           return_value={"status": "CANDIDATE", "signal_id": "0123456789abcdef"})
+           return_value={"status": "CANDIDATE", "signal_id": "0123456789abcdef",
+                         "signal": {"direction": "BUY", "entry": 2000, "stop": 1995,
+                                    "target1": 2007.5, "target2": 2010}})
     @patch("friday2_preview.record_signal", return_value={"status": "RECORDED"})
     def test_candidate_is_persisted(self, record, analyze, fetch, load, chaos):
         self.assertEqual(friday2_preview.main(), 0)
@@ -82,9 +84,13 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch("friday2_preview.analyze_twelvedata_payloads",
            return_value={"status": "WAIT", "reason": "No baseline setup"})
     @patch("friday2_preview.analyze_plan_a_setup",
-           return_value={"status": "CANDIDATE", "signal_id": "aaaaaaaaaaaaaaaa"})
+           return_value={"status": "CANDIDATE", "signal_id": "aaaaaaaaaaaaaaaa",
+                         "signal": {"direction": "BUY", "entry": 2000, "stop": 1995,
+                                    "target1": 2007.5, "target2": 2010}})
     @patch("friday2_preview.analyze_plan_b_setup",
-           return_value={"status": "CANDIDATE", "signal_id": "bbbbbbbbbbbbbbbb"})
+           return_value={"status": "CANDIDATE", "signal_id": "bbbbbbbbbbbbbbbb",
+                         "signal": {"direction": "BUY", "entry": 2001, "stop": 1996,
+                                    "target1": 2008.5, "target2": 2011}})
     @patch("friday2_preview.record_signal",
            side_effect=lambda path, signal_id: {
                "status": "RECORDED", "signal_id": signal_id
@@ -108,7 +114,9 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch("friday2_preview.analyze_twelvedata_payloads",
            return_value={"status": "WAIT", "reason": "No baseline setup"})
     @patch("friday2_preview.analyze_plan_a_setup",
-           return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
+           return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc",
+                         "signal": {"direction": "BUY", "entry": 2000, "stop": 1995,
+                                    "target1": 2007.5, "target2": 2010}})
     @patch("friday2_preview.analyze_plan_b_setup",
            return_value={"status": "CANDIDATE", "signal_id": "cccccccccccccccc"})
     @patch("friday2_preview.record_signal",
