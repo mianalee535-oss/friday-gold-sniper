@@ -26,6 +26,20 @@ def fresh_payload():
 
 
 class PreviewRunnerTests(unittest.TestCase):
+    def setUp(self):
+        # Keep preview unit tests deterministic and never hit the public API.
+        from unittest.mock import patch
+        self.news_patcher = patch(
+            "friday2_preview.fetch_economic_news",
+            return_value={
+                "status": "CLEAR",
+                "news_checked_at": datetime.now(timezone.utc).isoformat(),
+                "event_count": 0,
+            },
+        )
+        self.news_patcher.start()
+        self.addCleanup(self.news_patcher.stop)
+
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads", side_effect=fresh_payload)
