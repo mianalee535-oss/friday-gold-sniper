@@ -19,6 +19,7 @@ from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, analyze_pl
 from friday2_chaos import assess_market_chaos
 from friday2_traps import detect_trap
 from friday2_arbitration import arbitrate_candidates
+from friday2_global_risk import assess_global_risk
 
 
 def main() -> int:
@@ -137,6 +138,25 @@ def main() -> int:
                     plan_result["reason"] = "TRAP_WARNING: " + trap_diagnostics.get("reason", "Trap detected")
                     blocked.append(plan_result.get("plan", plan_key))
             result["trap_diagnostics"]["blocked_candidates"] = blocked
+        # No verified session/news calendar is currently connected. The
+        # default UNAVAILABLE context intentionally blocks every fresh entry.
+        # A future trusted provider must supply both statuses and a fresh
+        # timezone-aware news_checked_at timestamp before this gate can clear.
+        global_risk = assess_global_risk(scan_time)
+        result["global_risk"] = global_risk
+        if not global_risk.get("allow_new_entries"):
+            blocked = []
+            if result.get("status") == "CANDIDATE":
+                result["status"] = "NO_TRADE"
+                result["reason"] = "GLOBAL_RISK: " + global_risk["reason"]
+                blocked.append("baseline")
+            for plan_key in ("plan_a_analysis", "plan_b_analysis", "plan_c_analysis"):
+                plan_result = result.get(plan_key, {})
+                if plan_result.get("status") == "CANDIDATE":
+                    plan_result["status"] = "NO_TRADE"
+                    plan_result["reason"] = "GLOBAL_RISK: " + global_risk["reason"]
+                    blocked.append(plan_result.get("plan", plan_key))
+            result["global_risk"]["blocked_candidates"] = blocked
         if result.get("status") == "CANDIDATE":
             result["deduplication"] = record_signal(
                 state_path, result["signal_id"]
