@@ -182,7 +182,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
                 payload = {"source_id": source_id, "source_url": source_row["url"],
                            "source_sha256": source_row["sha256"], "events": events}
                 (target / filename).write_text(
-                    json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+                    json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                 additional_extractions[source_id] = {
                     "status": "EXTRACTED_LIMITED_FIELDS", "event_count": len(events),
                     "limitations": ["Timezone not established; local time retained",
@@ -207,7 +207,7 @@ def archive_sources(output_dir: str | Path, timeout_seconds: float = DEFAULT_TIM
         if payloads:
             reconciled = reconcile_event_sources(payloads)
             (target / "news_event_reconciliation.json").write_text(
-                json.dumps(reconciled, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+                json.dumps(reconciled, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             reconciliation = {
                 "status": "RECONCILED_AVAILABLE_SOURCES" if len(payloads) == 3 else "PARTIAL_SOURCES",
                 "source_count": reconciled["source_count"],
