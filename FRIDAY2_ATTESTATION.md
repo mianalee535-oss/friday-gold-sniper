@@ -545,3 +545,16 @@ No strategy thresholds, session defaults, plan enablement, production code, or l
 **Verification state:** The code and tests have been committed to `friday-2.0-dev`, but no GitHub Actions run was returned for the latest commits when checked on 2026-12-31. Therefore this increment is **IMPLEMENTED / TESTS ADDED / CI VERIFICATION PENDING**, not complete. Do not use any performance figures until the test suite passes and a real historical archive replay has been executed.
 
 **Research interpretation:** Even after CI passes, results from this module are idealized OHLC R outcomes only. They do not establish strategy edge, broker-equivalent execution, session completeness, or live readiness. A gap in M5 history remains `UNAVAILABLE` because the instrument session calendar is not attested. Live trading remains **NOT APPROVED**.
+
+
+## 26. Plan-separated OHLC exit replay CI verification update — 2026-12-31
+
+The plan-performance replay implementation and its tests were present at code commit `303bb199f290e22adc95951c629bd630d2ad0c42`.
+
+- Push workflow run [52982954822](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52982954822): completed **SUCCESS**.
+- PR workflow run [52982960325](https://github.com/mianalee535-oss/friday-gold-sniper/actions/runs/52982960325): completed **SUCCESS**.
+- Both runs executed **326 Python unit tests; all passed**.
+- The added plan-performance tests cover independent A/B/C TP1+TP2 paths, M5 gap classification as `UNAVAILABLE`, and no-candidate status.
+- The recurring post-test `npx` error is still present in both logs: `CalledProcessError: Command '['npx']' returned non-zero exit status 1.` The Python test command reports `OK`; the extra process source is still not identified and is not declared fixed.
+
+**Updated decision:** Plan-separated candidate-to-OHLC-exit replay is **IMPLEMENTED / UNIT-TESTED / PUSH-CI-VERIFIED / PR-CI-VERIFIED** for the tested scope. This does not mean the real 2026 archive has been replayed plan-by-plan; no historical Plan A/B/C performance result is asserted here. The 50% TP1 partial is a research-model assumption, not broker-attested. Costs, session completeness, news gates, broker execution, portfolio overlap and live approval remain outside the verified scope. Live trading remains **NOT APPROVED**.
