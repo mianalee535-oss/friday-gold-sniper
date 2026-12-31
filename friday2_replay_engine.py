@@ -86,6 +86,7 @@ def evaluate_integrated_decision(
         news_status=historical_global_context.get("news_status", "UNAVAILABLE"),
         news_checked_at=historical_global_context.get("news_checked_at"),
         decision_time=decision_time,
+        news_coverage_attested=historical_global_context.get("news_coverage_attested", False),
         h4_context=h4_context,
     )
     gates["engine_execution"] = {
@@ -103,6 +104,7 @@ def evaluate_integrated_decision(
             "session_status": historical_global_context.get("session_status", "UNAVAILABLE"),
             "news_status": historical_global_context.get("news_status", "UNAVAILABLE"),
             "news_checked_at": historical_global_context.get("news_checked_at"),
+            "news_coverage_attested": historical_global_context.get("news_coverage_attested", False),
         },
     }
     return gates
