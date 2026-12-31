@@ -45,7 +45,7 @@ def fetch_dukascopy_payloads(now: datetime | None = None,
                 raise RuntimeError(f"Dukascopy {label} contains an out-of-range timestamp") from exc
             # Provider candle starts cannot be materially in the future. A
             # one-minute tolerance allows small runner/provider clock skew.
-            if candle_time > now.astimezone(timezone.utc).replace(microsecond=0) + timedelta(minutes=1):
+            if candle_time > now.astimezone(timezone.utc) + timedelta(minutes=1):
                 raise RuntimeError(f"Dukascopy {label} contains a future candle timestamp")
             candle = {"datetime": candle_time.isoformat()}
             for key in ("open", "high", "low", "close"):
