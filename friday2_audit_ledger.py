@@ -115,6 +115,85 @@ def _record_digest(record: dict[str, Any]) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
+def _missed_move_audit(previous_record: dict[str, Any] | None,
+                        current_result: dict[str, Any]) -> dict[str, Any]:
+    """Compare consecutive scan snapshots without inventing fills or causes."""
+    if previous_record is None:
+        return {"status": "BASELINE_NO_PRIOR_SCAN", "root_cause": "NOT_APPLICABLE"}
+    previous_scan = previous_record.get("scan", {})
+    previous_jaal = previous_scan.get("jaal_control_analysis", {})
+    previous_map = previous_jaal.get("jaal_map", {})
+    current_jaal = current_result.get("jaal_control_analysis", {})
+    current_map = current_jaal.get("jaal_map", {})
+    anchor = previous_map.get("last_closed_m5")
+    recent = current_map.get("recent_m5_window", [])
+    previous_time = previous_scan.get("scan_time")
+    current_time = current_result.get("scan_time")
+    if not isinstance(anchor, dict) or not isinstance(recent, list):
+        return {"status": "UNAVAILABLE", "root_cause": "MISSING_MARKET_SNAPSHOT"}
+    try:
+        start = datetime.fromisoformat(str(previous_time).replace("Z", "+00:00"))
+        end = datetime.fromisoformat(str(current_time).replace("Z", "+00:00"))
+        if start.tzinfo is None or end.tzinfo is None or end <= start:
+            raise ValueError
+        anchor_price = float(anchor["close"])
+        interval_rows = []
+        for row in recent:
+            stamp = datetime.fromisoformat(str(row["time"]).replace("Z", "+00:00"))
+            if stamp.tzinfo is not None and start < stamp <= end:
+                interval_rows.append(row)
+        highs = [float(row["high"]) for row in interval_rows]
+        lows = [float(row["low"]) for row in interval_rows]
+        if not interval_rows or not highs or not lows:
+            raise ValueError
+        if any(value != value or abs(value) == float("inf") for value in [anchor_price, *highs, *lows]):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return {
+            "status": "UNAVAILABLE",
+            "root_cause": "SCAN_GAP_OR_INSUFFICIENT_CANDLE_WINDOW",
+            "captured_points": None,
+        }
+
+    prior_eval = previous_jaal.get("entry_evaluation", {})
+    prior_candidates = prior_eval.get("candidates", []) if isinstance(prior_eval, dict) else []
+    prior_candidates = prior_candidates if isinstance(prior_candidates, list) else []
+    prior_gate = previous_record.get("gates", {}).get("global_risk", {})
+    gate_blocked = (
+        bool(prior_candidates) and isinstance(prior_gate, dict)
+        and prior_gate.get("allow_new_entries") is False
+    )
+    if gate_blocked:
+        root_cause = "GATE"
+        explanation = "A Jaal research candidate existed, but the recorded global gate did not authorize entries."
+    elif prior_candidates:
+        root_cause = "FILL_NOT_TRACKED"
+        explanation = "A Jaal candidate existed; no order/fill integration exists, so captured movement cannot be claimed."
+    else:
+        root_cause = "FILTER_LOCATION_DELAY_UNRESOLVED"
+        explanation = "No Jaal candidate existed at the prior scan; current snapshots cannot distinguish filter, location or timing."
+    max_high, min_low = max(highs), min(lows)
+    return {
+        "status": "AUDITED_MARKET_WINDOW",
+        "from_scan_id": previous_record.get("scan_id"),
+        "from_scan_time": previous_time,
+        "to_scan_time": current_time,
+        "anchor_close": round(anchor_price, 2),
+        "market_upside_points": round(max(0.0, max_high - anchor_price), 2),
+        "market_downside_points": round(max(0.0, anchor_price - min_low), 2),
+        "market_range_points": round(max_high - min_low, 2),
+        "observed_m5_candles": len(interval_rows),
+        "prior_jaal_candidate_count": len(prior_candidates),
+        "captured_points": None,
+        "execution_fill_tracking": False,
+        "root_cause": root_cause,
+        "explanation": explanation,
+        "other_causes": ["FILTER", "LOCATION", "DELAY"] if not prior_candidates else [],
+        "classification": "RESEARCH_ONLY",
+        "actionable": False,
+    }
+
+
 def append_scan_record(
     path: str | os.PathLike[str],
     result: dict[str, Any],
@@ -126,6 +205,7 @@ def append_scan_record(
     record = build_scan_record(result, metadata, recorded_at)
     target.parent.mkdir(parents=True, exist_ok=True)
     previous_hash = None
+    latest_previous = None
     if target.exists():
         try:
             lines = target.read_text(encoding="utf-8").splitlines()
@@ -149,9 +229,11 @@ def append_scan_record(
                             and previous.get("previous_record_hash") != previous_hash)):
                     raise ValueError("Research ledger record integrity check failed")
                 previous_hash = stored_hash
+            latest_previous = previous
             if previous.get("scan_id") == record["scan_id"]:
                 return {"status": "DUPLICATE", "scan_id": record["scan_id"],
                         "path": str(target)}
+    record["missed_move_audit"] = _missed_move_audit(latest_previous, result)
     record["previous_record_hash"] = previous_hash
     record["record_hash"] = _record_digest(record)
     encoded = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
