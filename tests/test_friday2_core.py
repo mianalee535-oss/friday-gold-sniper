@@ -339,6 +339,23 @@ class Friday2CoreTests(unittest.TestCase):
         result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
         self.assertEqual(result["status"], "STOP_TOUCHED")
 
+    def test_monitor_position_rejects_bad_candle_sequences(self):
+        cases = [
+            [Candle("t2", 2000, 2010, 1995, 2005),
+             Candle("t1", 2005, 2015, 2000, 2010)],
+            [Candle("t1", 2000, 2010, 1995, 2005),
+             Candle("t1", 2005, 2015, 2000, 2010)],
+            [Candle("t1", 2000, 2010, 1995, 2005),
+             Candle("t2", 2005, 2015, 2000, True)],
+            [Candle("t1", 2000, 1990, 1995, 2005)],
+        ]
+        for candles in cases:
+            with self.subTest(candles=candles):
+                result = monitor_position("BUY", 2000, 1990, 2015, 2020, candles)
+                self.assertEqual(result["status"], "WAIT")
+                self.assertFalse(result["partial_profit"])
+                self.assertFalse(result["reversal_risk"])
+
     def test_signal_lifecycle_validates_new_xauusd_signal(self):
         now = datetime(2026, 1, 1, 12, 15, tzinfo=timezone.utc)
         signal = {"symbol": "XAUUSD", "timeframe": "M15", "direction": "BUY",
