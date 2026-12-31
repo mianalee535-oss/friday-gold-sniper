@@ -216,12 +216,13 @@ def record_monitoring(path: str | os.PathLike, position_id: str, monitoring: dic
         position["events"].append(event)
         known.add(event_id)
         created.append(event)
+    if any(e["event_type"] == "TP1_PARTIAL_ALERT" for e in created):
+        position["partial_taken"] = True
     if any(e["event_type"] == "STOP_TOUCHED" for e in created):
         position["status"] = "STOP_TOUCHED"
     elif any(e["event_type"] == "TP2_TOUCHED" for e in created):
         position["status"] = "TP2_TOUCHED"
     elif any(e["event_type"] == "TP1_PARTIAL_ALERT" for e in created):
-        position["partial_taken"] = True
         position["status"] = "TP1_PARTIAL_ALERT"
     elif any(e["event_type"] == "REVERSAL_WARNING" for e in created):
         position["status"] = "REVERSAL_WARNING"
