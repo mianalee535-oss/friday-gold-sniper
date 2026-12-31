@@ -66,7 +66,7 @@ def _apply_cost_model(outcome: dict, risk_points: float, cost_points: float) -> 
         raise ValueError("risk_points must be a finite positive number")
     adjusted = dict(outcome)
     gross = adjusted.get("realized_r")
-    if adjusted.get("status") in {"STOP", "TP1_THEN_STOP", "TP2", "OPEN"}:
+    if adjusted.get("status") in {"STOP", "TP1_THEN_STOP", "TP2"}:
         if not isinstance(gross, (int, float)) or isinstance(gross, bool) or not float("-inf") < gross < float("inf"):
             raise ValueError("Trade outcome has invalid realized_r")
         cost_r = cost_points / risk_points
