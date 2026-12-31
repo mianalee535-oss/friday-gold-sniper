@@ -14,7 +14,7 @@ class ReconciliationUnavailable(ValueError):
 
 
 def _title_key(value: str) -> str:
-    return re.sub(r"\\s+", " ", value).strip().casefold()
+    return re.sub(r"\s+", " ", value).strip().casefold()
 
 
 def reconcile_event_sources(payloads: dict) -> dict:
