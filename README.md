@@ -35,11 +35,11 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 
 ### Persistent signal history foundation
 
-friday2_state.py provides a dependency-free JSON state store for deterministic signal IDs. It atomically writes validated state, detects duplicate IDs across process restarts, keeps the latest 500 IDs, and fails closed on corrupt or unsupported state rather than silently clearing history. It is currently **not wired into the live workflow**. Before integration, the caller must use a shared single-writer lock; atomic file replacement alone does not prevent concurrent read/modify/write races.
+friday2_state.py provides a dependency-free JSON state store for deterministic signal IDs. It atomically writes validated state, detects duplicate IDs across process restarts, keeps the latest 500 IDs, and fails closed on corrupt or unsupported state rather than silently clearing history. The read-only preview runner now loads this history and records each new candidate. The default file is `.friday2_signal_history.json`; set `FRIDAY2_STATE_PATH` to choose another path. The store is single-writer only: callers must prevent concurrent read/modify/write runs with a shared lock.
 
 ### Read-only market preview
 
-The optional `friday2_preview.py` runner fetches XAU/USD M5, M15, and H1 candles from Twelve Data and prints the core's candidate/WAIT result. It reads the already-configured `TWELVEDATA_API_KEY` environment variable. It does not send WhatsApp messages, write state/journal files, or place orders.
+The optional `friday2_preview.py` runner fetches XAU/USD M5, M15, and H1 candles from Twelve Data, prints the core's candidate/WAIT result, and persists candidate IDs to the local signal-history file to prevent repeat candidates across process restarts. It reads the already-configured `TWELVEDATA_API_KEY` environment variable. It does not send WhatsApp messages or place orders. On an ephemeral GitHub Actions runner, the state file will not survive between separate runs unless a workflow explicitly persists it.
 
 Run it in an environment where the key is already configured:
 
