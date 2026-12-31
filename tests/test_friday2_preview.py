@@ -49,7 +49,7 @@ class PreviewRunnerTests(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
     @patch("friday2_preview.load_state", return_value={"seen_signals": []})
     @patch("friday2_preview.fetch_dukascopy_payloads", return_value={
-        "M5": [], "M15": [], "H1": []
+        "M5": [], "M15": [], "H1": [], "H4": []
     })
     @patch("friday2_preview.analyze_twelvedata_payloads")
     def test_empty_data_is_rejected_before_strategy_analysis(self, analyze, fetch, load):
