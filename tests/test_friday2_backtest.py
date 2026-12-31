@@ -57,6 +57,14 @@ class WalkForwardTests(unittest.TestCase):
                         risk_points=10, cost_points=0.1,
                     )
 
+    def test_cost_model_does_not_charge_open_trade_before_exit(self):
+        original = {"status": "OPEN", "realized_r": 0.75,
+                    "tp1_taken": True, "remaining_fraction": 0.5}
+        result = backtest._apply_cost_model(
+            original, risk_points=10, cost_points=0.5
+        )
+        self.assertEqual(result, original)
+
     def test_cost_model_preserves_zero_cost_result(self):
         original = {"status": "TP2", "realized_r": 1.75}
         result = backtest._apply_cost_model(original, risk_points=10, cost_points=0)
