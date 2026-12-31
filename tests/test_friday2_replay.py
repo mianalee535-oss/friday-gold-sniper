@@ -1,5 +1,6 @@
 """Tests for as-of closed-candle slicing and coverage diagnostics."""
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
@@ -121,6 +122,18 @@ class AsOfReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "return a dict"):
             replay_decision_timeline({"M5": candles(start, 1, 5)},
                                      lambda _now, _data: None)
+
+
+    def test_timeline_validates_each_timeframe_once_for_all_decisions(self):
+        import friday2_replay as replay
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {"M5": candles(start, 10, 5), "M15": candles(start, 4, 15)}
+        with patch.object(replay, "_validated_times", wraps=replay._validated_times) as validator:
+            out = replay.replay_decision_timeline(
+                data, lambda _now, _data: {"status": "WAIT"}
+            )
+        self.assertEqual(len(out), 10)
+        self.assertEqual(validator.call_count, 2)
 
 
 if __name__ == "__main__":
