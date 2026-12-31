@@ -404,7 +404,11 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
     tolerance = max(float(atr_value) * 0.15, 0.01)
     latest_index = len(candles) - 1
     found = []
-    for i in range(5, latest_index):
+    # A retest on the latest candle can only originate within the configured
+    # retest window. Earlier breakout indices cannot qualify, so skip them.
+    # This preserves the rule while avoiding a quadratic historical scan.
+    first_possible_breakout = max(5, latest_index - retest_window)
+    for i in range(first_possible_breakout, latest_index):
         breakout = candles[i]
         breakout_range = breakout.high - breakout.low
         if breakout_range <= 0:
