@@ -334,7 +334,9 @@ def quarterly_walk_forward_backtest(candles_by_timeframe: dict[str, list[Candle]
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", help="JSON file with M5, M15 and H1 raw candle arrays")
-    parser.add_argument("--lookahead-m5", type=int, default=48)\n    parser.add_argument("--quarterly-report", help="Optional JSON path for fixed-parameter quarterly holdout diagnostics")\n    parser.add_argument("--fold-year", type=int, default=2026)
+    parser.add_argument("--lookahead-m5", type=int, default=48)
+    parser.add_argument("--quarterly-report", help="Optional JSON path for fixed-parameter quarterly holdout diagnostics")
+    parser.add_argument("--fold-year", type=int, default=2026)
     parser.add_argument("--warmup-m5", type=int, default=120)
     parser.add_argument(
         "--cost-points", type=float, default=0.0,
