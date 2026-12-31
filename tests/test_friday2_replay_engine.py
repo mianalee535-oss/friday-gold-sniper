@@ -9,13 +9,14 @@ from friday2_replay_engine import evaluate_integrated_decision
 
 class IntegratedReplayEngineTests(unittest.TestCase):
     def setUp(self):
-        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        self.now = start + timedelta(hours=30)
+        self.now = datetime(2026, 1, 3, 12, 0, tzinfo=timezone.utc)
         self.rows = {
-            "M5": self._candles(start, 30, 5),
-            "M15": self._candles(start, 30, 15),
-            "H1": self._candles(start, 30, 60),
-            "H4": self._candles(start, 22, 240),
+            tf: self._candles(self.now - timedelta(minutes=count * interval),
+                              count, interval)
+            for tf, count, interval in (
+                ("M5", 30, 5), ("M15", 30, 15),
+                ("H1", 30, 60), ("H4", 22, 240),
+            )
         }
 
     @staticmethod
@@ -44,13 +45,14 @@ class IntegratedReplayEngineTests(unittest.TestCase):
                 {"session_status": "OPEN", "news_status": "CLEAR",
                  "news_checked_at": self.now.isoformat()},
             )
+        expected = {k: self.rows[k] for k in ("M5", "M15", "H1")}
         for mocked in (base, a, b, c):
-            self.assertEqual(mocked.call_args.args[0], {k: self.rows[k] for k in ("M5", "M15", "H1")})
+            self.assertEqual(mocked.call_args.args[0], expected)
         self.assertEqual(out["engine_execution"]["baseline"], "RAN")
         self.assertEqual(out["engine_execution"]["plan_a"], "RAN")
         self.assertEqual(out["engine_execution"]["plan_b"], "RAN")
         self.assertEqual(out["engine_execution"]["plan_c"], "RAN")
-        self.assertFalse(out["eligible"] is True)  # multiple? no; fixture's arbitration and gates decide
+        self.assertTrue(out["eligible"])
 
     def test_missing_historical_session_context_fails_closed(self):
         with patch("friday2_replay_engine.analyze_xauusd_setup", return_value={"status": "WAIT"}), \
