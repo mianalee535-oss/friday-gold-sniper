@@ -85,7 +85,7 @@ class PlanPerformanceReplayTests(unittest.TestCase):
 
         for plan in "ABC":
             self.assertEqual(report["summaries"][plan]["closed_trade_count"], 0)
-            self.assertEqual(report["summaries"][plan]["unavailable_path_count"], 1)
+            self.assertEqual(report["summaries"][plan]["open_horizon_count"], 1)
 
     def test_missing_future_m5_bar_is_unavailable_not_a_closed_trade(self):
         data = {
