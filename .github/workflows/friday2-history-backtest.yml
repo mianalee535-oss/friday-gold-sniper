@@ -132,8 +132,7 @@ jobs:
           parsed, provenance = parse_replay_dataset(archive)
           print(json.dumps({
               "requested_from": str(start), "requested_to_exclusive": str(end),
-              "first_m5": candles[0]["datetime"], "last_m5": candles[-1]["datetime"],
-              "months_covered": sorted(actual), "m5_count": len(candles),
+              "timeframe_coverage": timeframe_coverage,
               "replay_provenance": provenance["provenance"],
               "coverage": provenance["coverage"],
               "session_interpretation": provenance["session_interpretation"],
