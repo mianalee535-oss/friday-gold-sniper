@@ -43,6 +43,16 @@ class WalkForwardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             backtest.walk_forward_backtest({"M5": [], "M15": []})
 
+    def test_walk_forward_rejects_unordered_candles(self):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        data = {
+            "M5": list(reversed(series(start, 24, 5))),
+            "M15": series(start - timedelta(hours=7), 40, 15),
+            "H1": series(start - timedelta(hours=22), 30, 60),
+        }
+        with self.assertRaisesRegex(ValueError, "M5 candles must be strictly chronological"):
+            backtest.walk_forward_backtest(data, warmup_m5=21, lookahead_m5=2)
+
     def test_dataset_rejects_naive_timestamps(self):
         raw = {tf: [{"datetime": "2026-01-01T00:00:00",
                      "open": "2000", "high": "2001",
