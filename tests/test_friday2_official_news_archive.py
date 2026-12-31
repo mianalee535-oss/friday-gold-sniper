@@ -69,9 +69,9 @@ class OfficialNewsArchiveTests(unittest.TestCase):
                         b'<td class="release-title">U.S. International Trade</td></tr></html>')
                 return FakeResponse(body, "text/html", request.full_url)
             if host == "www.census.gov":
-                body = (b'<tr><td><a>Construction Spending</a></td>'
+                body = (b'<html><table><tr><td><a>Construction Spending</a></td>'
                         b'<td sorttable_customkey="202701041000">January 4, 2027</td>'
-                        b'<td>10:00 AM</td><td>November 2026</td></tr>')
+                        b'<td>10:00 AM</td><td>November 2026</td></tr></table></html>')
                 return FakeResponse(body, "text/html", request.full_url)
             kind = "pdf" if host == "www.whitehouse.gov" else "html"
             body = b"%PDF-1.7 fake" if kind == "pdf" else b"<!doctype html><html><title>Schedule</title></html>"
