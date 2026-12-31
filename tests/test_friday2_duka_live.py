@@ -35,7 +35,9 @@ class DukascopyLiveTests(unittest.TestCase):
 
     def test_propagates_download_failure(self):
         runner = Mock(side_effect=subprocess.CalledProcessError(1, ["npx"]))
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaisesRegex(
+            RuntimeError, "Dukascopy Node client failed \(exit 1\)"
+        ):
             fetch_dukascopy_payloads(
                 datetime(2027, 1, 1, tzinfo=timezone.utc), runner=runner
             )
