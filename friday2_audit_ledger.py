@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -140,8 +140,13 @@ def _missed_move_audit(previous_record: dict[str, Any] | None,
         interval_rows = []
         for row in recent:
             stamp = datetime.fromisoformat(str(row["time"]).replace("Z", "+00:00"))
-            if stamp.tzinfo is not None and start < stamp <= end:
-                interval_rows.append(row)
+            if stamp.tzinfo is not None:
+                # Candle timestamps are interval starts. A bar that was still
+                # forming at the previous scan belongs to the next audit once
+                # its five-minute close occurs after that scan.
+                candle_close = stamp + timedelta(minutes=5)
+                if start < candle_close <= end:
+                    interval_rows.append(row)
         highs = [float(row["high"]) for row in interval_rows]
         lows = [float(row["low"]) for row in interval_rows]
         if not interval_rows or not highs or not lows:
