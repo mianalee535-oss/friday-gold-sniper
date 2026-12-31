@@ -124,7 +124,7 @@ jobs:
 
       - name: Run walk-forward baseline backtest
         run: |
-          python friday2_backtest.py historical_xauusd.json --cost-points "$COST_POINTS" > backtest-report.json
+          python friday2_backtest.py historical_xauusd.json --cost-points "$COST_POINTS" --quarterly-report quarterly-stress-report.json --fold-year 2026 > backtest-report.json
           python - <<'PY'
           import json
           report = json.load(open("backtest-report.json", encoding="utf-8"))
@@ -142,6 +142,6 @@ jobs:
           path: |
             historical_xauusd.json
             replay_xauusd.json
-            backtest-report.json
+            backtest-report.json\n            quarterly-stress-report.json
           if-no-files-found: error
           retention-days: 14
