@@ -60,8 +60,11 @@ _CENSUS_EASTERN_ATTESTATIONS = {
 }
 
 
-def _census_timezone_attestation(title: str, local_dt: datetime) -> dict | None:
-    """Attest Eastern time only for exact Census release families covered by official schedules."""
+def _census_timezone_attestation(title: str, local_dt: datetime,
+                                 source_url: str) -> dict | None:
+    """Attest Eastern time only for exact Census release families and source URL."""
+    if source_url != "https://www.census.gov/economic-indicators/calendar-listview.html":
+        return None
     rule = _CENSUS_EASTERN_ATTESTATIONS.get(title)
     if rule is None:
         return None
@@ -167,7 +170,7 @@ def parse_census_schedule(raw: bytes, source_url: str) -> list[dict]:
             if parsed_display.strftime("%H:%M") != local_dt.strftime("%H:%M"):
                 raise ScheduleUnavailable("Census display time conflicts with sort key")
         period = _clean(cells[3][1]) if len(cells) > 3 else None
-        timezone_attestation = _census_timezone_attestation(title, local_dt)
+        timezone_attestation = _census_timezone_attestation(title, local_dt, source_url)
         events.append({
             "source_id": "census_schedule_2027",
             "source_url": source_url,
