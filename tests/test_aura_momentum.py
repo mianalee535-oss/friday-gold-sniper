@@ -59,9 +59,9 @@ class AURAMomentumTests(unittest.TestCase):
         bars = make_bars()
         bars[-1].update(open=100.0, high=104.0, low=99.8, close=103.8)
         result = detect_momentum_expansion(bars)
-        later = make_bars(32)[-1]
-        self.assertEqual(result, detect_momentum_expansion(bars + [later]) if False else result)
-        # The current decision is made from the exact prefix ending at its own close.
+        extended = bars + [dict(make_bars(32)[-1], high=999.0, low=1.0, close=500.0)]
+        # Replaying the same historical prefix is invariant to later observations.
+        self.assertEqual(result, detect_momentum_expansion(extended[:len(bars)]))
         self.assertEqual(result.event.direction, "BULLISH")
 
 
