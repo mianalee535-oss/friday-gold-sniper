@@ -2,7 +2,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 from friday2_core import Candle
-from friday2_market_radar import map_confirmed_swing_levels, scan_market_events
+from friday2_market_radar import map_confirmed_swing_levels, scan_market_events, scan_market_events_with_mapped_levels
 
 def candles(rows):
     start = datetime(2027, 1, 1, tzinfo=timezone.utc)
@@ -43,6 +43,24 @@ class MarketRadarTests(unittest.TestCase):
                 (102,103,100,101), (101,102,99,100)]
         out = map_confirmed_swing_levels(candles(rows))
         self.assertTrue(out["research_only"])
+        self.assertFalse(out["actionable"])
+
+    def test_integrated_scan_maps_levels_and_scans_same_snapshot(self):
+        rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
+                (102,103,100,101), (101,102,99,100)]
+        out = scan_market_events_with_mapped_levels(candles(rows))
+        self.assertEqual(out["level_mapping"]["status"], "MAPPED")
+        self.assertEqual(out["valid_level_count"], 1)
+        self.assertEqual(out["as_of"], candles(rows)[-1].time)
+        self.assertTrue(out["research_only"])
+        self.assertFalse(out["actionable"])
+
+    def test_integrated_scan_fails_closed_without_confirmation_history(self):
+        rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
+                (102,103,100,101)]
+        out = scan_market_events_with_mapped_levels(candles(rows))
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertEqual(out["events"], [])
         self.assertFalse(out["actionable"])
 
     def test_proximity_event_near_mapped_level(self):
