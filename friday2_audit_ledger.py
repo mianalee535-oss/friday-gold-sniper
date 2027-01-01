@@ -232,6 +232,7 @@ def append_scan_record(
     target.parent.mkdir(parents=True, exist_ok=True)
     previous_hash = None
     latest_previous = None
+    seen_hashed_record = False
     if target.exists():
         try:
             lines = target.read_text(encoding="utf-8").splitlines()
@@ -248,12 +249,16 @@ def append_scan_record(
             if not isinstance(previous, dict) or previous.get("schema_version") != SCHEMA_VERSION:
                 raise ValueError("Research ledger contains an unsupported record")
             stored_hash = previous.get("record_hash")
-            if stored_hash is not None:
+            if stored_hash is None:
+                if seen_hashed_record:
+                    raise ValueError("Research ledger record integrity check failed: unhashed record after hash chain began")
+            else:
                 if (not isinstance(stored_hash, str)
                         or stored_hash != _record_digest(previous)
-                        or ("previous_record_hash" in previous
-                            and previous.get("previous_record_hash") != previous_hash)):
+                        or "previous_record_hash" not in previous
+                        or previous.get("previous_record_hash") != previous_hash):
                     raise ValueError("Research ledger record integrity check failed")
+                seen_hashed_record = True
                 previous_hash = stored_hash
             latest_previous = previous
             if previous.get("scan_id") == record["scan_id"]:
