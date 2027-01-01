@@ -8,16 +8,16 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T18:31:14.484498+04:00",
+    "updated_at": "2027-01-01T18:46:18.556048+04:00",
     "direction": "NO TRADE",
-    "reason": "Plan A SELL (aggressive): deewar: entry se 0.90 pts par deewar 3575.85 hai, TP1 us ke paar hai; A_KILL_SAKHT kill 6 hadd 2 se zyada; Plan A SELL (confirmed): stale/chase: entry level 3577.95 se 1.98 pts door hai (1.2ATR se zyada); A_KILL_SAKHT kill 6 hadd 2 se zyada; Plan C: Asia session (8:00-12:00) ke bahar",
+    "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
     "atr": 1.05,
     "structure": {
       "labels": [
-        "LH",
-        "LL"
+        "HH",
+        "HL"
       ],
-      "trend": "DOWN",
+      "trend": "UP",
       "bos_up": false,
       "bos_dn": false,
       "choch_up": false,
@@ -26,7 +26,7 @@
     "plans": {
       "A": {
         "direction": "NO TRADE",
-        "block": "Plan A SELL (aggressive): deewar: entry se 0.90 pts par deewar 3575.85 hai, TP1 us ke paar hai; A_KILL_SAKHT kill 6 hadd 2 se zyada; Plan A SELL (confirmed): stale/chase: entry level 3577.95 se 1.98 pts door hai (1.2ATR se zyada); A_KILL_SAKHT kill 6 hadd 2 se zyada"
+        "block": null
       },
       "B": {
         "direction": "NO TRADE",
@@ -201,22 +201,22 @@
       }
     ],
     "candle_simt": {
-      "simt": "SELL",
-      "wajah": "HTF bear 1/3, structure DOWN",
-      "ghalat_hadd": 3577.95,
-      "ghalat_shart": "3577.95 ke upar strong band close"
+      "simt": "BUY",
+      "wajah": "HTF bull 2/3, structure UP",
+      "ghalat_hadd": 3574.77,
+      "ghalat_shart": "3574.77 ke neeche strong band close"
     },
     "pre_move": {
-      "judgement": "SELL",
+      "judgement": "BUY",
       "chances": {
-        "upar": 11,
-        "neeche": 19,
+        "upar": 22,
+        "neeche": 8,
         "still": 70
       },
       "is_compression": true,
       "liquidity_upar": 3576.44,
       "liquidity_neeche": 3575.73,
-      "ghalat_hadd": 3576.44,
+      "ghalat_hadd": 3575.73,
       "wyckoff_state": null,
       "warning": null,
       "va_position": "above_vah",
@@ -231,7 +231,7 @@
       "day_low": 3569.96,
       "captured_pips": null,
       "signal_direction": "NO TRADE",
-      "miss_wajah": "Plan A SELL (aggressive): deewar: entry se 0.90 pts par deewar 3575.85 hai, TP1 us ke paar hai; A_KILL_SAKHT kill 6 hadd 2 se zyada; Plan A SELL (confirmed): stale/chase: entry level 3577.95 se 1.98 pts door hai (1.2ATR se zyada); A_KILL_SAKHT kill 6 hadd 2 se zyada; Plan C: Asia session (8:00-12:00) ke bahar"
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
     },
     "pdh": 3593.63208,
     "pdl": 3509.26446,
@@ -791,6 +791,16 @@
       "captured_pips": null,
       "signal_direction": "NO TRADE",
       "miss_wajah": "Plan A SELL (aggressive): deewar: entry se 0.90 pts par deewar 3575.85 hai, TP1 us ke paar hai; A_KILL_SAKHT kill 6 hadd 2 se zyada; Plan A SELL (confirmed): stale/chase: entry level 3577.95 se 1.98 pts door hai (1.2ATR se zyada); A_KILL_SAKHT kill 6 hadd 2 se zyada; Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T18:46:18.556048+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
     }
   ]
 }
