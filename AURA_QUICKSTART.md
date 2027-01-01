@@ -90,3 +90,15 @@ python aura_cli.py \
 The Dukascopy importer converts Unix-millisecond UTC candle-open timestamps
 into explicit open/close times and preserves the selected BID/ASK side. It
 rejects a volume column unless a provenance label is explicitly supplied.
+
+
+## Finite batch evaluation (Python API)
+
+The caller may prepare a list of research-cycle mappings and pass it to
+`aura_scanner.scan_research_batch(cycles, ledger_path=...)`. Each mapping
+must include the same inputs accepted by `evaluate_research_cycle`:
+findings, validated market/session/news reports, instrument, timezone-aware
+occurred_at, detector_versions, and market_snapshot. This is a finite
+caller-driven batch only; no background scheduler or live data connection is
+provided. Duplicate instrument/timestamp identities are refused. All outputs
+remain research-only and non-actionable.
