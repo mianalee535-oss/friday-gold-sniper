@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
 from aura_gate_adapter import assemble_gate_statuses
+from aura_ledger import canonical_event_id
 from aura_reasoning import AURAVerdict, reason_over_market
 from aura_research_recorder import record_research_verdict
 
@@ -45,7 +46,7 @@ def evaluate_research_cycle(*, findings: Iterable,
         return AURAPipelineReport(
             verdict, tuple(sorted(gates.items())), "NOT_CONFIGURED")
     recorded = record_research_verdict(
-        ledger_path, verdict, event_id=f"{instrument}:{occurred_at}",
+        ledger_path, verdict, event_id=canonical_event_id(instrument, occurred_at),
         occurred_at=occurred_at, instrument=instrument,
         detector_versions=detector_versions, market_snapshot=market_snapshot)
     return AURAPipelineReport(
