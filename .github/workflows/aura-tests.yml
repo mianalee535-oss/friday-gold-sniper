@@ -6,6 +6,7 @@ on:
     paths:
       - "aura_*.py"
       - "tests/test_aura_*.py"
+      - "tests/test_aura_dashboard.cjs"
       - "aura-dashboard/**"
       - ".github/workflows/aura-tests.yml"
   pull_request:
