@@ -6,9 +6,9 @@ from friday2_core import Candle
 from friday2_pre_move_replay import replay_pre_move_intelligence
 
 
-def candles(rows):
-    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
-    return [Candle((start + timedelta(minutes=5*i)).isoformat(), *row)
+def candles(rows, start=None, step_minutes=5):
+    start = start or datetime(2026, 12, 1, tzinfo=timezone.utc)
+    return [Candle((start + timedelta(minutes=step_minutes*i)).isoformat(), *row)
             for i, row in enumerate(rows)]
 
 
@@ -17,7 +17,6 @@ class PreMoveReplayTests(unittest.TestCase):
         rows = []
         price = 2000.0
         for i in range(n):
-            # Repeating deterministic oscillation with a small drift.
             drift = 0.08 if i % 30 < 18 else -0.05
             op = price
             close = op + drift
@@ -37,7 +36,6 @@ class PreMoveReplayTests(unittest.TestCase):
     def test_future_mutation_cannot_change_decision_features(self):
         original = self.series(90)
         changed = list(original)
-        # Change only candles after the first decision snapshot.
         for i in range(37, 90):
             op = changed[i][0]
             changed[i] = (op, op + 8, op - 0.1, op + 7)
@@ -75,6 +73,29 @@ class PreMoveReplayTests(unittest.TestCase):
         self.assertIn("overlapping horizons", out["summary"]["interpretation"])
         self.assertNotIn("expectancy", out["summary"])
         self.assertNotIn("win_rate", out["summary"])
+
+    def test_monthly_summaries_are_separate_by_decision_month(self):
+        rows = candles(self.series(90),
+                       start=datetime(2026, 1, 31, 18, 0, tzinfo=timezone.utc),
+                       step_minutes=15)
+        out = replay_pre_move_intelligence(rows, horizon=4)
+        self.assertEqual(set(out["monthly"]), {"2026-01", "2026-02"})
+        self.assertEqual(sum(x["decision_count"] for x in out["monthly"].values()),
+                         out["decision_count"])
+        self.assertTrue(all(x["grouping"].startswith("decision_month")
+                            for x in out["monthly"].values()))
+
+    def test_rejects_non_chronological_candles(self):
+        rows = candles(self.series(60))
+        rows[40], rows[41] = rows[41], rows[40]
+        with self.assertRaises(ValueError):
+            replay_pre_move_intelligence(rows, horizon=8)
+
+    def test_m15_spacing_is_supported_without_m5_assumption(self):
+        rows = candles(self.series(60), step_minutes=15)
+        out = replay_pre_move_intelligence(rows, horizon=8)
+        self.assertEqual(out["status"], "MEASURED")
+        self.assertTrue(out["timeframe_agnostic"])
 
 
 if __name__ == "__main__":
