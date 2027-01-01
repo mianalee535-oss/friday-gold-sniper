@@ -149,8 +149,13 @@ def apply_swing_level_lifecycle(candles, levels, confirmation_closes=1):
         price, kind, formed_at = raw.get("price"), raw.get("kind"), raw.get("formed_at")
         if kind not in ("BUY_SIDE", "SELL_SIDE") or not _finite_positive_number(price):
             return {**unavailable, "reason": "Invalid level kind or price"}
-        if not raw.get("source") or not raw.get("provenance") or not formed_at:
-            return {**unavailable, "reason": "Level provenance is incomplete"}
+        source, provenance = raw.get("source"), raw.get("provenance")
+        if (not isinstance(source, str) or not source.strip()
+                or not isinstance(provenance, str) or not provenance.strip()
+                or not formed_at):
+            return {**unavailable, "reason": "Level provenance is incomplete or invalid"}
+        if "active" in raw and not isinstance(raw["active"], bool):
+            return {**unavailable, "reason": "Level active flag must be boolean"}
         try:
             formed_stamp = _stamp(formed_at)
         except (TypeError, ValueError, OverflowError):
