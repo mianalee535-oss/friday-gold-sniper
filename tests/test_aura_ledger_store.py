@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from aura_ledger_store import append_ledger_file, append_ledger_batch, load_ledger_file
 
@@ -30,6 +31,16 @@ class AURALedgerStoreTests(unittest.TestCase):
         self.assertEqual(result.state, "VERIFIED")
         self.assertTrue(self.path.is_file())
         self.assertEqual(load_ledger_file(self.path).entries, result.entries)
+        self.assertIsInstance(result.durable, bool)
+
+    def test_directory_fsync_failure_downgrades_durability_not_integrity(self):
+        with patch("aura_ledger_store.os.fsync",
+                   side_effect=[None, OSError("directory sync unavailable")]):
+            result = self.append()
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertFalse(result.durable)
+        self.assertTrue(result.issues)
+        self.assertEqual(load_ledger_file(self.path).state, "VERIFIED")
 
     def test_multiple_appends_form_valid_hash_chain(self):
         self.append("event-1")
@@ -60,17 +71,17 @@ class AURALedgerStoreTests(unittest.TestCase):
 
     def test_malformed_json_fails_closed(self):
         self.path.parent.mkdir(parents=True)
-        self.path.write_text("{broken}\n", encoding="utf-8")
+        self.path.write_text("{broken}\\n", encoding="utf-8")
         self.assertEqual(load_ledger_file(self.path).state, "UNAVAILABLE")
 
     def test_blank_line_fails_closed(self):
         self.path.parent.mkdir(parents=True)
-        self.path.write_text("\n", encoding="utf-8")
+        self.path.write_text("\\n", encoding="utf-8")
         self.assertEqual(load_ledger_file(self.path).state, "UNAVAILABLE")
 
     def test_non_object_json_fails_closed(self):
         self.path.parent.mkdir(parents=True)
-        self.path.write_text(json.dumps(["not", "a", "record"]) + "\n", encoding="utf-8")
+        self.path.write_text(json.dumps(["not", "a", "record"]) + "\\n", encoding="utf-8")
         self.assertEqual(load_ledger_file(self.path).state, "UNAVAILABLE")
 
     def test_naive_timestamp_is_refused(self):
@@ -83,7 +94,7 @@ class AURALedgerStoreTests(unittest.TestCase):
         self.append()
         records = [json.loads(x) for x in self.path.read_text().splitlines()]
         records[0]["snapshot"]["source"] = "tampered"
-        self.path.write_text(json.dumps(records[0]) + "\n", encoding="utf-8")
+        self.path.write_text(json.dumps(records[0]) + "\\n", encoding="utf-8")
         result = append_ledger_file(
             self.path, event_id="event-2", occurred_at="2027-01-01T10:15:00Z",
             instrument="XAUUSD", state="NO_TRADE", snapshot={})
