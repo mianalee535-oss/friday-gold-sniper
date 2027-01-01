@@ -8,6 +8,7 @@ All thresholds are provisional research parameters, not attested strategy rules.
 from __future__ import annotations
 
 import hashlib
+from math import isfinite
 from datetime import datetime, timezone
 
 from friday2_core import (Candle, atr, equal_levels, swing_points,
@@ -230,8 +231,21 @@ def _make_candidate(level: dict, direction: str, model: str, setup: str,
 def evaluate_jaal_entries(candles_by_timeframe: dict, jaal_map: dict) -> dict:
     """Evaluate two-sided sweep/flip scenarios and both entry models causally."""
     m5 = candles_by_timeframe.get("M5", []) if isinstance(candles_by_timeframe, dict) else []
-    if not _valid(m5) or not isinstance(jaal_map, dict) or not jaal_map.get("levels"):
+    if not _valid(m5) or not isinstance(jaal_map, dict):
         return {"status": "WAIT", "candidates": [], "reason": "Valid mapped levels and closed M5 candles required"}
+    levels = jaal_map.get("levels")
+    if not isinstance(levels, list) or not levels:
+        return {"status": "WAIT", "candidates": [], "reason": "Valid mapped levels and closed M5 candles required"}
+    for level in levels:
+        if (not isinstance(level, dict)
+                or level.get("kind") not in {"BUY_SIDE", "SELL_SIDE"}
+                or not isinstance(level.get("level_id"), str) or not level["level_id"].strip()
+                or not isinstance(level.get("source"), str) or not level["source"].strip()
+                or isinstance(level.get("price"), bool)
+                or not isinstance(level.get("price"), (int, float))
+                or not isfinite(level["price"]) or level["price"] <= 0):
+            return {"status": "WAIT", "candidates": [],
+                    "reason": "Mapped liquidity levels failed schema/price validation"}
     if len(m5) < 16:
         return {"status": "WAIT", "candidates": [], "reason": "At least 16 closed M5 candles required"}
     previous, current = m5[-2], m5[-1]
@@ -245,14 +259,14 @@ def evaluate_jaal_entries(candles_by_timeframe: dict, jaal_map: dict) -> dict:
     tolerance = max(volatility * LEVEL_TOLERANCE_ATR_MULTIPLIER, 0.01)
     candidates = []
 
-    for level in jaal_map["levels"]:
+    for level in levels:
         price = level["price"]
         if level["kind"] == "BUY_SIDE":
             # Buy-side sweep: rejection below liquidity -> SELL reversal.
             if displacement and bearish and current.high > price and current.close < price:
                 candidates.append(_make_candidate(level, "SELL", "AGGRESSIVE", "SWEEP_REVERSAL",
                                                   (current.open + current.close) / 2,
-                                                  current.high + STOP_BUFFER, current.time, jaal_map["levels"]))
+                                                  current.high + STOP_BUFFER, current.time, levels))
             if (bearish and previous.high > price and previous.close < price
                     and current.high <= price + tolerance and current.close < price):
                 candidates.append(_make_candidate(level, "SELL", "CONFIRMED", "SWEEP_REVERSAL",
