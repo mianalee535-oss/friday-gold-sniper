@@ -195,6 +195,18 @@ class PlanATests(unittest.TestCase):
         self.assertEqual(result["status"], "CANDIDATE", result)
         self.assertEqual(result["direction"], "SELL")
 
+    def test_non_finite_min_body_atr_fails_closed(self):
+        candles = [
+            Candle(self.stamp(0), 100, 101, 99, 100),
+            Candle(self.stamp(1), 100, 101, 99, 100),
+            Candle(self.stamp(2), 100, 100.5, 98.5, 99.5),
+            Candle(self.stamp(3), 99.5, 102, 99.4, 101.8),
+        ]
+        result = detect_plan_a(
+            candles, 1.0, [{"kind": "SELL_SIDE", "price": 99}],
+            min_body_atr=float("nan"))
+        self.assertEqual(result["status"], "WAIT")
+
     def test_weak_body_rejected_even_when_sweep_exists(self):
         candles = [
             Candle(self.stamp(0), 100, 101, 99, 100),
