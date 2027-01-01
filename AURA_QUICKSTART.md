@@ -102,3 +102,13 @@ occurred_at, detector_versions, and market_snapshot. This is a finite
 caller-driven batch only; no background scheduler or live data connection is
 provided. Duplicate instrument/timestamp identities are refused. All outputs
 remain research-only and non-actionable.
+
+
+### Optional archive gap guard
+
+For instruments where the expected candle schedule is known, the replay CLI
+accepts `--max-gap-seconds` to reject inter-candle gaps above a strict
+threshold, for example `--max-gap-seconds 900` for a continuously traded
+15-minute archive. Leave it unset where legitimate session, weekend or
+holiday closures have not been modelled. A single universal threshold is not
+safe across all instruments and trading calendars.
