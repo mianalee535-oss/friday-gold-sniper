@@ -125,9 +125,8 @@ function validateApiStatus(payload) {
 async function loadApiStatus() {
   const target=byId("api-status"); if(!target)return;
   try {
-    const request=globalThis["fetch"];
-    if(typeof request!=="function")throw new Error("Fetch unavailable");
-    const response=await request("./api/v1/status",{method:"GET",cache:"no-store",credentials:"same-origin"});
+    if(typeof fetch!=="function")throw new Error("Fetch unavailable");
+    const response=await fetch("./api/v1/status",{method:"GET",cache:"no-store",credentials:"same-origin"});
     if(!response||!response.ok)throw new Error("API unavailable");
     validateApiStatus(await response.json());
     target.textContent="Local API connected · RESEARCH_ONLY · all four critical gates UNAVAILABLE · actionable disabled.";
