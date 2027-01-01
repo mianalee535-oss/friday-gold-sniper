@@ -1,0 +1,31 @@
+name: AURA Research Tests
+
+on:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - "aura_*.py"
+      - "tests/test_aura_*.py"
+      - ".github/workflows/aura-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "aura_*.py"
+      - "tests/test_aura_*.py"
+      - ".github/workflows/aura-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  aura-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run AURA unit tests
+        run: python -m unittest discover -s tests -p "test_aura_*.py" -v
