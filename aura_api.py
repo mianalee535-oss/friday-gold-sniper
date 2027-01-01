@@ -7,6 +7,7 @@ signals. It binds to loopback only and serves a small static-file allowlist.
 from __future__ import annotations
 
 import json
+import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,12 @@ def status_payload() -> dict[str, Any]:
             "notifications": False,
         },
     }
+
+
+class IPv6ThreadingHTTPServer(ThreadingHTTPServer):
+    """Threading server bound specifically to IPv6 loopback."""
+
+    address_family = socket.AF_INET6
 
 
 class AURARequestHandler(BaseHTTPRequestHandler):
@@ -106,7 +113,8 @@ def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPSer
         raise ValueError("AURA API may only bind to loopback; remote binding is disabled")
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("port must be an integer between 0 and 65535")
-    return ThreadingHTTPServer((host, port), AURARequestHandler)
+    server_class = IPv6ThreadingHTTPServer if host == "::1" else ThreadingHTTPServer
+    return server_class((host, port), AURARequestHandler)
 
 
 def main() -> None:
