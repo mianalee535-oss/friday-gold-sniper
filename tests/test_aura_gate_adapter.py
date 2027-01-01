@@ -2,7 +2,9 @@
 import unittest
 from types import SimpleNamespace
 
-from aura_gate_adapter import assemble_gate_statuses\nfrom aura_session import verify_session_schedule\nfrom aura_news import verify_news_risk
+from aura_gate_adapter import assemble_gate_statuses
+from aura_session import verify_session_schedule
+from aura_news import verify_news_risk
 
 
 class AURAGateAdapterTests(unittest.TestCase):
