@@ -96,8 +96,18 @@ def parse_closed_candles(raw: list[dict], now: datetime, interval_minutes: int) 
     parsed.sort(key=lambda c: c.time)
     # Remove duplicate timestamps deterministically.
     unique = {}
+    conflicting = set()
     for candle in parsed:
-        unique[candle.time] = candle
+        previous = unique.get(candle.time)
+        if previous is None:
+            unique[candle.time] = candle
+        elif previous != candle:
+            conflicting.add(candle.time)
+    # Identical provider duplicates collapse to one row. Conflicting payloads
+    # for the same instant are ambiguous and are excluded rather than silently
+    # selecting whichever duplicate happened to arrive last.
+    for stamp in conflicting:
+        unique.pop(stamp, None)
     return list(unique.values())
 
 
