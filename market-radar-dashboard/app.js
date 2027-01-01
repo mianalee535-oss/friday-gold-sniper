@@ -1,6 +1,8 @@
 "use strict";
 // Local-only evidence viewer. It never creates quotes, signals or predictions.
-document.documentElement.dataset.radarMode = "research-only";
+if (typeof document !== "undefined") {
+  document.documentElement.dataset.radarMode = "research-only";
+}
 
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const OUTCOMES = new Set(["HIT_TARGET", "HIT_STOP", "EXPIRED", "AMBIGUOUS", "INCOMPLETE"]);
