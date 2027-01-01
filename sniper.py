@@ -1075,6 +1075,89 @@ def candle_simt(ctx, cs):
             "ghalat_shart": f"{hadd:.2f} ke upar strong band close"}
 
 
+def compression_reading(ctx, cs):
+    """Still/compression market ki reading (Ali bhai hukum 2027-01-01):
+    market still ho tab bhi faisla — compression pehchano, liquidity
+    dono taraf naapo, breakout dono rukh jaal pehle tay, simt
+    judgement chances ke saath. Chances hisaab se hain, daawa nahi:
+    December weekday still episodes me simt takreeban coin-flip thi
+    aur aksar move aaya hi nahi (holiday/weekend), is liye still
+    chance bara rakha hai aur simt chance 45 se upar nahi jata."""
+    last = cs[-1]
+    price = last["c"]
+    win16, win32 = cs[-16:], cs[-32:]
+    hi16 = max(c["h"] for c in win16)
+    lo16 = min(c["l"] for c in win16)
+    width16 = hi16 - lo16
+    avg_body = sum(abs(c["c"] - c["o"]) for c in win32) / len(win32)
+    atr_val = max(ctx["atr"], 0.01)
+    # Compression: 16-candle width chhoti ya ATR gir gaya ho
+    is_compression = width16 <= 6.0 or atr_val <= 1.0
+    # Liquidity dono taraf: qareebi level upar / neeche
+    liq = ctx["liquidity"]
+    above = [x for x in (liq.get("eqh"), ctx["supply"], ctx.get("pdh"),
+                         ctx.get("asian_hi")) if x and x > price]
+    below = [x for x in (liq.get("eql"), ctx["demand"], ctx.get("pdl"),
+                         ctx.get("asian_lo")) if x and x < price]
+    liq_up = round(min(above), 2) if above else None
+    liq_dn = round(max(below), 2) if below else None
+    # Simt points: HTF, structure trend, labels LH/HL, position
+    st = ctx["structure"]
+    labels = st.get("labels") or []
+    up_pts = ctx["htf_bull"] + (2 if st["trend"] == "UP" else 0) \
+        + labels.count("HL") + labels.count("HH")
+    dn_pts = ctx["htf_bear"] + (2 if st["trend"] == "DOWN" else 0) \
+        + labels.count("LH") + labels.count("LL")
+    span = max(ctx["supply"] - ctx["demand"], 0.01)
+    pos = (price - ctx["demand"]) / span
+    if pos < 0.35:
+        up_pts += 1  # demand ke paas, neeche jagah kam
+    elif pos > 0.65:
+        dn_pts += 1  # supply ke paas, upar jagah kam
+    # Still chance: width jitni chhoti, still utna zyada (35-65)
+    still = int(min(65, max(35, 65 - width16 * 4))) if is_compression else 15
+    rest = 100 - still
+    tot = max(up_pts + dn_pts, 1)
+    # Simt split naram rakho: December still episodes me simt
+    # coin-flip ke qareeb thi, points sirf halka jhukao den
+    share = 0.5 + 0.3 * (up_pts - dn_pts) / tot
+    up_ch = int(round(rest * share))
+    up_ch = min(max(up_ch, 10), 45)
+    dn_ch = rest - up_ch
+    if dn_ch > 45:  # simt chance cap, baqi still me
+        still += dn_ch - 45
+        dn_ch = 45
+    simt = "BUY" if up_ch >= dn_ch else "SELL"
+    risk = round(min(max(atr_val * 0.8, SL_MIN_PTS), SL_MAX_PTS), 2)
+    return {
+        "is_compression": bool(is_compression),
+        "width16_pts": round(width16, 2),
+        "range16": [round(lo16, 2), round(hi16, 2)],
+        "avg_body32": round(avg_body, 3),
+        "atr": round(atr_val, 2),
+        "liquidity_upar": liq_up, "liquidity_neeche": liq_dn,
+        "chances": {"upar": up_ch, "neeche": dn_ch, "still": still},
+        "simt_judgement": simt,
+        "ghalat_hadd": liq_dn if simt == "BUY" else liq_up,
+        "trigger_upar": (f"{liq_up} paar strong body band close + retest "
+                         f"rejection par BUY flip tayyar; sweep + displacement "
+                         f"neeche aaye to SELL reversal"
+                         if liq_up else None),
+        "trigger_neeche": (f"{liq_dn} ke neeche strong body band close + "
+                           f"retest rejection par SELL flip tayyar; sweep + "
+                           f"displacement upar aaye to BUY reversal"
+                           if liq_dn else None),
+        "jaal_upar": ({"entry": liq_up, "sl": round(liq_up - risk, 2),
+                       "tp1": round(liq_up + risk * TP1_R, 2)}
+                      if liq_up else None),
+        "jaal_neeche": ({"entry": liq_dn, "sl": round(liq_dn + risk, 2),
+                         "tp1": round(liq_dn - risk * TP1_R, 2)}
+                        if liq_dn else None),
+        "note": "chances hisaab se, guarantee nahi; trigger se pehle "
+                "chase nahi, dono rukh jaal tayyar",
+    }
+
+
 def kill_check(ctx, trade):
     """Halki kill jaanch: 6 hamlay, har 0-3. Koi 3 ya kul 8+ = KILL
     (signal nahi), 4-7 WAIT (warning record), 0-3 SURVIVED."""
@@ -1189,6 +1272,7 @@ def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
             "htf_bull": ctx["htf_bull"], "htf_bear": ctx["htf_bear"],
             "pdh": ctx.get("pdh"), "pdl": ctx.get("pdl"),
             "jaal_map": jaal_map(ctx), "candle_simt": candle_simt(ctx, cs),
+            "compression": compression_reading(ctx, cs),
             "wait_for_retest": ctx.get("wait_for_retest", []),
             "htf_cache_note": htf_cache_note,
             "m5_trend": (structure(m5)["trend"] if m5 and len(m5) >= 30 else None),
@@ -1424,6 +1508,19 @@ def format_report(result, now, price, news_note):
         f"{result.get('permitted_count', 0)} permitted, "
         f"{len(result.get('arbitrated_out') or [])} arbitrated out",
         f"🧭 Wajah: {result['reason']}",
+    ]
+    comp = result.get("compression") or {}
+    if comp.get("is_compression"):
+        ch = comp.get("chances") or {}
+        lines.append(
+            f"🗜️ Still/compression: range {comp.get('range16')} "
+            f"({comp.get('width16_pts')} pts) | liquidity upar "
+            f"{comp.get('liquidity_upar')} neeche {comp.get('liquidity_neeche')} | "
+            f"chances upar {ch.get('upar')}% neeche {ch.get('neeche')}% "
+            f"still {ch.get('still')}% | simt judgement "
+            f"{comp.get('simt_judgement')}, ghalat hadd {comp.get('ghalat_hadd')} | "
+            f"dono rukh jaal tayyar, trigger se pehle chase nahi")
+    lines += [
         f"⚖️ Verdict: {verdict} | Size: 0.01 lot | Max loss: $15 (5% of $300)",
         f"📰 News: {news_note}",
     ]
