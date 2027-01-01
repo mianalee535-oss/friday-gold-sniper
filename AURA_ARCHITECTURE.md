@@ -67,3 +67,15 @@ aura_reasoning.py is the first independent evidence-arbitration slice. It consum
 
 ## Explicitly not implemented yet
 No live or scheduled market feed, continuous radar-zone monitoring, live news/session providers or external schedule authentication, bid/ask execution model, volume-profile/order-book feed, Wyckoff or auction detector, calibrated probability model, trade-signal delivery, automatic live scanner-to-ledger/replay integration, broker integration, voice assistant, or hosted live dashboard is connected; only an undeployed static interface shell exists. Cloudflare hosting is deferred until a tested dashboard bundle exists.
+
+
+## Bounded batch scanner
+
+`aura_scanner.py` adds a caller-driven finite batch interface over already
+prepared research-cycle inputs. It does not fetch a provider feed, schedule
+itself, or run continuously. It refuses malformed timestamps and duplicate
+cycle identities, checks the existing hash-chained ledger before a batch,
+continues past an individually malformed cycle, and returns per-cycle
+research-only outcomes. A corrupt existing ledger refuses the entire batch.
+Ledger appends are atomic per cycle, not an all-or-nothing transaction across
+the whole batch. No live/actionable state is emitted.
