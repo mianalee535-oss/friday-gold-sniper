@@ -6,7 +6,6 @@ This first slice creates research verdicts only, never broker instructions.
 """
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -41,17 +40,22 @@ def _normalise_finding(item):
     if isinstance(item, Finding):
         raw = item
     elif isinstance(item, dict):
+        evidence = item.get("evidence", ())
+        if not isinstance(evidence, (tuple, list)):
+            return None
         raw = Finding(
             family=item.get("family"),
             direction=item.get("direction"),
             status=item.get("status"),
-            evidence=tuple(item.get("evidence", ())),
+            evidence=tuple(evidence),
             source_id=item.get("source_id"),
         )
     else:
         return None
     if (not isinstance(raw.family, str) or not raw.family.strip()
+            or not isinstance(raw.direction, str)
             or raw.direction not in ALLOWED_DIRECTIONS
+            or not isinstance(raw.status, str)
             or raw.status not in ALLOWED_FINDING_STATUS
             or not isinstance(raw.source_id, str) or not raw.source_id.strip()
             or not isinstance(raw.evidence, tuple)
@@ -76,7 +80,11 @@ def reason_over_market(findings: Iterable, gates: dict,
     if not isinstance(gates, dict):
         return AURAVerdict("UNAVAILABLE", "UNRESOLVED", (), (), (),
                            ("Gate evidence is malformed.",))
-    normalised = [_normalise_finding(x) for x in findings]
+    try:
+        normalised = [_normalise_finding(x) for x in findings]
+    except (TypeError, ValueError, OverflowError):
+        return AURAVerdict("UNAVAILABLE", "UNRESOLVED", (), (), (),
+                           ("Detector findings could not be read safely.",))
     if any(x is None for x in normalised):
         return AURAVerdict("UNAVAILABLE", "UNRESOLVED", (), (), (),
                            ("One or more detector findings are malformed.",))
