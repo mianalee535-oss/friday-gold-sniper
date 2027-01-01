@@ -44,7 +44,7 @@ function renderReplay(report) {
 
 function renderLedger(raw) {
   const target = byId("ledger-result");
-  const lines = raw.split(/\\r?\\n/).filter((line) => line.trim().length > 0);
+  const lines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0);
   if (!lines.length) throw new Error("Ledger file is empty.");
   if (lines.length > 10000) throw new Error("Ledger exceeds the 10,000-record browser display limit.");
   const entries = lines.map((line, index) => {
