@@ -271,38 +271,38 @@ def evaluate_jaal_entries(candles_by_timeframe: dict, jaal_map: dict) -> dict:
                     and current.high <= price + tolerance and current.close < price):
                 candidates.append(_make_candidate(level, "SELL", "CONFIRMED", "SWEEP_REVERSAL",
                                                   current.close, current.high + STOP_BUFFER,
-                                                  current.time, jaal_map["levels"]))
+                                                  current.time, levels))
             # Accepted break above buy-side liquidity -> BUY flip/continuation.
             if displacement and bullish and previous.close <= price and current.close > price:
                 candidates.append(_make_candidate(level, "BUY", "AGGRESSIVE", "BREAK_FLIP",
                                                   (current.open + current.close) / 2,
-                                                  current.low - STOP_BUFFER, current.time, jaal_map["levels"]))
+                                                  current.low - STOP_BUFFER, current.time, levels))
             if (bullish and previous.close > price and current.low <= price + tolerance
                     and current.close > price):
                 candidates.append(_make_candidate(level, "BUY", "CONFIRMED", "BREAK_FLIP",
                                                   current.close, current.low - STOP_BUFFER,
-                                                  current.time, jaal_map["levels"]))
+                                                  current.time, levels))
         elif level["kind"] == "SELL_SIDE":
             # Sell-side sweep: rejection above liquidity -> BUY reversal.
             if displacement and bullish and current.low < price and current.close > price:
                 candidates.append(_make_candidate(level, "BUY", "AGGRESSIVE", "SWEEP_REVERSAL",
                                                   (current.open + current.close) / 2,
-                                                  current.low - STOP_BUFFER, current.time, jaal_map["levels"]))
+                                                  current.low - STOP_BUFFER, current.time, levels))
             if (bullish and previous.low < price and previous.close > price
                     and current.low >= price - tolerance and current.close > price):
                 candidates.append(_make_candidate(level, "BUY", "CONFIRMED", "SWEEP_REVERSAL",
                                                   current.close, current.low - STOP_BUFFER,
-                                                  current.time, jaal_map["levels"]))
+                                                  current.time, levels))
             # Accepted break below sell-side liquidity -> SELL flip/continuation.
             if displacement and bearish and previous.close >= price and current.close < price:
                 candidates.append(_make_candidate(level, "SELL", "AGGRESSIVE", "BREAK_FLIP",
                                                   (current.open + current.close) / 2,
-                                                  current.high + STOP_BUFFER, current.time, jaal_map["levels"]))
+                                                  current.high + STOP_BUFFER, current.time, levels))
             if (bearish and previous.close < price and current.high >= price - tolerance
                     and current.close < price):
                 candidates.append(_make_candidate(level, "SELL", "CONFIRMED", "BREAK_FLIP",
                                                   current.close, current.high + STOP_BUFFER,
-                                                  current.time, jaal_map["levels"]))
+                                                  current.time, levels))
 
     directions = {item["direction"] for item in candidates if item["status"] == "RESEARCH_CANDIDATE"}
     conflict = len(directions) > 1
