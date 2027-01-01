@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from statistics import median
 import hashlib
+import math
 
 
 def _stamp(value):
@@ -20,11 +21,14 @@ def _stamp(value):
 
 
 def _valid_candle(c):
-    values = (c.open, c.high, c.low, c.close)
-    if any(isinstance(v, bool) or not isinstance(v, (int, float))
-           or v <= 0 or v != v or abs(v) == float("inf") for v in values):
+    try:
+        values = (c.open, c.high, c.low, c.close)
+        if any(isinstance(v, bool) or not isinstance(v, (int, float))
+               or not math.isfinite(v) or v <= 0 for v in values):
+            return False
+        return c.low <= min(c.open, c.close) <= max(c.open, c.close) <= c.high
+    except (AttributeError, TypeError, ValueError, OverflowError):
         return False
-    return c.low <= min(c.open, c.close) <= max(c.open, c.close) <= c.high
 
 
 def scan_market_events(candles, levels, proximity_range_fraction=0.50,
@@ -55,7 +59,11 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
         if not _valid_candle(candle):
             return {"status": "UNAVAILABLE", "reason": "Invalid OHLC at index " + str(index),
                     "events": [], "research_only": True, "actionable": False}
-        stamp = _stamp(candle.time)
+        try:
+            stamp = _stamp(candle.time)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return {"status": "UNAVAILABLE", "reason": "Invalid timestamp at index " + str(index),
+                    "events": [], "research_only": True, "actionable": False}
         if previous is not None and stamp <= previous:
             return {"status": "UNAVAILABLE", "reason": "Candles not strictly chronological",
                     "events": [], "research_only": True, "actionable": False}
@@ -76,7 +84,7 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
     def emit(kind, level, evidence, interpretation):
         event_id = hashlib.sha256(
             (str(current.time) + "|" + str(level["source"]) + "|" + kind
-             + "|" + str(level["price"])).encode()).hexdigest()[:20]
+             + "|" + str(level["price"]) + "|" + str(level["provenance"])).encode()).hexdigest()[:20]
         events.append({
             "event_id": event_id, "event_type": kind, "time": current.time,
             "level_price": float(level["price"]), "level_kind": level["kind"],
@@ -90,6 +98,7 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
         })
 
     valid_levels = 0
+    seen_levels = set()
     for level in levels:
         if not isinstance(level, dict):
             continue
@@ -109,6 +118,10 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
             continue
         if level.get("active", True) is not True:
             continue
+        identity = (float(price), kind, str(source), str(provenance), str(formed_at))
+        if identity in seen_levels:
+            continue
+        seen_levels.add(identity)
         valid_levels += 1
         distance = abs(current.close - price)
         near = distance <= baseline * proximity_range_fraction
