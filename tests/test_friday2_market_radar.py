@@ -177,6 +177,32 @@ class MarketRadarTests(unittest.TestCase):
         out = scan_market_events(candles([(100,101,99,100)]*5), [item])
         self.assertEqual(out["valid_level_count"], 0)
 
+    def test_malformed_level_record_fails_closed(self):
+        out = scan_market_events(candles([(100,101,99,100)]*5), [object()])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertEqual(out["events"], [])
+
+    def test_non_string_level_provenance_fails_closed(self):
+        item = level()
+        item["provenance"] = {"source": "untrusted"}
+        out = scan_market_events(candles([(100,101,99,100)]*5), [item])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("schema", out["reason"])
+
+    def test_non_boolean_level_active_flag_fails_closed(self):
+        item = level()
+        item["active"] = "false"
+        out = scan_market_events(candles([(100,101,99,100)]*5), [item])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("active flag", out["reason"])
+
+    def test_invalid_level_timestamp_fails_closed(self):
+        item = level()
+        item["formed_at"] = ["not", "a", "timestamp"]
+        out = scan_market_events(candles([(100,101,99,100)]*5), [item])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("timestamp", out["reason"])
+
     def test_invalid_chronology_fails_closed(self):
         rows = candles([(100,101,99,100)]*5)
         rows[-1] = Candle(rows[-2].time, 100,101,99,100)
