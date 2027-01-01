@@ -24,7 +24,7 @@ def assemble_gate_statuses(market_data: Any, session: Any, news: Any,
     else:
         news_gate = "BLOCKED" if news_blocked else "VERIFIED"
 
-    if execution_state not in {"VERIFIED", "BLOCKED"}:
+    if not isinstance(execution_state, str) or execution_state not in {"VERIFIED", "BLOCKED"}:
         execution_gate = "UNAVAILABLE"
     else:
         execution_gate = execution_state
