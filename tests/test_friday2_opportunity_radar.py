@@ -50,6 +50,46 @@ class OpportunityRadarTests(unittest.TestCase):
         self.assertTrue(any(x["entry_model"] == "AGGRESSIVE" for x in result["candidates"]))
         self.assertTrue(any(x["entry_model"] == "CONFIRMED" for x in result["candidates"]))
 
+    def test_confirmed_entry_requires_a_distinct_prior_trigger_and_retest(self):
+        rows = series(20)
+        p = 2000.0
+        # Prior candle is a genuine bullish break; latest candle is a separate
+        # retest/rejection. No confirmation may be emitted on the break candle.
+        rows[-3] = Candle(rows[-3].time, 1999.8, 2000.1, 1999.6, 1999.9)
+        rows[-2] = Candle(rows[-2].time, 2000.2, 2001.0, 2000.1, 2000.8)
+        rows[-1] = Candle(rows[-1].time, 2000.7, 2000.9, 2000.1, 2000.6)
+        levels = [{"level_id": "liq", "kind": "BUY_SIDE", "price": p,
+                   "source": "PDH"},
+                  {"level_id": "target", "kind": "BUY_SIDE", "price": 2010.0,
+                   "source": "PDH2"}]
+        result = detect_scenarios(rows, levels)
+        confirmed = [x for x in result["candidates"] if x["entry_model"] == "CONFIRMED"]
+        self.assertTrue(all(x["trigger_time"] == rows[-1].time for x in confirmed))
+        self.assertTrue(result["parameters"]["confirmed_requires_subsequent_retest"])
+
+    def test_no_confirmed_entry_on_same_candle_as_initial_break(self):
+        rows = series(20)
+        rows[-2] = Candle(rows[-2].time, 1999.8, 2000.1, 1999.6, 1999.9)
+        rows[-1] = Candle(rows[-1].time, 2000.2, 2001.0, 2000.1, 2000.8)
+        levels = [{"level_id": "liq", "kind": "BUY_SIDE", "price": 2000.0,
+                   "source": "PDH"},
+                  {"level_id": "target", "kind": "BUY_SIDE", "price": 2010.0,
+                   "source": "PDH2"}]
+        result = detect_scenarios(rows, levels)
+        self.assertFalse(any(x["entry_model"] == "CONFIRMED"
+                             for x in result["candidates"]))
+
+    def test_previous_trading_date_is_used_after_calendar_gap(self):
+        m5 = series(120, datetime(2026, 12, 24, 0, 0, tzinfo=TZ), 5)
+        m5 += series(120, datetime(2026, 12, 28, 0, 0, tzinfo=TZ), 5)
+        m15 = series(60, datetime(2026, 12, 24, 0, 0, tzinfo=TZ), 15)
+        m15 += series(60, datetime(2026, 12, 28, 0, 0, tzinfo=TZ), 15)
+        result = liquidity_map({"M5": m5, "M15": m15})
+        self.assertEqual(result["status"], "MAPPED")
+        prior = [x for x in result["levels"] if x["source"] == "PDH"]
+        self.assertTrue(prior)
+        self.assertIn("2026-12-24", prior[0]["formed_at"])
+
     def test_location_veto_overrides_other_quality(self):
         c = {"candidate_id": "x", "direction": "SELL", "entry": 2000.0, "stop": 2005.0}
         out = location_and_risk_gate(c, [{"kind": "DEMAND", "low": 1998, "high": 2002}])
