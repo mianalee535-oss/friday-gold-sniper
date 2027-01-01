@@ -3,7 +3,8 @@
 This first research slice observes completed candles around explicitly supplied,
 provenance-labelled levels. It does not infer hidden orders, forecast certainty,
 create executable entries, or connect to a broker. Levels must be supplied by
-an independently reviewed mapper; missing provenance fails closed.
+an independently reviewed mapper; missing provenance fails closed. The
+module also maps confirmed OHLC swing levels with right-bar confirmation.
 """
 from __future__ import annotations
 
