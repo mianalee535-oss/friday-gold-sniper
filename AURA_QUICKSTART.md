@@ -55,3 +55,38 @@ hash-chained JSONL research ledger. The write is atomic and all records are
 validated before commit. Replaying the same dataset with the same detector
 version into the same ledger is rejected as a duplicate; use a fresh ledger
 for a separate experiment. The file store is single-writer.
+
+## Optional free public XAUUSD historical source
+
+If the local archive is unavailable, the open-source `dukascopy-node` CLI
+(version 1.52.0, MIT-licensed) can download XAUUSD M15 historical candles from
+Dukascopy's publicly available API. Its CLI supports BID/ASK candle sides,
+CSV output, caching and retries. The tool itself is not affiliated with,
+endorsed or vetted by Dukascopy Bank SA, so treat the data as a candidate
+research source and validate it independently before relying on it.
+
+With Node.js/npm available, download Jan-Nov 2026 (the end date is exclusive):
+
+```bash
+npx --yes dukascopy-node@1.52.0 \
+  -i xauusd -from 2026-01-01 -to 2026-12-01 \
+  -t m15 -p bid -f csv --cache --retries 3 --batch-pause 2000 \
+  --directory ./data --file-name xauusd-m15-bid-2026
+```
+
+Do not add `-v` unless the volume units and provenance are understood. The
+default export has no volume column. Then import and replay it:
+
+```bash
+python aura_cli.py \
+  --csv ./data/xauusd-m15-bid-2026.csv --input-format dukascopy \
+  --instrument XAUUSD --interval M15 --price-side BID \
+  --as-of 2026-12-01T00:00:00Z \
+  --source-id dukascopy-public-xauusd-m15-bid \
+  --volume-provenance UNAVAILABLE \
+  --ledger ./aura-ledger.jsonl --output ./aura-replay.json
+```
+
+The Dukascopy importer converts Unix-millisecond UTC candle-open timestamps
+into explicit open/close times and preserves the selected BID/ASK side. It
+rejects a volume column unless a provenance label is explicitly supplied.
