@@ -1,0 +1,33 @@
+"""Narrow adapters from AURA detector reports to evidence findings.
+
+Adapters preserve detector state and never upgrade an observation into a
+verified directional finding. Source identifiers must be supplied by caller.
+"""
+from __future__ import annotations
+
+from aura_reasoning import Finding
+
+
+def momentum_finding(report, *, source_id: str) -> Finding:
+    """Convert one momentum report without inventing a direction or confidence."""
+    if not isinstance(source_id, str) or not source_id.strip():
+        raise ValueError("source_id must be a non-empty string")
+    state = getattr(report, "state", None)
+    event = getattr(report, "event", None)
+    if state != "VERIFIED":
+        return Finding("momentum_expansion", "NEUTRAL", "UNAVAILABLE",
+                       ("Momentum detector did not validate its input.",), source_id)
+    if event is None:
+        return Finding("momentum_expansion", "NEUTRAL", "OBSERVED",
+                       ("No qualifying momentum expansion was observed.",), source_id)
+    direction = getattr(event, "direction", None)
+    if direction not in {"BULLISH", "BEARISH"}:
+        return Finding("momentum_expansion", "NEUTRAL", "UNAVAILABLE",
+                       ("Momentum event direction is malformed.",), source_id)
+    return Finding(
+        "momentum_expansion", direction, "VERIFIED",
+        (f"Directional move: {event.net_move}.",
+         f"Move in prior ATR units: {event.net_move_atr:.4f}.",
+         f"Latest true-range expansion ratio: {event.expansion_ratio:.4f}.",
+         "Price-only displacement; not proof of order flow."),
+        source_id)
