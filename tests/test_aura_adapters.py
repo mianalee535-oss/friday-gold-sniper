@@ -1,0 +1,51 @@
+"""Tests for AURA's momentum-to-reasoning adapter."""
+import unittest
+from types import SimpleNamespace
+
+from aura_adapters import momentum_finding
+from aura_momentum import detect_momentum_expansion
+from aura_reasoning import reason_over_market
+
+
+def quiet_bars():
+    return [{
+        "open": 100.0, "high": 100.5, "low": 99.5, "close": 100.0,
+        "close_time": f"2027-01-01T00:{i:02d}:00+00:00",
+    } for i in range(31)]
+
+
+class AURAAdapterTests(unittest.TestCase):
+    def test_directional_momentum_is_verified_finding(self):
+        bars = quiet_bars()
+        bars[-1].update(open=100.0, high=104.0, low=99.8, close=103.8)
+        finding = momentum_finding(detect_momentum_expansion(bars), source_id="m15-001")
+        self.assertEqual(finding.family, "momentum_expansion")
+        self.assertEqual(finding.direction, "BULLISH")
+        self.assertEqual(finding.status, "VERIFIED")
+
+    def test_no_event_remains_observed_neutral(self):
+        finding = momentum_finding(detect_momentum_expansion(quiet_bars()),
+                                   source_id="m15-002")
+        self.assertEqual(finding.direction, "NEUTRAL")
+        self.assertEqual(finding.status, "OBSERVED")
+
+    def test_unavailable_detector_fails_closed(self):
+        report = SimpleNamespace(state="UNAVAILABLE", event=None)
+        finding = momentum_finding(report, source_id="m15-003")
+        self.assertEqual(finding.status, "UNAVAILABLE")
+
+    def test_missing_source_identifier_rejected(self):
+        with self.assertRaises(ValueError):
+            momentum_finding(SimpleNamespace(state="VERIFIED", event=None), source_id=" ")
+
+    def test_single_momentum_family_cannot_create_candidate(self):
+        bars = quiet_bars()
+        bars[-1].update(open=100.0, high=104.0, low=99.8, close=103.8)
+        finding = momentum_finding(detect_momentum_expansion(bars), source_id="m15-004")
+        verdict = reason_over_market([finding], {})
+        self.assertEqual(verdict.state, "NO_TRADE")
+        self.assertFalse(verdict.actionable)
+
+
+if __name__ == "__main__":
+    unittest.main()
