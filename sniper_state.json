@@ -8,10 +8,10 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T12:46:17.730495+04:00",
+    "updated_at": "2027-01-01T13:01:39.689624+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
-    "atr": 0.5,
+    "atr": 0.64,
     "structure": {
       "labels": [
         "HH",
@@ -209,9 +209,9 @@
     "pre_move": {
       "judgement": "BUY",
       "chances": {
-        "upar": 12,
-        "neeche": 8,
-        "still": 80
+        "upar": 17,
+        "neeche": 12,
+        "still": 71
       },
       "is_compression": true,
       "liquidity_upar": 3576.06,
@@ -479,6 +479,16 @@
     },
     {
       "time_muscat": "2027-01-01T12:46:17.730495+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T13:01:39.689624+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
