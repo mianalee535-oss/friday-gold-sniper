@@ -2,12 +2,14 @@
 import unittest
 from aura_structure import detect_price_events
 
+
 def make_bars(n=25):
     out = []
     for i in range(n):
         out.append({"open":100.0,"high":101.0,"low":99.0,"close":100.0,
                     "close_time":f"2027-01-01T00:{i:02d}:00+00:00"})
     return out
+
 
 class AURAStructureTests(unittest.TestCase):
     def test_up_sweep_reclaim(self):
@@ -39,6 +41,18 @@ class AURAStructureTests(unittest.TestCase):
         event=detect_price_events(data,20).events[-1]
         self.assertTrue(event.research_only)
         self.assertEqual(event.confidence,"UNRATED")
+
+    def test_timezone_offsets_are_compared_as_instants(self):
+        data = make_bars()
+        data[-2]["close_time"] = "2027-01-01T01:00:00+01:00"
+        data[-1]["close_time"] = "2027-01-01T00:15:00+00:00"
+        self.assertEqual(detect_price_events(data, 20).state, "VERIFIED")
+
+    def test_naive_close_timestamp_is_rejected(self):
+        data = make_bars()
+        data[-1]["close_time"] = "2027-01-01T01:00:00"
+        self.assertEqual(detect_price_events(data, 20).state, "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
