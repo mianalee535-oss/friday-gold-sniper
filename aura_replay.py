@@ -82,21 +82,20 @@ def replay_candles(bars: Sequence[Mapping], *, instrument: str, interval: str,
     for index in range(30, len(bars)):
         prefix = bars[:index + 1]
         current = prefix[-1]
-        checked = validate_market_data(
-            prefix, instrument=instrument, interval=interval, price_side=price_side,
-            as_of=current["close_time"], volume_provenance=volume_provenance)
-        context = analyse_timeframe(prefix, interval)
-        structure = detect_price_events(prefix, lookback=structure_lookback)
-        momentum = detect_momentum_expansion(prefix)
-        if (checked.state != "VERIFIED" or context is None
-                or structure.state != "VERIFIED" or momentum.state != "VERIFIED"):
+        # The complete archive passed integrity validation once above. Each
+        # detector receives only its required trailing prefix window, keeping
+        # the replay linear-time while preserving causal inputs.
+        context = analyse_timeframe(prefix[-40:], interval)
+        structure_window = prefix[-(structure_lookback + 1):]
+        structure = detect_price_events(structure_window, lookback=structure_lookback)
+        momentum = detect_momentum_expansion(prefix[-31:])
+        if (context is None or structure.state != "VERIFIED"
+                or momentum.state != "VERIFIED"):
             return AURAReplayReport(
                 "UNAVAILABLE", instrument, interval, data_source_id, len(bars), 31,
                 tuple(observations),
-                (f"Causal replay validation failed at bar {index}.",
-                 *(checked.issues if checked.state != "VERIFIED" else ())))
-        current_event = (structure.events[-1]
-                         if structure.events and structure.events[-1].index == index else None)
+                (f"Causal replay detector validation failed at bar {index}.",))
+        current_event = structure.events[-1] if structure.events else None
         structure_item = _structure_finding(current_event, data_source_id)
         momentum_item = momentum_finding(momentum, source_id=data_source_id)
         context_direction = (context.trend if context.trend in {"BULLISH", "BEARISH"}
