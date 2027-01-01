@@ -55,6 +55,14 @@ class AURAGateAdapterTests(unittest.TestCase):
             SimpleNamespace(state="VERIFIED", blocked=False))
         self.assertEqual(result["execution"], "UNAVAILABLE")
 
+    def test_unhashable_execution_state_fails_closed(self):
+        result = assemble_gate_statuses(
+            SimpleNamespace(state="VERIFIED"),
+            SimpleNamespace(state="VERIFIED", is_open=True),
+            SimpleNamespace(state="VERIFIED", blocked=False),
+            execution_state=[])
+        self.assertEqual(result["execution"], "UNAVAILABLE")
+
     def test_unverified_execution_state_cannot_be_promoted(self):
         result = assemble_gate_statuses(
             SimpleNamespace(state="VERIFIED"),
