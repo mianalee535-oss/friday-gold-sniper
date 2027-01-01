@@ -38,6 +38,20 @@ def _valid_timestamp(value: object) -> bool:
     return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
+def canonical_event_id(instrument: str, occurred_at: str) -> str:
+    """Build a stable event identity for equivalent timezone-aware instants."""
+    if not isinstance(instrument, str) or not instrument.strip():
+        raise ValueError("instrument must be non-empty")
+    if not _valid_timestamp(occurred_at):
+        raise ValueError("occurred_at must be timezone-aware ISO-8601")
+    parsed = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+    instant = parsed.astimezone().astimezone(datetime.now().astimezone().tzinfo)
+    # UTC is explicit so identity is independent of the machine's local timezone.
+    from datetime import timezone
+    instant = parsed.astimezone(timezone.utc)
+    return f"{instrument.strip()}:{instant.isoformat()}"
+
+
 def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
                        instrument: str, state: str, snapshot: Mapping,
                        previous_hash: str = GENESIS_HASH) -> dict:
