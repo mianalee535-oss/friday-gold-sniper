@@ -87,6 +87,17 @@ class AURAAuctionTests(unittest.TestCase):
         result = observe(point_of_control=103)
         self.assertEqual(result.state, "UNAVAILABLE")
 
+    def test_unhashable_price_side_fails_closed(self):
+        old, latest = bars()
+        result = observe_auction_value(
+            as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side=[],
+            previous_bar=old, latest_bar=latest, profile=profile())
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_unhashable_volume_provenance_fails_closed(self):
+        result = observe(volume_provenance=[])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
     def test_naive_as_of_fails_closed(self):
         old, latest = bars()
         result = observe_auction_value(
