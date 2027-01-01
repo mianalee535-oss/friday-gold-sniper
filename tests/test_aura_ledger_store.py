@@ -1,0 +1,101 @@
+"""Tests for AURA's atomic JSONL research-ledger storage."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from aura_ledger_store import append_ledger_file, load_ledger_file
+
+
+class AURALedgerStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / "nested" / "aura-ledger.jsonl"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def append(self, event_id="event-1", state="NO_TRADE"):
+        return append_ledger_file(
+            self.path, event_id=event_id, occurred_at="2027-01-01T10:00:00Z",
+            instrument="XAUUSD", state=state, snapshot={"source": "test"})
+
+    def test_missing_file_loads_as_empty_valid_ledger(self):
+        result = load_ledger_file(self.path)
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertEqual(result.entries, ())
+
+    def test_append_creates_parent_and_durable_jsonl(self):
+        result = self.append()
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertTrue(self.path.is_file())
+        self.assertEqual(load_ledger_file(self.path).entries, result.entries)
+
+    def test_multiple_appends_form_valid_hash_chain(self):
+        self.append("event-1")
+        second = append_ledger_file(
+            self.path, event_id="event-2", occurred_at="2027-01-01T10:15:00Z",
+            instrument="XAUUSD", state="RESEARCH_CANDIDATE", snapshot={"bias": "BEARISH"})
+        self.assertEqual(second.state, "VERIFIED")
+        self.assertEqual(len(load_ledger_file(self.path).entries), 2)
+
+    def test_duplicate_event_id_is_refused_without_overwrite(self):
+        first = self.append("event-1")
+        second = self.append("event-1")
+        self.assertEqual(second.state, "UNAVAILABLE")
+        self.assertEqual(load_ledger_file(self.path).entries, first.entries)
+
+    def test_invalid_new_state_is_refused(self):
+        result = self.append(state="ACTIONABLE")
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
+
+    def test_corrupted_existing_file_blocks_append(self):
+        self.append()
+        original = self.path.read_text(encoding="utf-8")
+        self.path.write_text(original.replace("NO_TRADE", "CONFLICT"), encoding="utf-8")
+        result = self.append("event-2")
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertNotIn("event-2", self.path.read_text(encoding="utf-8"))
+
+    def test_malformed_json_fails_closed(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text("{broken}\n", encoding="utf-8")
+        self.assertEqual(load_ledger_file(self.path).state, "UNAVAILABLE")
+
+    def test_blank_line_fails_closed(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text("\n", encoding="utf-8")
+        self.assertEqual(load_ledger_file(self.path).state, "UNAVAILABLE")
+
+    def test_non_object_json_fails_closed(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps(["not", "a", "record"]) + "\n", encoding="utf-8")
+        self.assertEqual(load_ledger_file(self.path).state, "UNAVAILABLE")
+
+    def test_naive_timestamp_is_refused(self):
+        result = append_ledger_file(
+            self.path, event_id="event-1", occurred_at="2027-01-01T10:00:00",
+            instrument="XAUUSD", state="NO_TRADE", snapshot={})
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_tampered_record_is_not_silently_repaired(self):
+        self.append()
+        records = [json.loads(x) for x in self.path.read_text().splitlines()]
+        records[0]["snapshot"]["source"] = "tampered"
+        self.path.write_text(json.dumps(records[0]) + "\n", encoding="utf-8")
+        result = append_ledger_file(
+            self.path, event_id="event-2", occurred_at="2027-01-01T10:15:00Z",
+            instrument="XAUUSD", state="NO_TRADE", snapshot={})
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertEqual(len(load_ledger_file(self.path).entries), 1)
+
+    def test_failed_append_does_not_change_existing_valid_file(self):
+        first = self.append()
+        result = self.append("event-2", state="ACTIONABLE")
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertEqual(load_ledger_file(self.path).entries, first.entries)
+
+
+if __name__ == "__main__":
+    unittest.main()
