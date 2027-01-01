@@ -73,8 +73,13 @@ def liquidity_map(candles_by_tf):
         return {"status": "UNAVAILABLE", "levels": [],
                 "reason": "Need at least 20 valid closed M5 and M15 candles"}
     latest = _dt(m5[-1].time)
-    prior_day = latest.date().fromordinal(latest.date().toordinal() - 1)
-    prior = [c for c in m5 if _dt(c.time).date() == prior_day]
+    # Use the most recent earlier trading date actually present in the
+    # observable history; weekends/holidays must not force a calendar-day gap.
+    prior_dates = sorted({_dt(c.time).date() for c in m5
+                          if _dt(c.time).date() < latest.date()})
+    prior_day = prior_dates[-1] if prior_dates else None
+    prior = [c for c in m5 if prior_day is not None
+             and _dt(c.time).date() == prior_day]
     asian = [c for c in m5 if _dt(c.time).date() == latest.date()
              and ASIAN_START_HOUR <= _dt(c.time).hour < ASIAN_END_HOUR
              and _dt(c.time) <= latest]
@@ -133,63 +138,83 @@ def _candidate(level, setup, direction, model, entry, stop, candle, levels):
 
 
 def detect_scenarios(m5, levels):
-    """Engine 2+3. Detect both sweep-reversal and break-flip, two entries each."""
+    """Detect aggressive triggers and genuinely subsequent confirmed retests.
+
+    A CONFIRMED candidate always uses the prior closed candle as the setup
+    trigger and the latest closed candle as a distinct retest/rejection candle.
+    No same-candle confirmation is allowed.
+    """
     if not _valid(m5, 16) or not isinstance(levels, list):
         return {"status": "UNAVAILABLE", "candidates": [], "reason": "Invalid M5/levels"}
     vol = atr(m5)
     if vol is None or vol <= 0:
         return {"status": "UNAVAILABLE", "candidates": [], "reason": "M5 ATR unavailable"}
-    prev, cur = m5[-2], m5[-1]
-    body = abs(cur.close - cur.open)
-    displacement = body >= vol * BODY_ATR
+    prior, cur = m5[-2], m5[-1]
+    older = m5[-3]
+    threshold = vol * BODY_ATR
     tol = max(vol * LEVEL_TOLERANCE_ATR, 0.01)
+    cur_displacement = abs(cur.close - cur.open) >= threshold
+    prior_displacement = abs(prior.close - prior.open) >= threshold
     found = []
+
+    def add(level, setup, direction, model, entry, stop, candle):
+        found.append(_candidate(level, setup, direction, model,
+                                entry, stop, candle, levels))
+
     for level in levels:
         p = level["price"]
-        # A liquidity high: sweep back below => SELL; accepted break/retest => BUY.
-        cases = []
         if level["kind"] == "BUY_SIDE":
-            if cur.high > p and cur.close < p and cur.close < cur.open:
-                cases.append(("SWEEP_REVERSAL", "SELL", cur.high + STOP_BUFFER, displacement))
-            if prev.close <= p and cur.close > p and cur.close > cur.open:
-                cases.append(("BREAK_FLIP", "BUY", cur.low - STOP_BUFFER, displacement))
-            if prev.high > p and prev.close < p and cur.high <= p + tol and cur.close < p and cur.close < cur.open:
-                cases.append(("SWEEP_REVERSAL", "SELL", cur.high + STOP_BUFFER, True))
-            if prev.close > p and cur.low <= p + tol and cur.close > p and cur.close > cur.open:
-                cases.append(("BREAK_FLIP", "BUY", cur.low - STOP_BUFFER, True))
-        else:
-            if cur.low < p and cur.close > p and cur.close > cur.open:
-                cases.append(("SWEEP_REVERSAL", "BUY", cur.low - STOP_BUFFER, displacement))
-            if prev.close >= p and cur.close < p and cur.close < cur.open:
-                cases.append(("BREAK_FLIP", "SELL", cur.high + STOP_BUFFER, displacement))
-            if prev.low < p and prev.close > p and cur.low >= p - tol and cur.close > p and cur.close > cur.open:
-                cases.append(("SWEEP_REVERSAL", "BUY", cur.low - STOP_BUFFER, True))
-            if prev.close < p and cur.high >= p - tol and cur.close < p and cur.close < cur.open:
-                cases.append(("BREAK_FLIP", "SELL", cur.high + STOP_BUFFER, True))
-        for setup, direction, stop, has_displacement in cases:
-            if not has_displacement:
-                continue
-            # Aggressive limit is the displacement body midpoint; confirmed is
-            # close after a subsequent retest/rejection. The latter is emitted
-            # only for a genuine prior-bar break/sweep retest condition above.
-            aggressive_entry = (cur.open + cur.close) / 2
-            confirmed_entry = cur.close
-            found.append(_candidate(level, setup, direction, "AGGRESSIVE",
-                                    aggressive_entry, stop, cur, levels))
-            if setup == "BREAK_FLIP" and ((direction == "BUY" and cur.low <= p + tol) or
-                                          (direction == "SELL" and cur.high >= p - tol)):
-                found.append(_candidate(level, setup, direction, "CONFIRMED",
-                                        confirmed_entry, stop, cur, levels))
-            elif setup == "SWEEP_REVERSAL" and ((direction == "BUY" and cur.low <= p + tol) or
-                                                (direction == "SELL" and cur.high >= p - tol)):
-                found.append(_candidate(level, setup, direction, "CONFIRMED",
-                                        confirmed_entry, stop, cur, levels))
+            # Fresh sweep: aggressive reversal candidate only.
+            if cur_displacement and cur.high > p and cur.close < p and cur.close < cur.open:
+                add(level, "SWEEP_REVERSAL", "SELL", "AGGRESSIVE",
+                    (cur.open + cur.close) / 2, cur.high + STOP_BUFFER, cur)
+            # Fresh accepted break: aggressive continuation candidate only.
+            if (cur_displacement and prior.close <= p and cur.close > p
+                    and cur.close > cur.open):
+                add(level, "BREAK_FLIP", "BUY", "AGGRESSIVE",
+                    (cur.open + cur.close) / 2, cur.low - STOP_BUFFER, cur)
+
+            # Confirmed sweep reversal: prior candle swept and closed back
+            # inside; current candle must retest the level and reject it.
+            if (prior.high > p and prior.close < p and prior.close < prior.open
+                    and cur.high >= p - tol and cur.high <= p + tol
+                    and cur.close < p and cur.close < cur.open and cur_displacement):
+                add(level, "SWEEP_REVERSAL", "SELL", "CONFIRMED",
+                    cur.close, cur.high + STOP_BUFFER, cur)
+            # Confirmed break continuation: prior candle closed through level;
+            # current, distinct candle retests and closes back above.
+            if (older.close <= p and prior.close > p and prior.close > prior.open
+                    and prior_displacement and cur.low <= p + tol
+                    and cur.close > p and cur.close > cur.open and cur_displacement):
+                add(level, "BREAK_FLIP", "BUY", "CONFIRMED",
+                    cur.close, cur.low - STOP_BUFFER, cur)
+        elif level["kind"] == "SELL_SIDE":
+            if cur_displacement and cur.low < p and cur.close > p and cur.close > cur.open:
+                add(level, "SWEEP_REVERSAL", "BUY", "AGGRESSIVE",
+                    (cur.open + cur.close) / 2, cur.low - STOP_BUFFER, cur)
+            if (cur_displacement and prior.close >= p and cur.close < p
+                    and cur.close < cur.open):
+                add(level, "BREAK_FLIP", "SELL", "AGGRESSIVE",
+                    (cur.open + cur.close) / 2, cur.high + STOP_BUFFER, cur)
+
+            if (prior.low < p and prior.close > p and prior.close > prior.open
+                    and cur.low <= p + tol and cur.low >= p - tol
+                    and cur.close > p and cur.close > cur.open and cur_displacement):
+                add(level, "SWEEP_REVERSAL", "BUY", "CONFIRMED",
+                    cur.close, cur.low - STOP_BUFFER, cur)
+            if (older.close >= p and prior.close < p and prior.close < prior.open
+                    and prior_displacement and cur.high >= p - tol
+                    and cur.close < p and cur.close < cur.open and cur_displacement):
+                add(level, "BREAK_FLIP", "SELL", "CONFIRMED",
+                    cur.close, cur.high + STOP_BUFFER, cur)
+
     dedup = {x["candidate_id"]: x for x in found}
     return {"status": "CANDIDATES" if dedup else "NO_CANDIDATE",
             "candidate_count": len(dedup), "candidates": list(dedup.values()),
             "research_only": True, "actionable": False,
             "parameters": {"body_atr": BODY_ATR, "level_tolerance_atr": LEVEL_TOLERANCE_ATR,
                            "stop_buffer_points": STOP_BUFFER,
+                           "confirmed_requires_subsequent_retest": True,
                            "status": "PROVISIONAL_NOT_STRATEGY_ATTESTED"}}
 
 
