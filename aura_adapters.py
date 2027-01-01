@@ -5,6 +5,8 @@ verified directional finding. Source identifiers must be supplied by caller.
 """
 from __future__ import annotations
 
+from math import isfinite
+
 from aura_reasoning import Finding
 
 
@@ -21,9 +23,14 @@ def momentum_finding(report, *, source_id: str) -> Finding:
         return Finding("momentum_expansion", "NEUTRAL", "OBSERVED",
                        ("No qualifying momentum expansion was observed.",), source_id)
     direction = getattr(event, "direction", None)
-    if direction not in {"BULLISH", "BEARISH"}:
+    values = (getattr(event, "net_move", None),
+              getattr(event, "net_move_atr", None),
+              getattr(event, "expansion_ratio", None))
+    if (not isinstance(direction, str) or direction not in {"BULLISH", "BEARISH"}
+            or any(isinstance(x, bool) or not isinstance(x, (int, float))
+                   or not isfinite(x) for x in values)):
         return Finding("momentum_expansion", "NEUTRAL", "UNAVAILABLE",
-                       ("Momentum event direction is malformed.",), source_id)
+                       ("Momentum event fields are malformed.",), source_id)
     return Finding(
         "momentum_expansion", direction, "VERIFIED",
         (f"Directional move: {event.net_move}.",
@@ -44,7 +51,7 @@ def auction_finding(report) -> Finding:
     direction = getattr(report, "direction", None)
     classification = getattr(report, "classification", None)
     reason = getattr(report, "reason", None)
-    if (direction not in {"BULLISH", "BEARISH", "NEUTRAL"}
+    if (not isinstance(direction, str) or direction not in {"BULLISH", "BEARISH", "NEUTRAL"}
             or not isinstance(classification, str) or not classification
             or not isinstance(reason, str)):
         return Finding("auction_profile", "NEUTRAL", "UNAVAILABLE",
