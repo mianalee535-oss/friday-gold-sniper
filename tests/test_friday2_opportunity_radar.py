@@ -37,15 +37,18 @@ class OpportunityRadarTests(unittest.TestCase):
 
     def test_sweep_and_break_flip_emit_research_candidates_both_entry_models(self):
         rows = series(16)
-        rows[-2] = Candle(rows[-2].time, 1999.8, 2000.0, 1999.4, 1999.6)
-        rows[-1] = Candle(rows[-1].time, 1999.8, 2000.8, 1998.8, 2000.5)
+        rows[-2] = Candle(rows[-2].time, 2000.2, 2000.6, 1999.4, 2000.1)
+        rows[-1] = Candle(rows[-1].time, 1999.8, 2000.8, 1999.9, 2000.5)
         levels = [{"level_id": "liq", "kind": "SELL_SIDE", "price": 2000.0,
-                   "source": "EQL"}]
+                   "source": "EQL"},
+                  {"level_id": "target", "kind": "BUY_SIDE", "price": 2010.0,
+                   "source": "PDH"}]
         result = detect_scenarios(rows, levels)
         self.assertGreater(result["candidate_count"], 0)
         self.assertTrue(all(x["research_only"] and not x["actionable"]
                             for x in result["candidates"]))
         self.assertTrue(any(x["entry_model"] == "AGGRESSIVE" for x in result["candidates"]))
+        self.assertTrue(any(x["entry_model"] == "CONFIRMED" for x in result["candidates"]))
 
     def test_location_veto_overrides_other_quality(self):
         c = {"candidate_id": "x", "direction": "SELL", "entry": 2000.0, "stop": 2005.0}
@@ -53,13 +56,13 @@ class OpportunityRadarTests(unittest.TestCase):
         self.assertEqual(out["status"], "BLOCKED_LOCATION")
 
     def test_eleven_point_cap_is_hard(self):
-        c = {"direction": "BUY", "entry": 2000.0, "stop": 1988.9}
+        c = {"direction": "BUY", "entry": 2000.0, "stop": 1988.9, "target1": 2020.0}
         out = location_and_risk_gate(c, [], {"attested": True,
                                               "usd_per_point_per_lot": 1.0})
         self.assertEqual(out["status"], "BLOCKED_STOP")
 
     def test_fifteen_dollar_gate_fails_closed_without_attested_contract(self):
-        c = {"direction": "BUY", "entry": 2000.0, "stop": 1995.0}
+        c = {"direction": "BUY", "entry": 2000.0, "stop": 1995.0, "target1": 2010.0}
         out = location_and_risk_gate(c, [], None)
         self.assertEqual(out["status"], "UNAVAILABLE")
         self.assertIn("$15", out["reason"])
