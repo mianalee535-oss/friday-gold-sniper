@@ -43,7 +43,8 @@ def _parse_time(value):
 
 def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
                          interval: str, price_side: str, as_of: str,
-                         volume_provenance: str = "UNAVAILABLE") -> MarketDataReport:
+                         volume_provenance: str = "UNAVAILABLE",
+                         max_gap_seconds: int | None = None) -> MarketDataReport:
     """Fail closed on malformed, inconsistent, future, or non-chronological data.
 
     Candle schema: open_time, close_time (timezone-aware ISO-8601), open,
@@ -60,6 +61,10 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
     if (not isinstance(volume_provenance, str) or
             volume_provenance not in {"TICK", "REAL", "BROKER", "UNAVAILABLE"}):
         issues.append("Volume provenance is not recognised.")
+    if (max_gap_seconds is not None and
+            (isinstance(max_gap_seconds, bool) or not isinstance(max_gap_seconds, int)
+             or max_gap_seconds < 1)):
+        issues.append("max_gap_seconds must be a positive integer when supplied.")
     cutoff = _parse_time(as_of)
     if cutoff is None:
         issues.append("as_of must be a timezone-aware ISO-8601 timestamp.")
@@ -126,6 +131,10 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
             continue
         if previous_close is not None and opened < previous_close:
             issues.append(f"Candle {index}: candle time ranges overlap.")
+            continue
+        if (previous_close is not None and max_gap_seconds is not None
+                and (opened - previous_close).total_seconds() > max_gap_seconds):
+            issues.append(f"Candle {index}: gap exceeds configured {max_gap_seconds}s coverage limit.")
             continue
         previous_open, previous_close = opened, closed
         first_open = first_open or opened
