@@ -1,4 +1,4 @@
-"""Tests for AURA's read-only local API foundation."""
+"""Tests for AURA's loopback-only API and local dashboard host."""
 import json
 import threading
 import unittest
@@ -22,8 +22,11 @@ class AURAAPITests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
+    def get_response(self, path):
+        return urlopen(self.base + path, timeout=2)
+
     def get_json(self, path):
-        with urlopen(self.base + path, timeout=2) as response:
+        with self.get_response(path) as response:
             return response.status, response.headers, json.loads(response.read())
 
     def test_health_endpoint_reports_process_only(self):
@@ -40,16 +43,37 @@ class AURAAPITests(unittest.TestCase):
         self.assertEqual(set(payload["gates"].values()), {"UNAVAILABLE"})
         self.assertFalse(any(payload["capabilities"].values()))
 
-    def test_unknown_route_is_not_exposed(self):
-        with self.assertRaises(HTTPError) as caught:
-            urlopen(self.base + "/api/v1/admin", timeout=2)
-        self.assertEqual(caught.exception.code, 404)
+    def test_dashboard_root_and_assets_are_served_same_origin(self):
+        for path, expected_type in (
+            ("/", "text/html"),
+            ("/styles.css", "text/css"),
+            ("/app.js", "text/javascript"),
+        ):
+            with self.subTest(path=path):
+                with self.get_response(path) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertIn(expected_type, response.headers["Content-Type"])
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
+                    self.assertGreater(len(response.read()), 0)
+
+    def test_unknown_and_traversal_routes_are_not_exposed(self):
+        for path in ("/api/v1/admin", "/../aura_api.py", "/%2e%2e/aura_api.py"):
+            with self.subTest(path=path):
+                with self.assertRaises(HTTPError) as caught:
+                    self.get_response(path)
+                self.assertEqual(caught.exception.code, 404)
 
     def test_post_is_rejected(self):
         request = Request(self.base + "/api/v1/status", method="POST", data=b"{}")
         with self.assertRaises(HTTPError) as caught:
             urlopen(request, timeout=2)
         self.assertEqual(caught.exception.code, 405)
+
+    def test_server_refuses_non_loopback_binding(self):
+        with self.assertRaises(ValueError):
+            create_server(host="0.0.0.0", port=0)
+        with self.assertRaises(ValueError):
+            create_server(host="192.0.2.1", port=0)
 
     def test_status_payload_is_explicitly_non_actionable(self):
         payload = status_payload()
