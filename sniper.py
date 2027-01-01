@@ -583,10 +583,11 @@ def pdh_pdl(cs):
 def value_area(cs):
     """Auction Market Theory: pichhle trading din ka Value Area
     (time-at-price, volume data nahi hai is liye volume-profile ka
-    daawa nahi). December test: VAH/VAL rejection aur POC magnet
-    hisaab me plus nikle (win 58-70%, avg +6.6 se +14.5 pts, N=10-14),
-    acceptance upar flop raha. Is liye VAH/VAL jaal levels hain,
-    gates wahi purane — force trade nahi."""
+    daawa nahi). Jan-Nov 2026 test (11 month): VAH rejection
+    +76 pts 9/12 month plus, VAL rejection +87 pts, acceptance
+    neeche +166, acceptance upar flop -99. December akela bara
+    number tha, 11 month me asar chhota magar plus raha. Is liye
+    VAH/VAL jaal levels hain, gates wahi purane — force trade nahi."""
     try:
         today = datetime.fromisoformat(str(cs[-1]["t"])).date()
     except Exception:
@@ -1113,6 +1114,38 @@ def jaal_map(ctx):
     return levels
 
 
+def wyckoff_reading(ctx, cs):
+    """Wyckoff market-state reading. Jan-Nov 2026 hisaab (11 month,
+    4h horizon): Upthrust N=162 win 54.9% avg +4.40 pts, 9/12 month
+    plus; Distribution breakout down N=34 win 64.7% avg +9.54,
+    9/12 plus. Spring flop -478 pts, Accumulation breakout flop
+    -105. Matlab 2026 me sell-side Wyckoff chala, buy-side nahi —
+    ye ek saal ka hisaab hai, hamesha ka qanoon nahi. Reading
+    record/report ke liye hai, trade permission gates se hi hogi."""
+    if len(cs) < 90:
+        return {"state": None}
+    r = cs[-1]; a = max(ctx["atr"], 0.01)
+    prior = cs[-41:-1]
+    rhi = max(c["h"] for c in prior); rlo = min(c["l"] for c in prior)
+    width = rhi - rlo
+    body = abs(r["c"] - r["o"]); rng = max(r["h"] - r["l"], 0.01)
+    trend_before = cs[-41]["c"] - cs[-81]["c"]
+    state = None
+    if width >= 3 * a and r["h"] > rhi and r["c"] < rhi and r["c"] < r["o"]:
+        state = "UPTHRUST (range high sweep, sell-side Wyckoff)"
+    elif trend_before > 2 * a and width <= 6 * a and r["c"] < rlo \
+            and body >= 0.5 * rng and body >= 0.8 * a:
+        state = "DISTRIBUTION breakout down (sell-side Wyckoff)"
+    elif width >= 3 * a and r["l"] < rlo and r["c"] > rlo and r["c"] > r["o"]:
+        state = "SPRING (range low sweep, buy-side — 2026 hisaab flop, extra saboot)"
+    elif trend_before < -2 * a and width <= 6 * a and r["c"] > rhi \
+            and body >= 0.5 * rng and body >= 0.8 * a:
+        state = "ACCUMULATION breakout up (buy-side — 2026 hisaab flop, extra saboot)"
+    return {"state": state, "range40": [round(rlo, 2), round(rhi, 2)],
+            "note": "Jan-Nov 2026: sell-side Wyckoff plus, buy-side flop; "
+                    "ek saal ka hisaab, qanoon nahi"}
+
+
 def candle_simt(ctx, cs):
     """Agli candle BUY/SELL simt + wajah + ghalat hadd (record ke liye)."""
     st, last = ctx["structure"], cs[-1]
@@ -1329,6 +1362,7 @@ def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
             "pdh": ctx.get("pdh"), "pdl": ctx.get("pdl"),
             "vah": ctx.get("vah"), "val": ctx.get("val"), "poc": ctx.get("poc"),
             "jaal_map": jaal_map(ctx), "candle_simt": candle_simt(ctx, cs),
+            "wyckoff": wyckoff_reading(ctx, cs),
             "compression": compression_reading(ctx, cs),
             "wait_for_retest": ctx.get("wait_for_retest", []),
             "htf_cache_note": htf_cache_note,
@@ -1577,6 +1611,9 @@ def format_report(result, now, price, news_note):
             f"still {ch.get('still')}% | simt judgement "
             f"{comp.get('simt_judgement')}, ghalat hadd {comp.get('ghalat_hadd')} | "
             f"dono rukh jaal tayyar, trigger se pehle chase nahi")
+    wy = result.get("wyckoff") or {}
+    if wy.get("state"):
+        lines.append(f"🏛️ Wyckoff state: {wy['state']} | range40 {wy.get('range40')}")
     lines += [
         f"⚖️ Verdict: {verdict} | Size: 0.01 lot | Max loss: $15 (5% of $300)",
         f"📰 News: {news_note}",
