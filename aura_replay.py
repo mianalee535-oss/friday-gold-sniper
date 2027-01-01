@@ -12,6 +12,7 @@ from typing import Mapping, Sequence
 from aura_adapters import momentum_finding
 from aura_context import analyse_timeframe
 from aura_market_data import validate_market_data
+from aura_momentum import detect_momentum_expansion
 from aura_reasoning import Finding, AURAVerdict, reason_over_market
 from aura_structure import detect_price_events
 
@@ -86,7 +87,6 @@ def replay_candles(bars: Sequence[Mapping], *, instrument: str, interval: str,
             as_of=current["close_time"], volume_provenance=volume_provenance)
         context = analyse_timeframe(prefix, interval)
         structure = detect_price_events(prefix, lookback=structure_lookback)
-        from aura_momentum import detect_momentum_expansion
         momentum = detect_momentum_expansion(prefix)
         if (checked.state != "VERIFIED" or context is None
                 or structure.state != "VERIFIED" or momentum.state != "VERIFIED"):
@@ -120,4 +120,5 @@ def replay_candles(bars: Sequence[Mapping], *, instrument: str, interval: str,
         tuple(observations),
         ("Replay used only candle prefixes ending at each observation close.",
          "Detectors share one OHLC evidence origin and cannot manufacture independent confirmation.",
+         "Session and news gates were not supplied to this historical replay.",
          "No trade execution, PnL, costs, probability or live signal was calculated."))
