@@ -54,6 +54,8 @@ class MarketRadarTests(unittest.TestCase):
         self.assertEqual(out["as_of"], candles(rows)[-1].time)
         self.assertTrue(out["research_only"])
         self.assertFalse(out["actionable"])
+        self.assertEqual(out["level_lifecycle"]["status"], "EVALUATED")
+        self.assertGreaterEqual(out["level_lifecycle"]["active_count"], 0)
 
     def test_integrated_scan_fails_closed_without_confirmation_history(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
