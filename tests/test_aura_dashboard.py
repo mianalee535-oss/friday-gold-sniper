@@ -39,7 +39,8 @@ class AURADashboardTests(unittest.TestCase):
         headers = (DASH / "_headers").read_text(encoding="utf-8")
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("X-Frame-Options: DENY", headers)
-        self.assertIn("connect-src 'none'", headers)
+        self.assertIn("connect-src 'self'", headers)
+        self.assertNotIn("https://", headers)
         self.assertIn("frame-ancestors 'none'", headers)
 
     def test_dashboard_does_not_claim_to_run_backend(self):
