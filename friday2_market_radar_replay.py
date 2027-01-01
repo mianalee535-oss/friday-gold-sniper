@@ -64,8 +64,12 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
     seen = set()
     records = []
     for index in range(4, len(candles) - horizon):
+        # The detector reads only the latest candle, its predecessor, and
+        # the four-bar local baseline. The complete archive was validated
+        # above, so replay can pass this exact five-candle causal window
+        # instead of repeatedly rescanning every historical prefix.
         snapshot = scan_market_events(
-            candles[:index + 1], levels,
+            candles[index - 4:index + 1], levels,
             proximity_range_fraction=proximity_range_fraction)
         if snapshot["status"] == "UNAVAILABLE":
             return {"status": "UNAVAILABLE", "reason": snapshot["reason"],
