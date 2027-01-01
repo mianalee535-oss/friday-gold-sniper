@@ -33,7 +33,15 @@ class OpportunityRadarTests(unittest.TestCase):
         self.assertEqual(result["status"], "MAPPED")
         self.assertTrue({"PDH", "PDL", "ASIAN_HIGH", "ASIAN_LOW"} <= sources)
         self.assertFalse(result["coverage"]["previous_day_complete"])
+        self.assertTrue(result["coverage"]["asian_session_complete"])
         self.assertEqual(result["coverage"]["status"], "PROVISIONAL_NOT_ATTESTED")
+
+    def test_partial_asian_session_is_not_mapped_as_completed_levels(self):
+        m5 = series(48, datetime(2026, 12, 31, 0, 0, tzinfo=TZ), 5)
+        m15 = series(20, datetime(2026, 12, 31, 0, 0, tzinfo=TZ), 15)
+        out = liquidity_map({"M5": m5, "M15": m15})
+        self.assertFalse(out["coverage"]["asian_session_complete"])
+        self.assertFalse(any(x["source"].startswith("ASIAN_") for x in out["levels"]))
 
     def test_single_candle_trigger_emits_aggressive_only(self):
         rows = series(16)
@@ -57,13 +65,14 @@ class OpportunityRadarTests(unittest.TestCase):
         # retest/rejection. No confirmation may be emitted on the break candle.
         rows[-3] = Candle(rows[-3].time, 1999.8, 2000.1, 1999.6, 1999.9)
         rows[-2] = Candle(rows[-2].time, 2000.2, 2001.0, 2000.1, 2000.8)
-        rows[-1] = Candle(rows[-1].time, 2000.7, 2000.9, 2000.1, 2000.6)
+        rows[-1] = Candle(rows[-1].time, 2000.7, 2001.2, 2000.0, 2001.1)
         levels = [{"level_id": "liq", "kind": "BUY_SIDE", "price": p,
                    "source": "PDH"},
                   {"level_id": "target", "kind": "BUY_SIDE", "price": 2010.0,
                    "source": "PDH2"}]
         result = detect_scenarios(rows, levels)
         confirmed = [x for x in result["candidates"] if x["entry_model"] == "CONFIRMED"]
+        self.assertTrue(confirmed, "a valid distinct retest must emit CONFIRMED")
         self.assertTrue(all(x["trigger_time"] == rows[-1].time for x in confirmed))
         self.assertTrue(result["parameters"]["confirmed_requires_subsequent_retest"])
 
