@@ -50,6 +50,16 @@ class AURAReasoningTests(unittest.TestCase):
         self.assertFalse(result.actionable)
         self.assertTrue(any("execution" in x for x in result.reasons))
 
+    def test_blocked_gate_is_explicit_in_research_candidate_reason(self):
+        result = reason_over_market(
+            [finding("structure"), finding("auction")],
+            {"market_data": "VERIFIED", "session": "BLOCKED",
+             "news": "VERIFIED", "execution": "UNAVAILABLE"})
+        self.assertEqual(result.state, "RESEARCH_CANDIDATE")
+        self.assertFalse(result.actionable)
+        self.assertTrue(any("session=BLOCKED" in x for x in result.reasons))
+        self.assertTrue(any("execution=UNAVAILABLE" in x for x in result.reasons))
+
     def test_all_gates_verified_still_not_actionable_in_first_slice(self):
         gates = {name: "VERIFIED" for name in
                  ("market_data", "session", "news", "execution")}
