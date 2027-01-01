@@ -87,6 +87,28 @@ class PositionJournalTests(unittest.TestCase):
             save_positions(self.path, {"schema_version": 999, "positions": []})
         self.assertFalse(self.path.exists())
 
+    def test_invalid_last_checked_timestamp_is_rejected_on_load(self):
+        self.register()
+        state = load_positions(self.path)
+        state["positions"][0]["last_checked"] = "not-a-timestamp"
+        with self.assertRaisesRegex(ValueError, "last_checked"):
+            save_positions(self.path, state)
+
+    def test_naive_last_checked_timestamp_is_rejected_on_load(self):
+        self.register()
+        state = load_positions(self.path)
+        state["positions"][0]["last_checked"] = "2026-12-31T12:05:00"
+        with self.assertRaisesRegex(ValueError, "last_checked"):
+            save_positions(self.path, state)
+
+    def test_valid_last_checked_timestamp_is_normalized_to_utc(self):
+        self.register()
+        state = load_positions(self.path)
+        state["positions"][0]["last_checked"] = "2026-12-31T13:05:00+01:00"
+        save_positions(self.path, state)
+        self.assertEqual(load_positions(self.path)["positions"][0]["last_checked"],
+                         "2026-12-31T12:05:00+00:00")
+
     def test_unknown_position_and_bad_status_rejected(self):
         with self.assertRaises(KeyError):
             record_monitoring(self.path, "f" * 16, {"status": "MONITOR"}, self.now)
