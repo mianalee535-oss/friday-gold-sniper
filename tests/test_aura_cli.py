@@ -21,6 +21,16 @@ def csv_archive(n=35):
     return "\n".join(rows) + "\n"
 
 
+def dukascopy_archive(n=35, volume=False):
+    rows = ["timestamp,open,high,low,close" + (",volume" if volume else "")]
+    start = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    for i in range(n):
+        opened = start + timedelta(minutes=15 * i)
+        timestamp = int(opened.timestamp() * 1000)
+        rows.append(f"{timestamp},100,100.5,99.5,100" + (",12" if volume else ""))
+    return "\n".join(rows) + "\n"
+
+
 class AURACliTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -100,6 +110,36 @@ class AURACliTests(unittest.TestCase):
         self.assertEqual(second_code, 2)
         self.assertEqual(payload["ledger_state"], "UNAVAILABLE")
         self.assertEqual(len(load_ledger_file(ledger_path).entries), 5)
+
+    def test_dukascopy_csv_input_mode_replays(self):
+        self.csv_path.write_text(dukascopy_archive(), encoding="utf-8")
+        output = io.StringIO()
+        args = self.args("--input-format", "dukascopy", "--price-side", "BID")
+        with contextlib.redirect_stdout(output):
+            code = main(args)
+        payload = json.loads(output.getvalue())
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["state"], "VERIFIED")
+        self.assertEqual(payload["observations"], 5)
+
+    def test_dukascopy_volume_without_provenance_fails_closed(self):
+        self.csv_path.write_text(dukascopy_archive(volume=True), encoding="utf-8")
+        output = io.StringIO()
+        args = self.args("--input-format", "dukascopy", "--price-side", "BID")
+        with contextlib.redirect_stdout(output):
+            code = main(args)
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(output.getvalue())["state"], "UNAVAILABLE")
+
+    def test_dukascopy_volume_with_declared_provenance_replays(self):
+        self.csv_path.write_text(dukascopy_archive(volume=True), encoding="utf-8")
+        output = io.StringIO()
+        args = self.args("--input-format", "dukascopy", "--price-side", "BID",
+                         "--volume-provenance", "BROKER")
+        with contextlib.redirect_stdout(output):
+            code = main(args)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["state"], "VERIFIED")
 
     def test_insufficient_history_returns_nonzero(self):
         self.csv_path.write_text(csv_archive(30), encoding="utf-8")
