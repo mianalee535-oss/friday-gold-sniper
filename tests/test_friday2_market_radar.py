@@ -133,6 +133,24 @@ class MarketRadarTests(unittest.TestCase):
         out = apply_swing_level_lifecycle(data, mapped)
         self.assertEqual(out["status"], "UNAVAILABLE")
 
+    def test_swing_lifecycle_rejects_non_boolean_active_flag(self):
+        data = candles([(100,101,99,100)]*5)
+        mapped = [{"price": 100, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": data[0].time, "provenance": "test",
+                   "active": "false"}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("active flag", out["reason"])
+
+    def test_swing_lifecycle_rejects_non_string_provenance(self):
+        data = candles([(100,101,99,100)]*5)
+        mapped = [{"price": 100, "kind": "BUY_SIDE", "source": ["TEST_SWING"],
+                   "formed_at": data[0].time, "provenance": {"source": "test"},
+                   "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("provenance", out["reason"])
+
     def test_proximity_event_near_mapped_level(self):
         rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
         out = scan_market_events(candles(rows), [level()])
