@@ -31,3 +31,25 @@ def momentum_finding(report, *, source_id: str) -> Finding:
          f"Latest true-range expansion ratio: {event.expansion_ratio:.4f}.",
          "Price-only displacement; not proof of order flow."),
         source_id)
+
+
+def auction_finding(report) -> Finding:
+    """Convert a validated auction report while preserving profile provenance."""
+    source_id = getattr(report, "source_id", None)
+    if not isinstance(source_id, str) or not source_id.strip():
+        raise ValueError("auction report must carry a non-empty evidence source_id")
+    if getattr(report, "state", None) != "VERIFIED":
+        return Finding("auction_profile", "NEUTRAL", "UNAVAILABLE",
+                       ("Auction profile did not validate.",), source_id)
+    direction = getattr(report, "direction", None)
+    classification = getattr(report, "classification", None)
+    reason = getattr(report, "reason", None)
+    if (direction not in {"BULLISH", "BEARISH", "NEUTRAL"}
+            or not isinstance(classification, str) or not classification
+            or not isinstance(reason, str)):
+        return Finding("auction_profile", "NEUTRAL", "UNAVAILABLE",
+                       ("Auction report fields are malformed.",), source_id)
+    status = "VERIFIED" if direction in {"BULLISH", "BEARISH"} else "OBSERVED"
+    return Finding("auction_profile", direction, status,
+                   (f"Auction classification: {classification}.", reason),
+                   source_id)
