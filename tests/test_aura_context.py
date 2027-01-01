@@ -36,7 +36,9 @@ class AURAContextTests(unittest.TestCase):
     def test_future_append_does_not_change_prior_snapshot(self):
         data = bars()
         before = analyse_timeframe(data, "M15")
-        extended = data + bars(1, trend=-100)
+        future = {"open": 108.0, "high": 111.0, "low": 107.5, "close": 110.0,
+                  "close_time": "2027-01-01T00:40:00+00:00"}
+        extended = data + [future]
         after = analyse_timeframe(extended, "M15")
         self.assertEqual(before, analyse_timeframe(data[:], "M15"))
         self.assertNotEqual(before.close, after.close)
