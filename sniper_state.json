@@ -8,10 +8,10 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T21:01:22.433877+04:00",
+    "updated_at": "2027-01-01T21:16:39.873299+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
-    "atr": 0.55,
+    "atr": 0.56,
     "structure": {
       "labels": [
         "LH",
@@ -884,6 +884,16 @@
     },
     {
       "time_muscat": "2027-01-01T21:01:22.433877+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T21:16:39.873299+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
