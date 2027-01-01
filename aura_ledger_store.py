@@ -93,7 +93,10 @@ def append_ledger_batch(path: str | os.PathLike,
     """Validate and atomically append a complete batch, or append nothing."""
     if not isinstance(records, (list, tuple)):
         return LedgerStoreReport("UNAVAILABLE", (), ("Record batch must be a list or tuple.",))
-    target = Path(path)
+    try:
+        target = Path(path)
+    except (TypeError, ValueError, OSError):
+        return LedgerStoreReport("UNAVAILABLE", (), ("Ledger path is invalid.",))
     with _STORE_LOCK:
         current = load_ledger_file(target)
         if current.state != "VERIFIED":
