@@ -17,7 +17,7 @@ def level(price=100, kind="BUY_SIDE", formed_at="2026-12-31T00:00:00+00:00"):
 class MarketRadarTests(unittest.TestCase):
     def test_confirmed_swing_high_uses_confirmation_time(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
-                (104,103,100,101), (101,102,99,100)]
+                (102,103,100,101), (101,102,99,100)]
         out = map_confirmed_swing_levels(candles(rows), left_bars=2, right_bars=2)
         highs = [item for item in out["levels"] if item["kind"] == "BUY_SIDE"]
         self.assertEqual(len(highs), 1)
@@ -40,7 +40,7 @@ class MarketRadarTests(unittest.TestCase):
 
     def test_swing_mapper_is_non_actionable(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
-                (104,103,100,101), (101,102,99,100)]
+                (102,103,100,101), (101,102,99,100)]
         out = map_confirmed_swing_levels(candles(rows))
         self.assertTrue(out["research_only"])
         self.assertFalse(out["actionable"])
