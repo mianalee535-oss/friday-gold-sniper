@@ -183,7 +183,7 @@ def detect_scenarios(m5, levels):
             elif setup == "SWEEP_REVERSAL" and ((direction == "BUY" and cur.low <= p + tol) or
                                                 (direction == "SELL" and cur.high >= p - tol)):
                 found.append(_candidate(level, setup, direction, "CONFIRMED",
-                                        confirmed_entry, stop, cur))
+                                        confirmed_entry, stop, cur, levels))
     dedup = {x["candidate_id"]: x for x in found}
     return {"status": "CANDIDATES" if dedup else "NO_CANDIDATE",
             "candidate_count": len(dedup), "candidates": list(dedup.values()),
