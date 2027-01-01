@@ -73,6 +73,23 @@ class AURALedgerTests(unittest.TestCase):
                 sequence=True, event_id="evt-006", occurred_at="2027-01-01T10:00:00Z",
                 instrument="XAUUSD", state="NO_TRADE", snapshot={})
 
+    def test_unhashable_state_is_rejected(self):
+        with self.assertRaises(ValueError):
+            build_ledger_entry(
+                sequence=1, event_id="evt-007", occurred_at="2027-01-01T10:00:00Z",
+                instrument="XAUUSD", state=["NO_TRADE"], snapshot={})
+
+    def test_malformed_state_in_existing_record_fails_closed(self):
+        entry = self.first()
+        entry["state"] = ["NO_TRADE"]
+        self.assertFalse(verify_ledger([entry])[0])
+
+    def test_float_sequence_is_rejected(self):
+        with self.assertRaises(ValueError):
+            build_ledger_entry(
+                sequence=1.0, event_id="evt-008", occurred_at="2027-01-01T10:00:00Z",
+                instrument="XAUUSD", state="NO_TRADE", snapshot={})
+
     def test_empty_ledger_is_valid(self):
         self.assertEqual(verify_ledger([]), (True, ()))
 
