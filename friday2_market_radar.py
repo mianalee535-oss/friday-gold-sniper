@@ -40,6 +40,77 @@ def _valid_candle(c):
         return False
 
 
+def map_confirmed_swing_levels(candles, left_bars=2, right_bars=2, max_levels=200):
+    """Map confirmed OHLC swing levels without using future information.
+
+    A pivot at index i is emitted only after right_bars later candles exist.
+    formed_at is the confirmation candle time (not the earlier pivot time),
+    so downstream consumers cannot treat the level as known prematurely.
+    """
+    unavailable = {"status": "UNAVAILABLE", "levels": [],
+                   "research_only": True, "actionable": False}
+    if not isinstance(candles, list):
+        return {**unavailable, "reason": "Candles must be a list"}
+    for name, value in (("left_bars", left_bars), ("right_bars", right_bars),
+                        ("max_levels", max_levels)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            return {**unavailable, "reason": name + " must be a positive integer"}
+    if len(candles) < left_bars + right_bars + 1:
+        return {**unavailable, "reason": "Insufficient candles to confirm swing levels"}
+
+    stamps = []
+    previous = None
+    for index, candle in enumerate(candles):
+        if not _valid_candle(candle):
+            return {**unavailable, "reason": "Invalid OHLC at index " + str(index)}
+        try:
+            stamp = _stamp(candle.time)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return {**unavailable, "reason": "Invalid timestamp at index " + str(index)}
+        if previous is not None and stamp <= previous:
+            return {**unavailable, "reason": "Candles not strictly chronological"}
+        stamps.append(stamp)
+        previous = stamp
+
+    levels = []
+    stop = len(candles) - right_bars
+    for index in range(left_bars, stop):
+        pivot = candles[index]
+        neighbours = candles[index-left_bars:index] + candles[index+1:index+right_bars+1]
+        left_window = candles[index-left_bars:index]
+        right_window = candles[index+1:index+right_bars+1]
+        confirmed_at = candles[index + right_bars].time
+        provenance = ("OHLC_SWING_V1:left=" + str(left_bars)
+                      + ",right=" + str(right_bars)
+                      + ",confirmed_at=" + str(confirmed_at))
+        if all(pivot.high > item.high for item in neighbours):
+            levels.append({
+                "price": float(pivot.high), "kind": "BUY_SIDE",
+                "source": "OHLC_CONFIRMED_SWING_HIGH",
+                "formed_at": confirmed_at, "pivot_time": pivot.time,
+                "provenance": provenance, "active": True,
+            })
+        if all(pivot.low < item.low for item in neighbours):
+            levels.append({
+                "price": float(pivot.low), "kind": "SELL_SIDE",
+                "source": "OHLC_CONFIRMED_SWING_LOW",
+                "formed_at": confirmed_at, "pivot_time": pivot.time,
+                "provenance": provenance, "active": True,
+            })
+
+    levels.sort(key=lambda item: (_stamp(item["formed_at"]), item["kind"], item["price"]))
+    if len(levels) > max_levels:
+        levels = levels[-max_levels:]
+    return {"status": "MAPPED", "as_of": candles[-1].time,
+            "levels": levels, "level_count": len(levels),
+            "method": {"left_bars": left_bars, "right_bars": right_bars,
+                       "max_levels": max_levels},
+            "limitations": ["OHLC swing levels are structural price references, not proof of resting liquidity",
+                            "confirmation requires right_bars later candles",
+                            "caller must attest candle closure and interval"],
+            "research_only": True, "actionable": False}
+
+
 def scan_market_events(candles, levels, proximity_range_fraction=0.50,
                        compression_ratio=0.70, displacement_ratio=1.50):
     """Return causal event observations at the latest closed-candle timestamp.
