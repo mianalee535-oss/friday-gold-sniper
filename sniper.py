@@ -1283,35 +1283,44 @@ def format_signal(trade, time_str, price):
     )
 
 
+LAST_DELIVERY = {"status": None, "detail": None}
+
+
 def deliver(msg):
     """Live default ON (Ali bhai hukum 2027-01-01): confirmed signal
     WhatsApp group me jata hai. FRIDAY_SEND_ENABLED=0 ho to band.
     Token/instance/chat missing hon to log me saaf wajah, chup nahi."""
     missing = delivery_missing()
     if not SEND_ENABLED:
+        LAST_DELIVERY.update(status="band", detail="FRIDAY_SEND_ENABLED=0")
         print("[SEND BAND — FRIDAY_SEND_ENABLED=0 hai, message nahi gaya"
               + (f"; missing: {', '.join(missing)}" if missing else "")
               + "]\n" + msg)
         return False
     if missing:
+        LAST_DELIVERY.update(status="blocked", detail=", ".join(missing))
         print("[DELIVERY BLOCKED — message nahi gaya; ye missing hai: "
               f"{', '.join(missing)}]\n" + msg)
         return False
     url = f"https://api.green-api.com/waInstance{INSTANCE_ID}/sendMessage/{GREEN_TOKEN}"
-    try:
-        r = requests.post(url, json={"chatId": CHAT_ID, "message": msg}, timeout=20)
-        if r.status_code < 400:
-            print(f"[WHATSAPP SIGNAL BHEJ DIYA — status {r.status_code}]")
-            return True
-        # Response body log nahi karte (privacy); sirf status + wajah.
-        print(f"[DELIVERY BLOCKED — Green-API status {r.status_code}; "
-              "instance/token/chat ID aur WhatsApp authorization check karo]")
-        return False
-    except Exception as e:
-        # Exception me URL/token aa sakta hai, is liye sirf type print karo.
-        print(f"[DELIVERY BLOCKED — WhatsApp request fail ({type(e).__name__}); "
-              "network/Green-API check karo]")
-        return False
+    for koshish in (1, 2):
+        try:
+            r = requests.post(url, json={"chatId": CHAT_ID, "message": msg}, timeout=20)
+            if r.status_code < 400:
+                LAST_DELIVERY.update(status="bhej_diya",
+                                     detail=f"Green-API {r.status_code}, koshish {koshish}")
+                print(f"[WHATSAPP SIGNAL BHEJ DIYA — status {r.status_code}]")
+                return True
+            LAST_DELIVERY.update(status="blocked",
+                                 detail=f"Green-API status {r.status_code}")
+            print(f"[DELIVERY BLOCKED — Green-API status {r.status_code}; "
+                  "instance/token/chat ID aur WhatsApp authorization check karo]")
+        except Exception as e:
+            LAST_DELIVERY.update(status="blocked",
+                                 detail=f"request fail {type(e).__name__}")
+            print(f"[DELIVERY BLOCKED — WhatsApp request fail ({type(e).__name__}); "
+                  "network/Green-API check karo]")
+    return False
 
 
 # ---------------- Chart image (purane live bot se, 2027-01-01) ----------------
@@ -1956,7 +1965,8 @@ def analyze():
                           "missed_audit": result.get("missed_audit"),
                           "pdh": result.get("pdh"), "pdl": result.get("pdl"),
                           "send_enabled": SEND_ENABLED,
-                          "delivery_missing": delivery_missing()}
+                          "delivery_missing": delivery_missing(),
+                          "last_delivery": dict(LAST_DELIVERY)}
     save_state(state)
 
 
