@@ -7,7 +7,7 @@ an independently reviewed mapper; missing provenance fails closed.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from statistics import median
 import hashlib
 import math
@@ -93,7 +93,8 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
         event_id = hashlib.sha256(
             (str(current.time) + "|" + str(level["source"]) + "|" + kind
              + "|" + str(level["price"]) + "|" + str(level["provenance"])
-             + "|" + str(level["formed_at"])).encode()).hexdigest()[:20]
+             + "|" + _stamp(level["formed_at"]).astimezone(timezone.utc).isoformat()
+             ).encode()).hexdigest()[:20]
         events.append({
             "event_id": event_id, "event_type": kind, "time": current.time,
             "level_price": float(level["price"]), "level_kind": level["kind"],
@@ -119,13 +120,15 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
                 or not provenance or not _finite_positive_number(price) or not formed_at):
             continue
         try:
-            if _stamp(formed_at) > stamps[-1]:
+            formed_stamp = _stamp(formed_at)
+            if formed_stamp > stamps[-1]:
                 continue
         except (TypeError, ValueError, OverflowError):
             continue
         if level.get("active", True) is not True:
             continue
-        identity = (str(price), kind, str(source), str(provenance), str(formed_at))
+        formed_at_utc = formed_stamp.astimezone(timezone.utc).isoformat()
+        identity = (str(price), kind, str(source), str(provenance), formed_at_utc)
         if identity in seen_levels:
             continue
         seen_levels.add(identity)
