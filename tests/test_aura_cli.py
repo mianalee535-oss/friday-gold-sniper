@@ -1,0 +1,90 @@
+"""Tests for the AURA historical replay CLI."""
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from aura_cli import main
+
+
+def csv_archive(n=35):
+    rows = ["open_time,close_time,open,high,low,close"]
+    start = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    for i in range(n):
+        opened = start + timedelta(minutes=15 * i)
+        closed = opened + timedelta(minutes=15)
+        rows.append(f"{opened.isoformat()},{closed.isoformat()},100,100.5,99.5,100")
+    return "\n".join(rows) + "\n"
+
+
+class AURACliTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.csv_path = Path(self.temp.name) / "archive.csv"
+        self.csv_path.write_text(csv_archive(), encoding="utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def args(self, *extra):
+        return [
+            "--csv", str(self.csv_path), "--instrument", "XAUUSD",
+            "--interval", "M15", "--price-side", "MID",
+            "--as-of", "2027-01-01T08:45:00Z",
+            "--source-id", "local-archive-2027", *extra,
+        ]
+
+    def test_valid_archive_emits_replay_summary(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(self.args())
+        payload = json.loads(output.getvalue())
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["state"], "VERIFIED")
+        self.assertEqual(payload["observations"], 5)
+        self.assertFalse(payload["actionable"])
+
+    def test_optional_observation_details_are_emitted(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(self.args("--include-observations"))
+        payload = json.loads(output.getvalue())
+        self.assertEqual(code, 0)
+        self.assertEqual(len(payload["observation_details"]), 5)
+
+    def test_invalid_archive_returns_nonzero_and_unavailable(self):
+        self.csv_path.write_text("broken\n", encoding="utf-8")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(self.args())
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(output.getvalue())["state"], "UNAVAILABLE")
+
+    def test_output_file_is_written(self):
+        output_path = Path(self.temp.name) / "report.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = main(self.args("--output", str(output_path)))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output_path.read_text())["state"], "VERIFIED")
+
+    def test_missing_csv_file_returns_nonzero(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(self.args("--csv", str(Path(self.temp.name) / "missing.csv")))
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(output.getvalue())["state"], "UNAVAILABLE")
+
+    def test_insufficient_history_returns_nonzero(self):
+        self.csv_path.write_text(csv_archive(30), encoding="utf-8")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(self.args())
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(output.getvalue())["state"], "UNAVAILABLE")
+
+
+if __name__ == "__main__":
+    unittest.main()
