@@ -89,6 +89,20 @@ class AuditLedgerTests(unittest.TestCase):
                 append_scan_record(path, {"status": "NO_TRADE"},
                                    {"github_run_id": "804", "github_run_attempt": "1"})
 
+    def test_unhashed_record_after_hash_chain_begins_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "mixed.jsonl"
+            append_scan_record(
+                path, {"status": "WAIT"},
+                {"github_run_id": "808", "github_run_attempt": "1"})
+            legacy = build_scan_record({"status": "WAIT", "reason": "legacy inserted"})
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(legacy) + "\\n")
+            with self.assertRaisesRegex(ValueError, "unhashed record after hash chain"):
+                append_scan_record(
+                    path, {"status": "NO_TRADE"},
+                    {"github_run_id": "809", "github_run_attempt": "1"})
+
     def test_legacy_unhashed_record_is_preserved_and_chained_forward(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "legacy.jsonl"
