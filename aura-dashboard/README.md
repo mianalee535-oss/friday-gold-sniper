@@ -1,38 +1,58 @@
-# A.U.R.A. Static Research Workspace
+# A.U.R.A. Research Workspace
 
-This is a static, responsive preview of the independent AURA research interface.
+The dashboard is a static, responsive research-only interface. The optional
+Python local service serves the dashboard and its read-only status API from the
+same loopback origin, so the browser does not need cross-origin permissions.
 
-## Current truth
-- All four critical gates display UNAVAILABLE because live providers are not connected.
-- No market price, trade setup, probability, or live signal is fabricated.
-- The page does not run the Python research engine.
-- It is not connected to a broker or notification service.
+## Local dashboard + API
+
+From the repository root, run:
+
+```bash
+python aura_api.py
+```
+
+Then open **http://127.0.0.1:8765/**. The service serves only the dashboard's
+`index.html`, `styles.css`, and `app.js` plus these read-only endpoints:
+
+- `GET /api/v1/health` — process health only.
+- `GET /api/v1/status` — truthful system state and gate availability.
+- Other paths return 404; POST requests return 405.
+
+The service binds to loopback only. Remote binding, market feeds, scanning,
+broker connections, notifications, and signal emission are not implemented.
+All four critical gates remain `UNAVAILABLE`; the mode remains
+`RESEARCH_ONLY` and actionable output remains disabled.
+
+## Current limitations
+
+- The page does not run the Python research engine or start historical replay.
+- It is not connected to a broker, market-data provider, or notification service.
+- The status API confirms process status only; it does not verify trading gates.
+- The ledger viewer checks JSON structure, allowed research states, sequence
+  continuity and hash-field formatting. It does **not** recompute SHA-256 record
+  hashes or verify chain links; use the Python ledger verifier for integrity.
 
 ## Free static hosting preparation
-The folder `aura-dashboard` is the static output directory. It has no build step,
-no paid dependency, no CDN, no external font, and no API key requirement.
-Cloudflare Pages deployment has not been performed; account authorization and
-the final backend/API connection remain separate steps.
 
-## Cloudflare Pages settings (when deployment is authorized)
+The `aura-dashboard` folder remains deployable as a static site with no build
+step, paid dependency, CDN, external font, or API key. Cloudflare Pages
+deployment has not been performed. A static Pages deployment has no Python API
+attached, so the status panel will correctly remain offline unless a separately
+reviewed same-origin backend/proxy is provided. Do not point the dashboard at an
+untrusted or cross-origin API.
+
+Suggested Cloudflare Pages settings (only when deployment is authorized):
 
 - Framework preset: None
 - Build command: leave empty
 - Build output directory: `aura-dashboard`
 - Root directory: repository root
-- Use the free static Pages tier; do not enable paid add-ons for this preview.
-
-Deployment has not been performed. The Python research engine still needs a
-separate, trusted API/backend connection before this page can show real replay
-or market data.
+- Free static Pages tier only; no paid add-ons.
 
 ## Local report viewer
 
-Open `index.html` in a modern browser. Under **Replay & ledger viewer**:
-
-- Select the JSON report written by `aura_cli.py --output report.json`.
-- Select the JSONL file passed to the CLI's `--ledger` option to view its latest records.
-- Imports are read locally in the browser; the page does not upload files to a server.
-- The replay viewer rejects reports not explicitly marked `research_only: true` and `actionable: false`.
-- The ledger viewer checks basic JSON structure, allowed research states, sequence continuity and hash-field formatting. It does **not** recompute SHA-256 record hashes or verify chain links; use the Python ledger verifier for integrity verification.
-- Both views are informational only and do not connect to live market data, a broker or signal delivery.
+Under **Replay & ledger viewer**, select the JSON report written by
+`aura_cli.py --output report.json` and the JSONL ledger file. Imports remain
+browser-local; files are not uploaded to the server. Replay reports must be
+explicitly marked `research_only: true` and `actionable: false`.
