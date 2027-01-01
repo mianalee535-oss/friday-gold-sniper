@@ -27,7 +27,9 @@ class AURADashboardTests(unittest.TestCase):
         js = (DASH / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("https://", html + css + js)
         self.assertNotIn("http://", html + css + js)
-        self.assertNotIn("fetch(", js)
+        self.assertIn('fetch("./api/v1/status"', js)
+        self.assertIn('credentials:"same-origin"', js)
+        self.assertIn('cache:"no-store"', js)
         self.assertNotIn("WebSocket", js)
 
     def test_mobile_layout_breakpoints_exist(self):
