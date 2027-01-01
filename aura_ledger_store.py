@@ -83,11 +83,11 @@ def _atomic_commit(target: Path, entries: list[dict],
         target.parent.mkdir(parents=True, exist_ok=True)
         fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.",
                                          suffix=".tmp", dir=str(target.parent))
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\\n") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             for record in entries:
                 handle.write(json.dumps(record, sort_keys=True,
                                         ensure_ascii=False, allow_nan=False))
-                handle.write("\\n")
+                handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp_name, target)
