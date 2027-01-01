@@ -82,6 +82,21 @@ class AURAReplayRecorderTests(unittest.TestCase):
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertFalse(self.path.exists())
 
+    def test_unhashable_verdict_state_is_refused(self):
+        verdict = SimpleNamespace(
+            state=["NO_TRADE"], bias="UNRESOLVED", supporting_families=(),
+            opposing_families=(), unavailable_families=(), reasons=(),
+            research_only=True, actionable=False)
+        observation = SimpleNamespace(
+            index=30, close_time="2027-01-01T07:45:00Z", close=100.0,
+            trend="RANGE_OR_MIXED", volatility="NORMAL", structure_event=None,
+            momentum_direction=None, research_only=True, verdict=verdict)
+        report = SimpleNamespace(
+            state="VERIFIED", research_only=True, actionable=False,
+            instrument="XAUUSD", data_source_id="source-2027",
+            observations=(observation,))
+        self.assertEqual(self.record(report).state, "UNAVAILABLE")
+
     def test_malformed_observation_is_refused(self):
         report = replay_report()
         malformed = SimpleNamespace(
