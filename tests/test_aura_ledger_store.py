@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from aura_ledger_store import append_ledger_file, load_ledger_file
+from aura_ledger_store import append_ledger_file, append_ledger_batch, load_ledger_file
 
 
 class AURALedgerStoreTests(unittest.TestCase):
@@ -89,6 +89,44 @@ class AURALedgerStoreTests(unittest.TestCase):
             instrument="XAUUSD", state="NO_TRADE", snapshot={})
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertEqual(len(load_ledger_file(self.path).entries), 1)
+
+    def test_batch_append_creates_contiguous_chain(self):
+        result = append_ledger_batch(self.path, [
+            {"event_id": "batch-1", "occurred_at": "2027-01-01T10:00:00Z",
+             "instrument": "XAUUSD", "state": "NO_TRADE", "snapshot": {"n": 1}},
+            {"event_id": "batch-2", "occurred_at": "2027-01-01T10:15:00Z",
+             "instrument": "XAUUSD", "state": "CONFLICT", "snapshot": {"n": 2}},
+        ])
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertEqual([x["sequence"] for x in result.entries], [1, 2])
+
+    def test_invalid_batch_record_refuses_entire_batch(self):
+        result = append_ledger_batch(self.path, [
+            {"event_id": "batch-1", "occurred_at": "2027-01-01T10:00:00Z",
+             "instrument": "XAUUSD", "state": "NO_TRADE", "snapshot": {}},
+            {"event_id": "batch-2", "occurred_at": "2027-01-01T10:15:00Z",
+             "instrument": "XAUUSD", "state": "ACTIONABLE", "snapshot": {}},
+        ])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
+
+    def test_duplicate_ids_inside_batch_refuse_entire_batch(self):
+        result = append_ledger_batch(self.path, [
+            {"event_id": "same", "occurred_at": "2027-01-01T10:00:00Z",
+             "instrument": "XAUUSD", "state": "NO_TRADE", "snapshot": {}},
+            {"event_id": "same", "occurred_at": "2027-01-01T10:15:00Z",
+             "instrument": "XAUUSD", "state": "NO_TRADE", "snapshot": {}},
+        ])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
+
+    def test_empty_batch_does_not_create_file(self):
+        result = append_ledger_batch(self.path, [])
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertFalse(self.path.exists())
+
+    def test_non_list_batch_fails_closed(self):
+        self.assertEqual(append_ledger_batch(self.path, None).state, "UNAVAILABLE")
 
     def test_failed_append_does_not_change_existing_valid_file(self):
         first = self.append()
