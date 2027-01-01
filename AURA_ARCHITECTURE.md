@@ -1,0 +1,41 @@
+# A.U.R.A. — Autonomous Unified Reasoning Assistant
+
+## Identity and separation
+A.U.R.A. is a new, independent trading-intelligence companion. It is not a rename, skin, fork, or upgraded interface for the existing F.R.I.D.A.Y. Radar. It must not import that radar's detector implementation or inherit its verdicts as truth. The two systems may later compare findings through a documented neutral interface.
+
+AURA's intended interaction style is a natural, concise, conversational assistant: it explains what it sees, what changed, what evidence supports each hypothesis, what would invalidate it, and why it is waiting. A voice/personality interface is a later product layer; it is not implemented by this research core.
+
+## Mission
+Observe a defined market universe continuously when valid data is available. Build multi-timeframe context, detect developing conditions, evaluate bullish and bearish scenarios, identify trap/risk conditions, and produce explainable research candidates only when evidence is sufficient. Do not promise prediction or treat a market move as inevitable.
+
+## Intelligence layers
+1. **Data integrity** — instrument identity, timestamp semantics, candle finality, gaps, duplicates, price side, volume provenance, feed health and staleness.
+2. **Context memory** — session, volatility regime, trend/range state, higher-timeframe structure, mapped levels and event history, all timestamped and versioned.
+3. **Independent detectors** — market structure, liquidity interaction, Wyckoff hypotheses, auction/value-area behaviour, momentum/displacement, compression, volatility expansion, failed breakouts/traps, session effects, and news risk.
+4. **Evidence arbitration** — compare independent detector families, deduplicate correlated evidence, expose disagreement, and preserve uncertainty.
+5. **Scenario engine** — bullish and bearish paths, trigger conditions, invalidation, target zones, timing constraints, and alternative explanations.
+6. **Signal research** — separate early/aggressive and confirmed models; track no-fill, missed moves, MFE/MAE, costs and execution assumptions independently.
+7. **Natural assistant interface** — explain decisions in plain language and answer questions about current market state. Voice is optional and separate.
+8. **Learning and audit** — immutable inputs, reproducible decisions, calibration, regime-aware out-of-sample tests, error/missed-opportunity reviews.
+
+## Evidence rules
+- A detector finding must identify its family, source, timestamp and observable evidence.
+- Repeated signals from one family do not count as independent confirmation.
+- Conflicting verified directional evidence produces CONFLICT / NO_TRADE.
+- Missing or stale critical data fails closed.
+- OHLC candles alone do not prove hidden institutional orders or true order flow.
+- No fabricated probabilities. Confidence is withheld until calibrated on out-of-sample data.
+- Every research signal records the data snapshot, detector versions, scenario, entry hypothesis, invalidation, risk, and reason for abstention where relevant.
+
+## Signal states
+- UNAVAILABLE: required evidence is malformed or missing.
+- NO_TRADE: evidence is insufficient or no valid setup exists.
+- CONFLICT: independent verified evidence disagrees.
+- RESEARCH_CANDIDATE: a directional hypothesis has sufficient research evidence, but it is not an actionable/live instruction.
+- ACTIONABLE: reserved for a future release only after separately approved execution, risk, session, news, broker and forward-validation gates. Not implemented.
+
+## Research and release gates
+AURA starts research-only. A candidate must be evaluated with causal/no-lookahead replay, month-by-month and regime-aware out-of-sample validation, realistic spread, slippage, commission, swap, partial-fill and rejection modelling where data exists. A minimum sample is not proof. The system must publish losing cases, missed moves, no-fills, drawdown, expectancy uncertainty and data limitations.
+
+## Initial implementation
+aura_reasoning.py is the first independent evidence-arbitration slice. It consumes structured findings from future detector modules and returns transparent research verdicts. It does not scan charts, fetch market data, generate calibrated probabilities, connect to a broker, or issue actionable signals. These capabilities must be built and validated as separate increments.
