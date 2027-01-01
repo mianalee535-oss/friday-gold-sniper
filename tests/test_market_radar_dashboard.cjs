@@ -36,6 +36,11 @@ test("rejects invalid outcome labels, negative counts and actionable reports", (
   assert.equal(validateAuditPayload({ ...base, summary: { ...base.summary, HIT_STOP: -1 } }), false);
   assert.equal(validateAuditPayload({ ...base, outcomes: [{ prediction_id: "p", outcome: "WIN", bars_observed: 1, horizon_bars: 2 }] }), false);
   assert.equal(validateAuditPayload({ ...base, outcomes: [{ prediction_id: "p", outcome: "EXPIRED", bars_observed: -1, horizon_bars: 2 }] }), false);
+  assert.equal(validateAuditPayload({ ...base, summary: { ...base.summary, HIT_TARGET: 1 } }), false);
+  assert.equal(validateAuditPayload({ ...base, outcomes: [
+    { prediction_id: "p", outcome: "EXPIRED", bars_observed: 1, horizon_bars: 2 },
+    { prediction_id: "p", outcome: "EXPIRED", bars_observed: 1, horizon_bars: 2 }
+  ] }), false);
 });
 
 test("keeps the local import size bounded", () => {
