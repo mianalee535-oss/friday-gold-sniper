@@ -96,7 +96,7 @@ class MarketRadarReplayTests(unittest.TestCase):
 
     def test_invalid_gap_guard_threshold_rejected(self):
         rows = make_candles([(100, 101, 99, 100)] * 14)
-        for threshold in (0, -1, float("nan"), float("inf"), True):
+        for threshold in (0, -1, float("nan"), float("inf"), True, 10**1000):
             with self.subTest(threshold=threshold):
                 with self.assertRaises(ValueError):
                     replay_market_radar(rows, [], horizon=3,
