@@ -13,3 +13,15 @@ The folder `aura-dashboard` is the static output directory. It has no build step
 no paid dependency, no CDN, no external font, and no API key requirement.
 Cloudflare Pages deployment has not been performed; account authorization and
 the final backend/API connection remain separate steps.
+
+## Cloudflare Pages settings (when deployment is authorized)
+
+- Framework preset: None
+- Build command: leave empty
+- Build output directory: `aura-dashboard`
+- Root directory: repository root
+- Use the free static Pages tier; do not enable paid add-ons for this preview.
+
+Deployment has not been performed. The Python research engine still needs a
+separate, trusted API/backend connection before this page can show real replay
+or market data.
