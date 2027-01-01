@@ -99,13 +99,22 @@ def _validate(state: dict) -> dict:
             event_ids.add(event_id)
             clean_events.append({"event_id": event_id, "event_type": event_type,
                                  "event_time": stamp.astimezone(timezone.utc).isoformat()})
+        last_checked = item.get("last_checked")
+        if last_checked is not None:
+            try:
+                checked = datetime.fromisoformat(last_checked.replace("Z", "+00:00"))
+                if checked.tzinfo is None or checked.utcoffset() is None:
+                    raise ValueError
+                last_checked = checked.astimezone(timezone.utc).isoformat()
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("Invalid position last_checked timestamp") from exc
         normalized.append({
             "position_id": pid, "direction": direction,
             "entry": float(entry), "stop": float(stop),
             "target1": float(tp1), "target2": float(tp2),
             "status": status, "partial_taken": item["partial_taken"],
             "created_at": parsed.astimezone(timezone.utc).isoformat(),
-            "last_checked": item.get("last_checked"),
+            "last_checked": last_checked,
             "events": clean_events,
         })
     return {"schema_version": SCHEMA_VERSION, "positions": normalized}
