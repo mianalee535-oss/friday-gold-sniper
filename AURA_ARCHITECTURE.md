@@ -49,6 +49,7 @@ aura_reasoning.py is the first independent evidence-arbitration slice. It consum
 - `aura_market_data.py`: closed-candle timestamp, interval, OHLC, chronology, duplicate, price-side and volume-provenance validation. It does not establish archive completeness or feed authenticity.
 - `aura_context.py`: causal EMA/ATR context, descriptive trend/volatility/structure and compression fields for each supplied timeframe. It does not resample timeframes or infer missing candles.
 - `aura_structure.py`: prior-range break and wick-sweep/reclaim observations. These are OHLC hypotheses only, not proof of actual stop runs or order-book liquidity.
+- `aura_wyckoff.py`: conservative Spring, Upthrust, Sign of Strength and Sign of Weakness OHLC hypotheses against prior-only ranges. These labels do not prove accumulation, distribution, institutional activity or future direction.
 - `aura_momentum.py`: latest-closed-bar directional displacement and range-expansion observer, with configurable ATR/body thresholds and causal prior-only baselines. It is a price-only observation, not order flow.\n- `aura_auction.py`: provenance-aware interaction with externally supplied value-area/POC profiles; classifies acceptance, testing, rejection and inside-value states. It does not compute a volume profile or infer hidden orders.
 - `aura_adapters.py`: conservative momentum and auction-profile adapters into the reasoning core; no-event remains observed/neutral and unavailable input stays unavailable.
 - `aura_reasoning.py` additionally rejects apparent multi-family confirmation when the findings share a single evidence-origin ID.
@@ -66,7 +67,7 @@ aura_reasoning.py is the first independent evidence-arbitration slice. It consum
 - Automated tests cover data integrity, detector behaviour, causality, evidence independence, session/news gates, ledger integrity and persistence, replay, CSV/CLI, and dashboard safety. The latest verified AURA CI run passed 187 tests, and the dashboard JavaScript syntax check passed.
 
 ## Explicitly not implemented yet
-No live or scheduled market feed, continuous radar-zone monitoring, live news/session providers or external schedule authentication, bid/ask execution model, volume-profile/order-book feed, Wyckoff or auction detector, calibrated probability model, trade-signal delivery, automatic live scanner-to-ledger/replay integration, broker integration, voice assistant, or hosted live dashboard is connected; only an undeployed static interface shell exists. Cloudflare hosting is deferred until a tested dashboard bundle exists.
+No live or scheduled market feed, continuous radar-zone monitoring, live news/session providers or external schedule authentication, bid/ask execution model, authenticated volume-profile/order-book feed, calibrated probability model, trade-signal delivery, automatic live scanner-to-ledger/replay integration, broker integration, voice assistant, or hosted live dashboard is connected; only an undeployed static interface shell exists. Wyckoff and auction modules are narrow OHLC/profile interaction observers, not complete Wyckoff methodology or a live auction feed. Cloudflare hosting is deferred until a tested dashboard bundle exists.
 
 
 ## Bounded batch scanner
