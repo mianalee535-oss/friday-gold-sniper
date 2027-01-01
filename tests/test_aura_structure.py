@@ -44,8 +44,8 @@ class AURAStructureTests(unittest.TestCase):
 
     def test_timezone_offsets_are_compared_as_instants(self):
         data = make_bars()
-        data[-2]["close_time"] = "2027-01-01T01:00:00+01:00"
-        data[-1]["close_time"] = "2027-01-01T00:15:00+00:00"
+        data[-2]["close_time"] = "2027-01-01T01:23:00+01:00"
+        data[-1]["close_time"] = "2027-01-01T00:24:00+00:00"
         self.assertEqual(detect_price_events(data, 20).state, "VERIFIED")
 
     def test_naive_close_timestamp_is_rejected(self):
