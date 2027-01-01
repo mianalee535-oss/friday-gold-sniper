@@ -98,7 +98,8 @@ A_POS_MIN = 0.35  # December dekh kar chuni hadd, overfit khatra saaf
 NEWS_BLOCK_MIN = 30
 # Live default ON: code lagate hi confirmed signal WhatsApp group me
 # jaye. Sirf FRIDAY_SEND_ENABLED=0 set karne par band hoga.
-SEND_ENABLED = os.environ.get("FRIDAY_SEND_ENABLED", "1").strip() != "0"
+# Ali bhai hukum 2027-01-01: group signal BAND. Dobara on sirf un ke hukum par.
+SEND_ENABLED = False
 TD_KEY = os.environ.get("TWELVEDATA_API_KEY", "").strip()
 
 
