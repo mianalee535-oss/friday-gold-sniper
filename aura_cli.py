@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from aura_csv import import_candle_csv
+from aura_duka_csv import import_dukascopy_csv
 from aura_replay import replay_candles
 from aura_replay_recorder import record_replay_observations
 
@@ -15,7 +16,9 @@ from aura_replay_recorder import record_replay_observations
 def _parser():
     parser = argparse.ArgumentParser(
         description="Run AURA's causal, research-only historical OHLC observation replay.")
-    parser.add_argument("--csv", required=True, help="Path to strict OHLC CSV archive.")
+    parser.add_argument("--csv", required=True, help="Path to OHLC CSV archive.")
+    parser.add_argument("--input-format", choices=("aura", "dukascopy"), default="aura",
+                        help="CSV schema; Dukascopy uses UTC Unix-millisecond timestamps.")
     parser.add_argument("--instrument", required=True, help="Exact instrument identifier.")
     parser.add_argument("--interval", required=True, help="Candle interval, e.g. M15.")
     parser.add_argument("--price-side", required=True, choices=("BID", "ASK", "MID"))
@@ -39,7 +42,8 @@ def main(argv=None) -> int:
         payload = {"state": "UNAVAILABLE", "issues": [f"CSV file could not be read: {exc}"],
                    "research_only": True, "actionable": False}
         return _emit(payload, args.output, 2)
-    imported = import_candle_csv(
+    importer = import_dukascopy_csv if args.input_format == "dukascopy" else import_candle_csv
+    imported = importer(
         csv_text, instrument=args.instrument, interval=args.interval,
         price_side=args.price_side, as_of=args.as_of,
         volume_provenance=args.volume_provenance)
