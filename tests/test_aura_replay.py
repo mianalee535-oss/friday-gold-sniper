@@ -1,5 +1,7 @@
 """Tests for AURA's causal historical observation replay."""
 import unittest
+from unittest.mock import patch
+import aura_replay
 from datetime import datetime, timedelta, timezone
 
 from aura_replay import replay_candles
@@ -72,6 +74,49 @@ class AURAReplayTests(unittest.TestCase):
         result = replay(make_bars())
         self.assertTrue(any("Session and news gates were not supplied" in reason
                             for reason in result.reasons))
+
+    def test_replay_uses_bounded_detector_windows(self):
+        bars = make_bars(120)
+        lengths = {"context": [], "structure": [], "momentum": [], "validation": []}
+        original_context = aura_replay.analyse_timeframe
+        original_structure = aura_replay.detect_price_events
+        original_momentum = aura_replay.detect_momentum_expansion
+        original_validation = aura_replay.validate_market_data
+
+        def context_spy(data, timeframe):
+            lengths["context"].append(len(data))
+            return original_context(data, timeframe)
+
+        def structure_spy(data, lookback=20):
+            lengths["structure"].append(len(data))
+            return original_structure(data, lookback)
+
+        def momentum_spy(data):
+            lengths["momentum"].append(len(data))
+            return original_momentum(data)
+
+        def validation_spy(data, **kwargs):
+            lengths["validation"].append(len(data))
+            return original_validation(data, **kwargs)
+
+        with patch.object(aura_replay, "analyse_timeframe", side_effect=context_spy), \
+             patch.object(aura_replay, "detect_price_events", side_effect=structure_spy), \
+             patch.object(aura_replay, "detect_momentum_expansion", side_effect=momentum_spy), \
+             patch.object(aura_replay, "validate_market_data", side_effect=validation_spy):
+            result = replay(bars)
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertLessEqual(max(lengths["context"]), 40)
+        self.assertLessEqual(max(lengths["structure"]), 21)
+        self.assertLessEqual(max(lengths["momentum"]), 31)
+        self.assertEqual(lengths["validation"], [120])
+
+    def test_context_window_matches_full_history_features(self):
+        bars = make_bars(80)
+        full = aura_replay.analyse_timeframe(bars, "M15")
+        tail = aura_replay.analyse_timeframe(bars[-40:], "M15")
+        for field in ("close", "ema_fast", "ema_slow", "atr", "trend",
+                      "volatility", "structure", "compression", "range_high", "range_low"):
+            self.assertEqual(getattr(full, field), getattr(tail, field), field)
 
     def test_structure_lookback_validation_fails_closed(self):
         result = replay_candles(
