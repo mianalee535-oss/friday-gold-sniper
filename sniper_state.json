@@ -8,10 +8,10 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T18:01:18.991972+04:00",
+    "updated_at": "2027-01-01T18:16:19.213691+04:00",
     "direction": "NO TRADE",
-    "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
-    "atr": 0.71,
+    "reason": "Plan B BUY (aggressive): deewar: entry se 1.28 pts par deewar 3577.82 hai, TP1 us ke paar hai; Plan C: Asia session (8:00-12:00) ke bahar",
+    "atr": 0.93,
     "structure": {
       "labels": [
         "LH",
@@ -30,7 +30,7 @@
       },
       "B": {
         "direction": "NO TRADE",
-        "block": null
+        "block": "Plan B BUY (aggressive): deewar: entry se 1.28 pts par deewar 3577.82 hai, TP1 us ke paar hai"
       },
       "C": {
         "direction": "NO TRADE",
@@ -121,18 +121,18 @@
       },
       {
         "level_name": "EQL",
-        "level": 3575.84,
+        "level": 3575.73,
         "sweep_reversal": {
-          "shart": "wick 3575.84 paar + band close andar + agli candle displacement",
-          "entry_tayyar": 3575.84,
-          "sl_tayyar": 3571.34,
-          "tp1_tayyar": 3582.14
+          "shart": "wick 3575.73 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3575.73,
+          "sl_tayyar": 3571.23,
+          "tp1_tayyar": 3582.03
         },
         "strong_close_flip": {
-          "shart": "strong body band close 3575.84 paar + 20 candles andar retest rejection, chase nahi",
-          "entry_tayyar": 3575.84,
-          "sl_tayyar": 3580.34,
-          "tp1_tayyar": 3569.54
+          "shart": "strong body band close 3575.73 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3575.73,
+          "sl_tayyar": 3580.23,
+          "tp1_tayyar": 3569.43
         }
       },
       {
@@ -201,22 +201,22 @@
       }
     ],
     "candle_simt": {
-      "simt": "SELL",
-      "wajah": "HTF bear 1/3, structure DOWN",
-      "ghalat_hadd": 3577.95,
-      "ghalat_shart": "3577.95 ke upar strong band close"
+      "simt": "BUY",
+      "wajah": "HTF bull 3/3, structure DOWN",
+      "ghalat_hadd": 3574.77,
+      "ghalat_shart": "3574.77 ke neeche strong band close"
     },
     "pre_move": {
       "judgement": "SELL",
       "chances": {
-        "upar": 10,
-        "neeche": 18,
-        "still": 72
+        "upar": 13,
+        "neeche": 17,
+        "still": 70
       },
       "is_compression": true,
-      "liquidity_upar": 3576.44,
-      "liquidity_neeche": 3575.84,
-      "ghalat_hadd": 3576.44,
+      "liquidity_upar": 3577.95,
+      "liquidity_neeche": 3575.73,
+      "ghalat_hadd": 3577.95,
       "wyckoff_state": null,
       "warning": null,
       "va_position": "above_vah",
@@ -231,7 +231,7 @@
       "day_low": 3569.96,
       "captured_pips": null,
       "signal_direction": "NO TRADE",
-      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+      "miss_wajah": "Plan B BUY (aggressive): deewar: entry se 1.28 pts par deewar 3577.82 hai, TP1 us ke paar hai; Plan C: Asia session (8:00-12:00) ke bahar"
     },
     "pdh": 3593.63208,
     "pdl": 3509.26446,
@@ -375,7 +375,32 @@
     }
   ],
   "early_alert_key": "SELL-3557.71-2026-12-31",
-  "opportunity_memory": [],
+  "opportunity_memory": [
+    {
+      "time_muscat": "2027-01-01T18:16:19.213691+04:00",
+      "plan": "B",
+      "type": "B_FLIP",
+      "direction": "BUY",
+      "mode": "aggressive",
+      "level": 3576.44,
+      "src": "AsianHigh",
+      "entry": 3576.54,
+      "sl": 3572.04,
+      "tp1": 3582.84,
+      "tp2": 3587.79,
+      "score": 8.593646480812854,
+      "raw_risk_pts": 1.62,
+      "risk_pts": 4.5,
+      "kill": 4,
+      "pos": 0.56,
+      "atr": 0.93,
+      "permitted": false,
+      "gates": [
+        "deewar: entry se 1.28 pts par deewar 3577.82 hai, TP1 us ke paar hai"
+      ],
+      "setup": "AsianHigh 3576.44 flip strong close paar, limit entry level par (pre-mapped jaal)"
+    }
+  ],
   "missed_audits": [
     {
       "time_muscat": "2027-01-01T10:01:24.392536+04:00",
@@ -696,6 +721,16 @@
       "captured_pips": null,
       "signal_direction": "NO TRADE",
       "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T18:16:19.213691+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan B BUY (aggressive): deewar: entry se 1.28 pts par deewar 3577.82 hai, TP1 us ke paar hai; Plan C: Asia session (8:00-12:00) ke bahar"
     }
   ]
 }
