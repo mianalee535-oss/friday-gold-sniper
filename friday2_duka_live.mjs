@@ -9,13 +9,19 @@ const requests = {
 
 const result = {};
 for (const [label, spec] of Object.entries(requests)) {
-  const rows = await getRealTimeRates({
-    instrument: "xauusd",
-    timeframe: spec.timeframe,
-    last: spec.last,
-    priceType: "bid",
-    format: "json",
-  });
+  let rows;
+  try {
+    rows = await getRealTimeRates({
+      instrument: "xauusd",
+      timeframe: spec.timeframe,
+      last: spec.last,
+      priceType: "bid",
+      format: "json",
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Dukascopy ${label} request failed: ${detail}`);
+  }
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new Error(`Dukascopy ${label} returned no latest candles`);
   }
