@@ -16,6 +16,7 @@ on:
       - "aura_*.py"
       - "tests/test_aura_*.py"
       - "tests/test_aura_dashboard.cjs"
+      - "tests/test_aura_scanner.py"
       - "aura-dashboard/**"
       - ".github/workflows/aura-tests.yml"
 
