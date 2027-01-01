@@ -17,9 +17,12 @@ def _stamp(value):
 
 
 def _finite_positive(value):
-    return (not isinstance(value, bool)
-            and isinstance(value, (int, float))
-            and math.isfinite(value) and value > 0)
+    try:
+        return (not isinstance(value, bool)
+                and isinstance(value, (int, float))
+                and math.isfinite(value) and value > 0)
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 def _valid_candle(candle):
