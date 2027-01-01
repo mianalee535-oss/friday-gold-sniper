@@ -27,6 +27,16 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         return {"status": "INSUFFICIENT_HISTORY", "events": [],
                 "summary": {}, "research_only": True, "trade_metrics_available": False}
 
+    # Validate the complete archive before using its tail as future labels.
+    # Prefix-only validation would miss malformed/out-of-order candles that
+    # appear solely inside the forward-label horizon.
+    archive_check = scan_market_events(
+        candles, levels, proximity_range_fraction=proximity_range_fraction)
+    if archive_check["status"] == "UNAVAILABLE":
+        return {"status": "UNAVAILABLE", "reason": archive_check["reason"],
+                "events": [], "summary": {}, "research_only": True,
+                "trade_metrics_available": False}
+
     seen = set()
     records = []
     for index in range(4, len(candles) - horizon):
