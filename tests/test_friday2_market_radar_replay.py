@@ -73,6 +73,35 @@ class MarketRadarReplayTests(unittest.TestCase):
             replay_market_radar(make_candles([(100, 101, 99, 100)] * 10),
                                 [], horizon=0)
 
+    def test_optional_gap_guard_fails_closed_on_large_archive_gap(self):
+        rows = make_candles([(100, 101, 99, 100)] * 14)
+        shifted = []
+        for index, candle in enumerate(rows):
+            stamp = datetime.fromisoformat(candle.time)
+            if index >= 7:
+                stamp += timedelta(hours=1)
+            shifted.append(type(candle)(stamp.isoformat(), candle.open,
+                                        candle.high, candle.low, candle.close))
+        result = replay_market_radar(shifted, [make_level()], horizon=3,
+                                     max_gap_seconds=600)
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertIn("gap", result["reason"].lower())
+        self.assertEqual(result["gap_check"]["index"], 7)
+        self.assertEqual(result["events"], [])
+
+    def test_gap_guard_is_opt_in_for_session_aware_archives(self):
+        rows = make_candles([(100, 101, 99, 100)] * 14)
+        result = replay_market_radar(rows, [], horizon=3)
+        self.assertEqual(result["status"], "REPLAYED")
+
+    def test_invalid_gap_guard_threshold_rejected(self):
+        rows = make_candles([(100, 101, 99, 100)] * 14)
+        for threshold in (0, -1, float("nan"), float("inf"), True):
+            with self.subTest(threshold=threshold):
+                with self.assertRaises(ValueError):
+                    replay_market_radar(rows, [], horizon=3,
+                                        max_gap_seconds=threshold)
+
     def test_neutral_events_have_no_directional_excursion(self):
         result = replay_market_radar(
             make_candles([(100, 110, 90, 100)] * 8 + [(100, 100.2, 99.8, 100)] * 4), [], horizon=2)
