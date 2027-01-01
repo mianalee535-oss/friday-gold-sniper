@@ -118,6 +118,33 @@ class AURAReplayTests(unittest.TestCase):
                       "volatility", "structure", "compression", "range_high", "range_low"):
             self.assertEqual(getattr(full, field), getattr(tail, field), field)
 
+    def test_configured_archive_gap_limit_rejects_large_gap(self):
+        bars = make_bars(40)
+        bars[35]["open_time"] = (
+            datetime.fromisoformat(bars[34]["close_time"]) + timedelta(minutes=30)
+        ).isoformat()
+        bars[35]["close_time"] = (
+            datetime.fromisoformat(bars[35]["open_time"]) + timedelta(minutes=15)
+        ).isoformat()
+        result = replay_candles(
+            bars, instrument="XAUUSD", interval="M15", price_side="MID",
+            data_source_id="historical-feed-2027", max_gap_seconds=900)
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("gap exceeds configured" in issue for issue in result.reasons))
+
+    def test_archive_gap_limit_is_optional_for_session_closures(self):
+        bars = make_bars(40)
+        bars[35]["open_time"] = (
+            datetime.fromisoformat(bars[34]["close_time"]) + timedelta(hours=48)
+        ).isoformat()
+        bars[35]["close_time"] = (
+            datetime.fromisoformat(bars[35]["open_time"]) + timedelta(minutes=15)
+        ).isoformat()
+        result = replay_candles(
+            bars, instrument="XAUUSD", interval="M15", price_side="MID",
+            data_source_id="historical-feed-2027")
+        self.assertEqual(result.state, "VERIFIED")
+
     def test_structure_lookback_validation_fails_closed(self):
         result = replay_candles(
             make_bars(), instrument="XAUUSD", interval="M15", price_side="MID",
