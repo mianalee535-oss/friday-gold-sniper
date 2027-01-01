@@ -5,6 +5,7 @@ Consumes closed, chronological candles only. It emits analysis candidates, never
 from __future__ import annotations
 
 from datetime import datetime
+from math import isfinite
 from typing import Optional
 
 from friday2_core import Candle, Zone, equal_levels, swing_points
@@ -265,6 +266,7 @@ def detect_plan_a(candles: list[Candle], atr_value: float,
     if (not isinstance(min_body_fraction, (int, float)) or isinstance(min_body_fraction, bool)
             or not 0.5 <= min_body_fraction <= 1.0
             or not isinstance(min_body_atr, (int, float)) or isinstance(min_body_atr, bool)
+            or not isfinite(min_body_fraction) or not isfinite(min_body_atr)
             or min_body_atr <= 0):
         return {"status": "WAIT", "plan": "A", "reason": "Invalid displacement thresholds"}
 
