@@ -1,9 +1,9 @@
-"Causal replay diagnostics for independent MARKET RADAR observations.
+"""Causal replay diagnostics for independent MARKET RADAR observations.
 
 Future candles are used only to label post-event excursions. They never enter
 the event detector's prefix. This is not a trade/PnL backtest: no entry model,
 fills, spread, slippage, commission, or stop/target rules are assumed.
-"
+"""
 from __future__ import annotations
 
 from collections import defaultdict
