@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import math
 from typing import Iterable, Mapping
 
 
@@ -52,11 +53,12 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
     issues = []
     if not isinstance(instrument, str) or not instrument.strip():
         issues.append("Instrument identity is missing.")
-    if interval not in _ALLOWED_INTERVALS:
+    if not isinstance(interval, str) or interval not in _ALLOWED_INTERVALS:
         issues.append("Unsupported or missing candle interval.")
-    if price_side not in _ALLOWED_SIDES:
+    if not isinstance(price_side, str) or price_side not in _ALLOWED_SIDES:
         issues.append("Price side must be explicitly BID, ASK, or MID.")
-    if volume_provenance not in {"TICK", "REAL", "BROKER", "UNAVAILABLE"}:
+    if (not isinstance(volume_provenance, str) or
+            volume_provenance not in {"TICK", "REAL", "BROKER", "UNAVAILABLE"}):
         issues.append("Volume provenance is not recognised.")
     cutoff = _parse_time(as_of)
     if cutoff is None:
@@ -64,7 +66,7 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
 
     try:
         rows = list(candles)
-    except (TypeError, ValueError):
+    except Exception:
         rows = []
         issues.append("Candle collection is not readable.")
     if not rows:
@@ -75,7 +77,7 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
     first_open = None
     last_close = None
     accepted = 0
-    duration = _ALLOWED_INTERVALS.get(interval)
+    duration = _ALLOWED_INTERVALS.get(interval) if isinstance(interval, str) else None
     seen = set()
 
     for index, candle in enumerate(rows):
@@ -106,7 +108,7 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
             issues.append(f"Candle {index}: OHLC values must be numeric.")
             continue
         o, h, l, c = values
-        if not all(__import__("math").isfinite(v) for v in values):
+        if not all(math.isfinite(v) for v in values):
             issues.append(f"Candle {index}: OHLC values must be finite.")
             continue
         if l > min(o, c) or h < max(o, c) or l > h:
