@@ -9,6 +9,7 @@ import sys
 
 from aura_csv import import_candle_csv
 from aura_replay import replay_candles
+from aura_replay_recorder import record_replay_observations
 
 
 def _parser():
@@ -26,6 +27,7 @@ def _parser():
     parser.add_argument("--include-observations", action="store_true",
                         help="Include each per-candle research observation in JSON output.")
     parser.add_argument("--output", help="Optional JSON output path; stdout is used otherwise.")
+    parser.add_argument("--ledger", help="Optional JSONL research ledger path for replay observations.")
     return parser
 
 
@@ -52,6 +54,19 @@ def main(argv=None) -> int:
         volume_provenance=args.volume_provenance,
         structure_lookback=args.structure_lookback)
     counts = Counter(item.verdict.state for item in replay.observations)
+    ledger_state = "NOT_CONFIGURED"
+    ledger_issues = []
+    if args.ledger and replay.state == "VERIFIED":
+        recorded = record_replay_observations(
+            args.ledger, replay,
+            detector_versions={
+                "aura_context": "dev", "aura_structure": "dev",
+                "aura_momentum": "dev", "aura_reasoning": "dev"},
+            market_snapshot={
+                "interval": args.interval, "price_side": args.price_side,
+                "volume_provenance": args.volume_provenance})
+        ledger_state = recorded.state
+        ledger_issues = list(recorded.issues)
     payload = {
         "state": replay.state,
         "instrument": replay.instrument,
@@ -62,6 +77,8 @@ def main(argv=None) -> int:
         "observations": len(replay.observations),
         "verdict_counts": dict(sorted(counts.items())),
         "reasons": list(replay.reasons),
+        "ledger_state": ledger_state,
+        "ledger_issues": ledger_issues,
         "research_only": True,
         "actionable": False,
     }
@@ -78,7 +95,8 @@ def main(argv=None) -> int:
                 "reasons": list(item.verdict.reasons),
             } for item in replay.observations
         ]
-    return _emit(payload, args.output, 0 if replay.state == "VERIFIED" else 2)
+    success = replay.state == "VERIFIED" and ledger_state != "UNAVAILABLE"
+    return _emit(payload, args.output, 0 if success else 2)
 
 
 def _emit(payload, output_path, exit_code) -> int:
