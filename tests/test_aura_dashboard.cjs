@@ -54,3 +54,19 @@ test("dashboard rejects malformed ledger sequence", async () => {
   await n["ledger-file"].dispatch("change");
   assert.match(n["ledger-result"].textContent, /schema\/sequence check failed/);
 });
+
+test("dashboard rejects blank lines in ledger files", async () => {
+  const n = harness();
+  const record = JSON.stringify({sequence:1,event_id:"e",instrument:"XAUUSD",occurred_at:"2027-01-01T00:00:00Z",state:"NO_TRADE",snapshot:{},previous_hash:"0".repeat(64),record_hash:"a".repeat(64)});
+  n["ledger-file"].files = [file(record+"\\n\\n")];
+  await n["ledger-file"].dispatch("change");
+  assert.match(n["ledger-result"].textContent, /blank line/);
+});
+
+test("dashboard rejects malformed hash fields and unknown states", async () => {
+  const n = harness();
+  const bad = JSON.stringify({sequence:1,event_id:"e",instrument:"XAUUSD",occurred_at:"2027-01-01T00:00:00Z",state:"ACTIONABLE",snapshot:{},previous_hash:"0",record_hash:"a"});
+  n["ledger-file"].files = [file(bad)];
+  await n["ledger-file"].dispatch("change");
+  assert.match(n["ledger-result"].textContent, /schema\\/sequence check failed/);
+});
