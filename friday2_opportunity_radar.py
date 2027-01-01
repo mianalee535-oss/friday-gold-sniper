@@ -11,7 +11,8 @@ import hashlib
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from friday2_core import (Candle, atr, equal_levels, swing_points,\n                          detect_supply_demand_zones)
+from friday2_core import (Candle, atr, equal_levels, swing_points,
+                          detect_supply_demand_zones)
 
 MUSCAT = ZoneInfo("Asia/Muscat")
 ASIAN_START_HOUR = 0
