@@ -68,7 +68,7 @@ class OpportunityRadarTests(unittest.TestCase):
         self.assertIn("$15", out["reason"])
 
     def test_attested_contract_spec_calculates_position_size_but_never_actionable(self):
-        c = {"direction": "BUY", "entry": 2000.0, "stop": 1995.0}
+        c = {"direction": "BUY", "entry": 2000.0, "stop": 1995.0, "target1": 2010.0}
         out = location_and_risk_gate(c, [], {"attested": True,
             "usd_per_point_per_lot": 10.0, "evidence_id": "fixture"})
         self.assertEqual(out["status"], "RESEARCH_PASS")
