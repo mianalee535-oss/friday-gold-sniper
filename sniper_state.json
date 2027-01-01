@@ -8,10 +8,10 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T16:16:19.179597+04:00",
+    "updated_at": "2027-01-01T16:31:16.435020+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
-    "atr": 0.74,
+    "atr": 0.51,
     "structure": {
       "labels": [
         "LH",
@@ -89,18 +89,18 @@
       },
       {
         "level_name": "demand",
-        "level": 3569.96,
+        "level": 3570.63,
         "sweep_reversal": {
-          "shart": "wick 3569.96 paar + band close andar + agli candle displacement",
-          "entry_tayyar": 3569.96,
-          "sl_tayyar": 3565.46,
-          "tp1_tayyar": 3576.26
+          "shart": "wick 3570.63 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3570.63,
+          "sl_tayyar": 3566.13,
+          "tp1_tayyar": 3576.93
         },
         "strong_close_flip": {
-          "shart": "strong body band close 3569.96 paar + 20 candles andar retest rejection, chase nahi",
-          "entry_tayyar": 3569.96,
-          "sl_tayyar": 3574.46,
-          "tp1_tayyar": 3563.66
+          "shart": "strong body band close 3570.63 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3570.63,
+          "sl_tayyar": 3575.13,
+          "tp1_tayyar": 3564.33
         }
       },
       {
@@ -202,15 +202,15 @@
     ],
     "candle_simt": {
       "simt": "BUY",
-      "wajah": "HTF bull 3/3, structure DOWN",
+      "wajah": "HTF bull 2/3, structure DOWN",
       "ghalat_hadd": 3575.84,
       "ghalat_shart": "3575.84 ke neeche strong band close"
     },
     "pre_move": {
       "judgement": "SELL",
       "chances": {
-        "upar": 13,
-        "neeche": 16,
+        "upar": 11,
+        "neeche": 18,
         "still": 71
       },
       "is_compression": true,
@@ -235,11 +235,11 @@
     },
     "pdh": 3593.63208,
     "pdl": 3509.26446,
-    "send_enabled": true,
+    "send_enabled": false,
     "delivery_missing": [],
     "last_delivery": {
-      "status": "bhej_diya",
-      "detail": "Green-API 200, koshish 1"
+      "status": "band",
+      "detail": "FRIDAY_SEND_ENABLED=0"
     }
   },
   "history": [
@@ -619,6 +619,16 @@
     },
     {
       "time_muscat": "2027-01-01T16:16:19.179597+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T16:31:16.435020+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
