@@ -62,6 +62,22 @@ class AURAScannerTests(unittest.TestCase):
         self.assertEqual(result.rejected, 1)
         self.assertEqual(len(load_ledger_file(self.path).entries), 1)
 
+    def test_equivalent_timezone_instants_are_duplicate_within_batch(self):
+        first = cycle("2027-01-04T10:02:00Z")
+        second = cycle("2027-01-04T11:02:00+01:00")
+        result = scan_research_batch([first, second], ledger_path=self.path)
+        self.assertEqual(result.processed, 1)
+        self.assertEqual(result.rejected, 1)
+        self.assertEqual(len(load_ledger_file(self.path).entries), 1)
+
+    def test_equivalent_timezone_instant_matches_existing_ledger(self):
+        scan_research_batch([cycle("2027-01-04T10:02:00Z")], ledger_path=self.path)
+        result = scan_research_batch(
+            [cycle("2027-01-04T11:02:00+01:00")], ledger_path=self.path)
+        self.assertEqual(result.processed, 0)
+        self.assertEqual(result.rejected, 1)
+        self.assertEqual(result.ledger_state, "NOT_WRITTEN")
+
     def test_existing_ledger_duplicate_is_rejected(self):
         scan_research_batch([cycle()], ledger_path=self.path)
         result = scan_research_batch([cycle()], ledger_path=self.path)
