@@ -79,6 +79,22 @@ class AURAMarketDataTests(unittest.TestCase):
     def test_empty_archive_rejected(self):
         self.assertEqual(validate([]).state, "UNAVAILABLE")
 
+    def test_configured_gap_limit_accepts_within_limit(self):
+        result = validate([candle(), candle("2027-01-01T08:30:00+04:00")],
+                          max_gap_seconds=900,
+                          as_of="2027-01-01T08:45:00+04:00")
+        self.assertEqual(result.state, "VERIFIED")
+
+    def test_configured_gap_limit_rejects_excessive_gap(self):
+        result = validate([candle(), candle("2027-01-01T08:30:00+04:00")],
+                          max_gap_seconds=899,
+                          as_of="2027-01-01T08:45:00+04:00")
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("gap exceeds" in issue for issue in result.issues))
+
+    def test_invalid_gap_limit_fails_closed(self):
+        self.assertEqual(validate([candle()], max_gap_seconds=True).state, "UNAVAILABLE")
+
     def test_unhashable_metadata_fails_closed(self):
         result = validate([candle()], interval=["M15"])
         self.assertEqual(result.state, "UNAVAILABLE")
