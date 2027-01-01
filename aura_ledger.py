@@ -5,7 +5,7 @@ It does not write files, persist records, connect to a broker, or issue signals.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 import re
@@ -45,9 +45,7 @@ def canonical_event_id(instrument: str, occurred_at: str) -> str:
     if not _valid_timestamp(occurred_at):
         raise ValueError("occurred_at must be timezone-aware ISO-8601")
     parsed = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
-    instant = parsed.astimezone().astimezone(datetime.now().astimezone().tzinfo)
     # UTC is explicit so identity is independent of the machine's local timezone.
-    from datetime import timezone
     instant = parsed.astimezone(timezone.utc)
     return f"{instrument.strip()}:{instant.isoformat()}"
 
