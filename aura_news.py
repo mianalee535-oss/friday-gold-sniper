@@ -39,7 +39,7 @@ def _aware(value):
 def verify_news_risk(as_of: str, instrument: str, feed: Mapping,
                      minimum_impact: str = "HIGH") -> NewsRiskReport:
     """Check whether a trusted, fresh event snapshot has an active blackout."""
-    if minimum_impact not in _IMPACT:
+    if not isinstance(minimum_impact, str) or minimum_impact not in _IMPACT:
         return NewsRiskReport("UNAVAILABLE", instrument if isinstance(instrument, str) else None,
                               None, (), None, "Minimum impact threshold is invalid.")
     if not isinstance(feed, Mapping):
