@@ -86,6 +86,11 @@ class MarketRadarTests(unittest.TestCase):
         proximity = [e for e in out["events"] if e["event_type"] == "LEVEL_PROXIMITY"]
         self.assertEqual(len(proximity), 1)
 
+    def test_extreme_level_price_is_rejected_without_crash(self):
+        out = scan_market_events(
+            candles([(100,101,99,100)]*5), [level(price=10**1000)])
+        self.assertEqual(out["valid_level_count"], 0)
+
     def test_malformed_candle_object_fails_closed(self):
         rows = candles([(100,101,99,100)]*4) + [object()]
         out = scan_market_events(rows, [level()])
