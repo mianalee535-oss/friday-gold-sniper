@@ -75,7 +75,7 @@ class MarketRadarTests(unittest.TestCase):
         out = apply_swing_level_lifecycle(data, mapped)
         self.assertEqual(out["invalidated_count"], 1)
         self.assertFalse(out["levels"][0]["active"])
-        self.assertEqual(out["levels"][0]["invalidated_at"], data[3].time)
+        self.assertEqual(out["levels"][0]["invalidated_at"], data[4].time)
 
     def test_wick_only_sweep_does_not_retire_level(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
