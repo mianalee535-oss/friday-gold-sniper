@@ -58,11 +58,12 @@ def observe_auction_value(*, as_of: str, instrument: str, price_side: str,
                              "Volume-profile provenance or version is not verified.")
     if (not isinstance(instrument, str) or not instrument.strip()
             or profile.get("instrument") != instrument
-            or price_side not in {"BID", "ASK", "MID"}
+            or not isinstance(price_side, str) or price_side not in {"BID", "ASK", "MID"}
             or profile.get("price_side") != price_side):
         return AuctionReport("UNAVAILABLE", None, "NEUTRAL", None, None, None, source_id,
                              "Instrument or price-side metadata does not match.")
-    if profile.get("volume_provenance") not in {"TICK", "REAL", "BROKER"}:
+    if (not isinstance(profile.get("volume_provenance"), str)
+            or profile.get("volume_provenance") not in {"TICK", "REAL", "BROKER"}):
         return AuctionReport("UNAVAILABLE", None, "NEUTRAL", None, None, None, source_id,
                              "Volume provenance is not supported.")
     now = _aware(as_of)
