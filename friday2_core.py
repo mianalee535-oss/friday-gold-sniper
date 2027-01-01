@@ -72,7 +72,7 @@ def parse_closed_candles(raw: list[dict], now: datetime, interval_minutes: int) 
             if any(isinstance(value, bool) for value in raw_values):
                 continue
             candle = Candle(
-                time=stamp.isoformat(),
+                time=stamp.astimezone(timezone.utc).isoformat(),
                 open=float(row["open"]),
                 high=float(row["high"]),
                 low=float(row["low"]),
