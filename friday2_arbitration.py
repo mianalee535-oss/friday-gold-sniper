@@ -5,6 +5,8 @@ rather than selecting a winner by an uncalibrated score.
 """
 from __future__ import annotations
 
+from math import isfinite
+
 
 def arbitrate_candidates(candidates: dict) -> dict:
     if not isinstance(candidates, dict):
@@ -28,9 +30,10 @@ def arbitrate_candidates(candidates: dict) -> dict:
                     "reason": f"{name} candidate has invalid direction",
                     "selected": None, "rejected": [name]}
         levels = [signal.get(k) for k in ("entry", "stop", "target1", "target2")]
-        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in levels):
+        if any(isinstance(v, bool) or not isinstance(v, (int, float))
+               or not isfinite(v) for v in levels):
             return {"status": "NO_TRADE",
-                    "reason": f"{name} candidate has incomplete risk levels",
+                    "reason": f"{name} candidate has incomplete or non-finite risk levels",
                     "selected": None, "rejected": [name]}
         entry, stop, target1, target2 = levels
         ordered = stop < entry < target1 < target2 if direction == "BUY" else target2 < target1 < entry < stop
@@ -39,7 +42,7 @@ def arbitrate_candidates(candidates: dict) -> dict:
                     "reason": f"{name} candidate levels are not strictly ordered",
                     "selected": None, "rejected": [name]}
         risk = abs(entry - stop)
-        if risk <= 0 or risk > 11.0:
+        if not isfinite(risk) or risk <= 0 or risk > 11.0:
             return {"status": "NO_TRADE",
                     "reason": f"{name} candidate violates hard 11-point stop cap",
                     "selected": None, "rejected": [name]}
