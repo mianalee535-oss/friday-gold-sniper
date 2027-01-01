@@ -1,0 +1,74 @@
+"""Tests for the independent MARKET RADAR event-observation slice."""
+import unittest
+from datetime import datetime, timedelta, timezone
+from friday2_core import Candle
+from friday2_market_radar import scan_market_events
+
+def candles(rows):
+    start = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    return [Candle((start + timedelta(minutes=5*i)).isoformat(), *r)
+            for i, r in enumerate(rows)]
+
+def level(price=100, kind="BUY_SIDE", formed_at="2026-12-31T00:00:00+00:00"):
+    return {"price": price, "kind": kind, "source": "TEST_LEVEL",
+            "formed_at": formed_at, "provenance": "synthetic-test-fixture",
+            "active": True}
+
+class MarketRadarTests(unittest.TestCase):
+    def test_proximity_event_near_mapped_level(self):
+        rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
+        out = scan_market_events(candles(rows), [level()])
+        self.assertIn("LEVEL_PROXIMITY", [e["event_type"] for e in out["events"]])
+
+    def test_buy_side_sweep_rejection(self):
+        rows = [(99,100,98,99)]*4 + [(99,101,98.8,99.2)]
+        out = scan_market_events(candles(rows), [level()])
+        self.assertIn("BUY_SIDE_SWEEP_REJECTION", [e["event_type"] for e in out["events"]])
+
+    def test_sell_side_sweep_rejection(self):
+        rows = [(101,102,100,101)]*4 + [(101,101.2,99,100.8)]
+        out = scan_market_events(candles(rows), [level(100, "SELL_SIDE")])
+        self.assertIn("SELL_SIDE_SWEEP_REJECTION", [e["event_type"] for e in out["events"]])
+
+    def test_future_formed_level_is_rejected(self):
+        future = "2027-01-01T00:25:00+00:00"
+        out = scan_market_events(candles([(100,101,99,100)]*5), [level(100, formed_at=future)])
+        self.assertEqual(out["valid_level_count"], 0)
+
+    def test_missing_level_provenance_is_rejected(self):
+        item = level()
+        del item["provenance"]
+        out = scan_market_events(candles([(100,101,99,100)]*5), [item])
+        self.assertEqual(out["valid_level_count"], 0)
+
+    def test_invalid_chronology_fails_closed(self):
+        rows = candles([(100,101,99,100)]*5)
+        rows[-1] = Candle(rows[-2].time, 100,101,99,100)
+        self.assertEqual(scan_market_events(rows, [level()])["status"], "UNAVAILABLE")
+
+    def test_invalid_ohlc_fails_closed(self):
+        rows = candles([(100,101,99,100)]*4 + [(100,99,101,100)])
+        self.assertEqual(scan_market_events(rows, [level()])["status"], "UNAVAILABLE")
+
+    def test_future_append_does_not_change_prior_snapshot(self):
+        rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
+        before = scan_market_events(candles(rows), [level()])
+        after = scan_market_events(candles(rows + [(110,112,109,111)]), [level()])
+        self.assertEqual(before, scan_market_events(candles(rows), [level()]))
+        self.assertEqual(before["as_of"], candles(rows)[-1].time)
+        self.assertNotEqual(before["as_of"], after["as_of"])
+
+    def test_no_event_is_actionable_and_no_probability_claim(self):
+        out = scan_market_events(candles([(100,101,99,100)]*5), [level()])
+        self.assertTrue(out["research_only"])
+        self.assertFalse(out["actionable"])
+        for event in out["events"]:
+            self.assertIsNone(event.get("probability"))
+
+    def test_compression_event(self):
+        rows = [(100,102,98,100)]*4 + [(100,100.2,99.8,100)]
+        out = scan_market_events(candles(rows), [])
+        self.assertIn("RANGE_COMPRESSION", [e["event_type"] for e in out["events"]])
+
+if __name__ == "__main__":
+    unittest.main()
