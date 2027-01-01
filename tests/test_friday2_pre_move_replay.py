@@ -75,8 +75,8 @@ class PreMoveReplayTests(unittest.TestCase):
         self.assertNotIn("win_rate", out["summary"])
 
     def test_monthly_summaries_are_separate_by_decision_month(self):
-        rows = candles(self.series(90),
-                       start=datetime(2026, 1, 31, 18, 0, tzinfo=timezone.utc),
+        rows = candles(self.series(120),
+                       start=datetime(2026, 1, 31, 12, 0, tzinfo=timezone.utc),
                        step_minutes=15)
         out = replay_pre_move_intelligence(rows, horizon=4)
         self.assertEqual(set(out["monthly"]), {"2026-01", "2026-02"})
