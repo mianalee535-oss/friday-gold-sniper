@@ -7,7 +7,7 @@ def schedule(**overrides):
     weekly = {str(i): [] for i in range(7)}
     weekly["0"] = [{"name": "DAY", "open": "08:00", "close": "17:00"}]
     data = {
-        "source_status": "VERIFIED", "source_id": "calendar-feed-v1",
+        "source_status": "VERIFIED", "source_id": "calendar-feed-v1", "version": "2027.1",
         "instrument": "XAUUSD", "timezone": "UTC",
         "published_at": "2027-01-01T00:00:00Z",
         "valid_from": "2027-01-01", "valid_until": "2027-12-31",
@@ -79,6 +79,32 @@ class AURASessionTests(unittest.TestCase):
             "2027-01-04T01:00:00Z", "XAUUSD", schedule(weekly_sessions=weekly))
         self.assertTrue(result.is_open)
         self.assertEqual(result.session, "OVERNIGHT")
+
+    def test_missing_schedule_version_fails_closed(self):
+        data = schedule()
+        data.pop("version")
+        self.assertEqual(
+            verify_session_schedule("2027-01-04T10:00:00Z", "XAUUSD", data).state,
+            "UNAVAILABLE")
+
+    def test_overlapping_sessions_return_conflict(self):
+        weekly = {str(i): [] for i in range(7)}
+        weekly["0"] = [
+            {"name": "LONDON", "open": "08:00", "close": "17:00"},
+            {"name": "OVERLAP", "open": "09:00", "close": "18:00"},
+        ]
+        result = verify_session_schedule(
+            "2027-01-04T10:00:00Z", "XAUUSD", schedule(weekly_sessions=weekly))
+        self.assertEqual(result.state, "CONFLICT")
+        self.assertIsNone(result.is_open)
+
+    def test_previous_weekday_overnight_is_not_used_before_validity_start(self):
+        weekly = {str(i): [] for i in range(7)}
+        weekly["6"] = [{"name": "OVERNIGHT", "open": "22:00", "close": "02:00"}]
+        result = verify_session_schedule(
+            "2027-01-04T01:00:00Z", "XAUUSD",
+            schedule(weekly_sessions=weekly, valid_from="2027-01-04"))
+        self.assertFalse(result.is_open)
 
     def test_invalid_session_time_fails_closed(self):
         weekly = {str(i): [] for i in range(7)}
