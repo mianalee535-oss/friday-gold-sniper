@@ -70,5 +70,27 @@ class MarketRadarTests(unittest.TestCase):
         out = scan_market_events(candles(rows), [])
         self.assertIn("RANGE_COMPRESSION", [e["event_type"] for e in out["events"]])
 
+
+    def test_malformed_timestamp_fails_closed(self):
+        rows = candles([(100,101,99,100)]*5)
+        rows[-1] = Candle("not-a-timestamp", 100,101,99,100)
+        out = scan_market_events(rows, [level()])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("timestamp", out["reason"].lower())
+
+    def test_duplicate_levels_emit_one_event(self):
+        rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
+        item = level()
+        out = scan_market_events(candles(rows), [item, dict(item)])
+        self.assertEqual(out["valid_level_count"], 1)
+        proximity = [e for e in out["events"] if e["event_type"] == "LEVEL_PROXIMITY"]
+        self.assertEqual(len(proximity), 1)
+
+    def test_malformed_candle_object_fails_closed(self):
+        rows = candles([(100,101,99,100)]*4) + [object()]
+        out = scan_market_events(rows, [level()])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("OHLC", out["reason"])
+
 if __name__ == "__main__":
     unittest.main()
