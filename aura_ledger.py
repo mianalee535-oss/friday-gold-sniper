@@ -81,7 +81,8 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
         if not isinstance(entry, Mapping) or set(entry) != _ENTRY_FIELDS:
             issues.append(f"Entry {index}: malformed schema.")
             break
-        if (not isinstance(entry.get("sequence"), int)\n                or isinstance(entry.get("sequence"), bool) or entry.get("sequence") != index):
+        if (not isinstance(entry.get("sequence"), int)
+                or isinstance(entry.get("sequence"), bool) or entry.get("sequence") != index):
             issues.append(f"Entry {index}: sequence is not contiguous.")
         event_id = entry.get("event_id")
         if not isinstance(event_id, str) or not event_id.strip() or event_id in seen_ids:
