@@ -46,6 +46,16 @@ class ArbitrationTests(unittest.TestCase):
         result = arbitrate_candidates({"A": {"status": "CANDIDATE"}})
         self.assertEqual(result["status"], "NO_TRADE")
 
+    def test_nan_risk_level_fails_closed(self):
+        result = arbitrate_candidates({"A": candidate(target2=float("nan"))})
+        self.assertEqual(result["status"], "NO_TRADE")
+        self.assertIsNone(result["selected"])
+
+    def test_infinite_risk_level_fails_closed(self):
+        result = arbitrate_candidates({"A": candidate(target2=float("inf"))})
+        self.assertEqual(result["status"], "NO_TRADE")
+        self.assertIsNone(result["selected"])
+
 
 if __name__ == "__main__":
     unittest.main()
