@@ -27,7 +27,8 @@ def import_dukascopy_csv(csv_text: str, *, instrument: str, interval: str,
                          price_side: str, as_of: str,
                          volume_provenance: str = "UNAVAILABLE") -> CSVImportReport:
     """Convert provider CSV to AURA candles and validate every record."""
-    if interval not in _INTERVALS or price_side not in {"BID", "ASK"}:
+    if (not isinstance(interval, str) or interval not in _INTERVALS
+            or not isinstance(price_side, str) or price_side not in {"BID", "ASK"}):
         return CSVImportReport("UNAVAILABLE", (), None, 0,
                                ("Dukascopy import requires a supported interval and explicit BID/ASK side.",))
     if not isinstance(csv_text, str) or not csv_text.strip():
@@ -39,7 +40,12 @@ def import_dukascopy_csv(csv_text: str, *, instrument: str, interval: str,
                 or set(headers) - _ALLOWED or not _REQUIRED.issubset(set(headers))):
             return CSVImportReport("UNAVAILABLE", (), None, 0,
                                    ("Dukascopy CSV headers are missing, duplicated or unknown.",))
-        if "volume" in headers and volume_provenance == "UNAVAILABLE":
+        if (not isinstance(volume_provenance, str)
+            or volume_provenance not in {"TICK", "REAL", "BROKER", "UNAVAILABLE"}):
+        return CSVImportReport("UNAVAILABLE", (), None, 0,
+                               ("Volume provenance label is invalid.",))
+        
+    if "volume" in headers and volume_provenance == "UNAVAILABLE":
             return CSVImportReport("UNAVAILABLE", (), None, 0,
                                    ("Volume column exists but its provenance was not declared.",))
         rows = []
