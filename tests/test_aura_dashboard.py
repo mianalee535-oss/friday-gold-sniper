@@ -9,7 +9,7 @@ DASH = ROOT / "aura-dashboard"
 
 class AURADashboardTests(unittest.TestCase):
     def test_dashboard_assets_exist(self):
-        for name in ("index.html", "styles.css", "app.js", "README.md"):
+        for name in ("index.html", "styles.css", "app.js", "README.md", "_headers"):
             self.assertTrue((DASH / name).is_file(), name)
 
     def test_dashboard_explicitly_displays_research_only(self):
@@ -34,6 +34,13 @@ class AURADashboardTests(unittest.TestCase):
         css = (DASH / "styles.css").read_text(encoding="utf-8")
         self.assertIn("@media (max-width: 850px)", css)
         self.assertIn("@media (max-width: 600px)", css)
+
+    def test_static_hosting_security_headers_are_restrictive(self):
+        headers = (DASH / "_headers").read_text(encoding="utf-8")
+        self.assertIn("X-Content-Type-Options: nosniff", headers)
+        self.assertIn("X-Frame-Options: DENY", headers)
+        self.assertIn("connect-src 'none'", headers)
+        self.assertIn("frame-ancestors 'none'", headers)
 
     def test_dashboard_does_not_claim_to_run_backend(self):
         readme = (DASH / "README.md").read_text(encoding="utf-8")
