@@ -54,6 +54,15 @@ class AURAAPITests(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                     self.assertIn(expected_type, response.headers["Content-Type"])
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
+                    self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+                    self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+                    self.assertEqual(response.headers["Referrer-Policy"], "strict-origin-when-cross-origin")
+                    self.assertIn("connect-src 'self'", response.headers["Content-Security-Policy"])
+                    self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+                    self.assertEqual(
+                        response.headers["Permissions-Policy"],
+                        "camera=(), microphone=(), geolocation=()",
+                    )
                     self.assertGreater(len(response.read()), 0)
 
     def test_unknown_and_traversal_routes_are_not_exposed(self):
