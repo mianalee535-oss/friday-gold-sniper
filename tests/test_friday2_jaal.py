@@ -105,6 +105,20 @@ class JaalControlTests(unittest.TestCase):
                 {x["direction"] for x in result["candidates"]}) == 1)
         self.assertFalse(any(x["actionable"] for x in result["candidates"]))
 
+    def test_malformed_mapped_levels_fail_closed(self):
+        rows = candles(20)
+        invalid_levels = [
+            [None],
+            [{"kind": "BUY_SIDE", "level_id": "x", "source": "TEST", "price": float("nan")}],
+            [{"kind": "UNKNOWN", "level_id": "x", "source": "TEST", "price": 100.0}],
+            [{"kind": "BUY_SIDE", "source": "TEST", "price": 100.0}],
+        ]
+        for levels in invalid_levels:
+            with self.subTest(levels=levels):
+                result = evaluate_jaal_entries({"M5": rows}, {"levels": levels})
+                self.assertEqual(result["status"], "WAIT")
+                self.assertEqual(result["candidates"], [])
+
     def test_invalid_or_naive_candles_fail_closed(self):
         rows = candles(20)
         rows[-1] = Candle("2026-12-31T01:35:00", 100, 101, 99, 100)
