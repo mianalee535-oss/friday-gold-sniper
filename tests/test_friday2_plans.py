@@ -323,6 +323,16 @@ class PlanBTests(unittest.TestCase):
         self.assertEqual(result["candles_to_retest"], 1)
         self.assertEqual(result["level_source"], "CONFIRMED_PRE_BREAKOUT_SWING")
 
+    def test_non_finite_breakout_thresholds_fail_closed(self):
+        for field, value in (("breakout_body_atr", float("nan")),
+                             ("breakout_body_atr", float("inf")),
+                             ("retest_body_atr", float("nan")),
+                             ("retest_body_atr", float("inf"))):
+            with self.subTest(field=field, value=value):
+                result = detect_plan_b(self.make_buy(), 1.0, **{field: value})
+                self.assertEqual(result["status"], "WAIT")
+                self.assertIn("threshold", result["reason"])
+
     def test_weak_breakout_rejected(self):
         result = detect_plan_b(self.make_buy(weak_breakout=True), 1.0)
         self.assertEqual(result["status"], "WAIT")
