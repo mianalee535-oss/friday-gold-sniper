@@ -44,8 +44,10 @@ function renderReplay(report) {
 
 function renderLedger(raw) {
   const target = byId("ledger-result");
-  const lines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  const lines = raw.split(/\r?\n/);
+  if (lines[lines.length - 1] === "") lines.pop();
   if (!lines.length) throw new Error("Ledger file is empty.");
+  if (lines.some((line) => !line.trim())) throw new Error("Ledger contains a blank line; import refused.");
   if (lines.length > 10000) throw new Error("Ledger exceeds the 10,000-record browser display limit.");
   const entries = lines.map((line, index) => {
     let item;
@@ -54,7 +56,11 @@ function renderLedger(raw) {
         || typeof item.event_id !== "string" || typeof item.instrument !== "string"
         || typeof item.occurred_at !== "string" || typeof item.state !== "string"
         || !isObject(item.snapshot) || typeof item.previous_hash !== "string"
-        || typeof item.record_hash !== "string") {
+        || typeof item.record_hash !== "string"
+        || !/^[0-9a-f]{64}$/.test(item.previous_hash)
+        || !/^[0-9a-f]{64}$/.test(item.record_hash)
+        || !["UNAVAILABLE", "NO_TRADE", "CONFLICT", "RESEARCH_CANDIDATE"].includes(item.state)
+        || !item.event_id.trim() || !item.instrument.trim()) {
       throw new Error("Ledger schema/sequence check failed at line " + (index + 1) + ".");
     }
     return item;
