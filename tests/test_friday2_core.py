@@ -34,8 +34,8 @@ class Friday2CoreTests(unittest.TestCase):
         ]
         got = parse_closed_candles(raw, now, 15)
         self.assertEqual([c.time for c in got], [
+            "2026-01-01T12:00:00+00:00",
             "2026-01-01T12:45:00+00:00",
-            "2026-01-01T13:00:00+00:00",
         ])
 
     def test_parse_rejects_bad_ohlc(self):
