@@ -22,6 +22,22 @@ class Friday2CoreTests(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0].time, "2026-01-01T12:00:00+00:00")
 
+    def test_parse_normalizes_offsets_before_sorting_and_deduplication(self):
+        now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+        raw = [
+            {"datetime": "2026-01-01T13:00:00+01:00", "open": 2000,
+             "high": 2001, "low": 1999, "close": 2000},
+            {"datetime": "2026-01-01T12:00:00Z", "open": 2000,
+             "high": 2001, "low": 1999, "close": 2000},
+            {"datetime": "2026-01-01T11:45:00-01:00", "open": 2000,
+             "high": 2001, "low": 1999, "close": 2000},
+        ]
+        got = parse_closed_candles(raw, now, 15)
+        self.assertEqual([c.time for c in got], [
+            "2026-01-01T12:45:00+00:00",
+            "2026-01-01T13:00:00+00:00",
+        ])
+
     def test_parse_rejects_bad_ohlc(self):
         now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
         raw = [{"datetime": "2026-01-01T12:00:00Z", "open": 10, "high": 9, "low": 8, "close": 11}]
