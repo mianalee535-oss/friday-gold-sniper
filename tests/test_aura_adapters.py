@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from aura_adapters import auction_finding, momentum_finding
 from aura_auction import observe_auction_value
 from aura_momentum import detect_momentum_expansion
-from aura_reasoning import reason_over_market
+from aura_reasoning import Finding, reason_over_market
 
 
 def quiet_bars():
@@ -107,7 +107,7 @@ class AURAAdapterTests(unittest.TestCase):
         auction = auction_finding(observe_auction_value(
             as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side="MID",
             previous_bar=old, latest_bar=latest, profile=profile))
-        structure = finding("structure", source="ohlc-feed")
+        structure = Finding("structure", "BULLISH", "VERIFIED", ("OHLC structure observation",), "ohlc-feed")
         verdict = reason_over_market([structure, auction], {})
         self.assertEqual(verdict.state, "RESEARCH_CANDIDATE")
         self.assertFalse(verdict.actionable)
@@ -129,7 +129,7 @@ class AURAAdapterTests(unittest.TestCase):
         auction = auction_finding(observe_auction_value(
             as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side="MID",
             previous_bar=old, latest_bar=latest, profile=profile))
-        structure = finding("structure", source="same-feed")
+        structure = Finding("structure", "BULLISH", "VERIFIED", ("OHLC structure observation",), "same-feed")
         verdict = reason_over_market([structure, auction], {})
         self.assertEqual(verdict.state, "NO_TRADE")
 
