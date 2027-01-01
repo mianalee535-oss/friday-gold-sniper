@@ -149,7 +149,13 @@ def _missed_move_audit(previous_record: dict[str, Any] | None,
         # be presented as a complete missed-move audit.
         first_open = int(start.timestamp() // 300) * 300
         last_open = int((end.timestamp() - 300) // 300) * 300
-        expected = list(range(first_open, last_open + 1, 300)) if last_open >= first_open else []
+        expected_count = ((last_open - first_open) // 300 + 1
+                          if last_open >= first_open else 0)
+        # The Jaal snapshot intentionally carries at most four M5 candles.
+        # Reject longer intervals before allocating or pretending to audit them.
+        if expected_count < 1 or expected_count > min(len(recent), 4):
+            raise ValueError
+        expected = range(first_open, last_open + 1, 300)
         observed = []
         for row in recent:
             if not isinstance(row, dict):
@@ -168,7 +174,8 @@ def _missed_move_audit(previous_record: dict[str, Any] | None,
             if start < candle_close <= end:
                 observed.append((int(stamp.timestamp()), values[0], values[1]))
         observed_opens = [item[0] for item in observed]
-        if (not expected or observed_opens != expected
+        if (len(observed_opens) != expected_count
+                or any(actual != wanted for actual, wanted in zip(observed_opens, expected))
                 or len(set(observed_opens)) != len(observed_opens)):
             raise ValueError
         highs = [item[1] for item in observed]
@@ -208,7 +215,7 @@ def _missed_move_audit(previous_record: dict[str, Any] | None,
         "market_downside_points": round(max(0.0, anchor_price - min_low), 2),
         "market_range_points": round(max_high - min_low, 2),
         "observed_m5_candles": len(observed),
-        "expected_m5_candles": len(expected),
+        "expected_m5_candles": expected_count,
         "prior_jaal_candidate_count": len(prior_candidates),
         "captured_points": None,
         "execution_fill_tracking": False,
