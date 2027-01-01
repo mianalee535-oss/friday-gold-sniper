@@ -55,6 +55,26 @@
       </article>
     </section>
 
+    <section id="evidence" class="section">
+      <div class="section-head"><div><p class="eyebrow">LOCAL RESEARCH WORKSPACE</p><h2>Inspect verified research outputs</h2></div><span class="muted">Files stay in this browser · nothing is uploaded</span></div>
+      <div class="import-grid">
+        <article class="panel import-panel">
+          <div class="panel-head"><div><p class="eyebrow">RADAR SCAN</p><h2>Import event snapshot</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Load an exported Radar scan to inspect its evidence, interpretation and limitations. Only research-only, non-actionable scan payloads are accepted.</p>
+          <label class="file-label" for="scan-file">Choose scan JSON</label><input id="scan-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="scan-status" class="import-status" role="status" aria-live="polite">No scan imported.</p>
+          <div id="event-list" class="import-results" aria-live="polite"><p class="empty-hint">Your imported events will appear here.</p></div>
+        </article>
+        <article class="panel import-panel">
+          <div class="panel-head"><div><p class="eyebrow">PREDICTION AUDIT</p><h2>Import outcome report</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Inspect target hits, stop hits, ambiguous outcomes and incomplete horizons. This report does not establish future performance.</p>
+          <label class="file-label" for="audit-file">Choose audit JSON</label><input id="audit-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="audit-status" class="import-status" role="status" aria-live="polite">No audit imported.</p>
+          <div id="audit-summary" class="import-results" aria-live="polite"><p class="empty-hint">Your audited outcomes will appear here.</p></div>
+        </article>
+      </div>
+    </section>
+
     <section id="research" class="section">
       <div class="section-head"><div><p class="eyebrow">RESEARCH & VALIDATION</p><h2>From observation to measured evidence</h2></div></div>
       <div class="research-grid">
