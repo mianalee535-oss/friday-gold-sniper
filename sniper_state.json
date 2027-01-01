@@ -8,9 +8,9 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T11:46:16.430127+04:00",
+    "updated_at": "2027-01-01T12:01:21.372380+04:00",
     "direction": "NO TRADE",
-    "reason": "Plan C: range width 0.95 pts 3xATR se kam",
+    "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
     "atr": 0.5,
     "structure": {
       "labels": [
@@ -34,7 +34,7 @@
       },
       "C": {
         "direction": "NO TRADE",
-        "block": "Plan C: range width 0.95 pts 3xATR se kam"
+        "block": "Plan C: Asia session (8:00-12:00) ke bahar"
       }
     },
     "news": "news saaf (feed verified)",
@@ -89,18 +89,18 @@
       },
       {
         "level_name": "demand",
-        "level": 3569.01,
+        "level": 3569.96,
         "sweep_reversal": {
-          "shart": "wick 3569.01 paar + band close andar + agli candle displacement",
-          "entry_tayyar": 3569.01,
-          "sl_tayyar": 3564.51,
-          "tp1_tayyar": 3575.31
+          "shart": "wick 3569.96 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3569.96,
+          "sl_tayyar": 3565.46,
+          "tp1_tayyar": 3576.26
         },
         "strong_close_flip": {
-          "shart": "strong body band close 3569.01 paar + 20 candles andar retest rejection, chase nahi",
-          "entry_tayyar": 3569.01,
-          "sl_tayyar": 3573.51,
-          "tp1_tayyar": 3562.71
+          "shart": "strong body band close 3569.96 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3569.96,
+          "sl_tayyar": 3574.46,
+          "tp1_tayyar": 3563.66
         }
       },
       {
@@ -202,15 +202,15 @@
     ],
     "candle_simt": {
       "simt": "BUY",
-      "wajah": "HTF bull 2/3, structure RANGE",
+      "wajah": "HTF bull 3/3, structure RANGE",
       "ghalat_hadd": 3575.84,
       "ghalat_shart": "3575.84 ke neeche strong band close"
     },
     "pre_move": {
       "judgement": "BUY",
       "chances": {
-        "upar": 11,
-        "neeche": 9,
+        "upar": 14,
+        "neeche": 6,
         "still": 80
       },
       "is_compression": true,
@@ -231,7 +231,7 @@
       "day_low": 3569.96,
       "captured_pips": null,
       "signal_direction": "NO TRADE",
-      "miss_wajah": "Plan C: range width 0.95 pts 3xATR se kam"
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
     },
     "pdh": 3593.63208,
     "pdl": 3509.26446,
@@ -446,6 +446,16 @@
       "captured_pips": null,
       "signal_direction": "NO TRADE",
       "miss_wajah": "Plan C: range width 0.95 pts 3xATR se kam"
+    },
+    {
+      "time_muscat": "2027-01-01T12:01:21.372380+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
     }
   ]
 }
