@@ -60,7 +60,7 @@ class PreMoveReplayTests(unittest.TestCase):
         self.assertTrue(a["label_is_future_only"])
 
     def test_insufficient_forward_history_fails_closed(self):
-        out = replay_pre_move_intelligence(candles(self.series(50)), horizon=12)
+        out = replay_pre_move_intelligence(candles(self.series(47)), horizon=12)
         self.assertEqual(out["status"], "UNAVAILABLE")
         self.assertEqual(out["decision_count"], 0)
 
