@@ -158,7 +158,7 @@ class AURACliTests(unittest.TestCase):
         payload = json.loads(output.getvalue())
         self.assertEqual(code, 2)
         self.assertEqual(payload["state"], "UNAVAILABLE")
-        self.assertTrue(any("gap exceeds configured" in issue for issue in payload["issues"]))
+        self.assertTrue(any("gap exceeds configured" in issue for issue in payload["reasons"]))
 
     def test_insufficient_history_returns_nonzero(self):
         self.csv_path.write_text(csv_archive(30), encoding="utf-8")
