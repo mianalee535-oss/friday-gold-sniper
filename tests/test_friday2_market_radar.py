@@ -2,7 +2,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 from friday2_core import Candle
-from friday2_market_radar import map_confirmed_swing_levels, scan_market_events, scan_market_events_with_mapped_levels
+from friday2_market_radar import apply_swing_level_lifecycle, map_confirmed_swing_levels, scan_market_events, scan_market_events_with_mapped_levels
 
 def candles(rows):
     start = datetime(2027, 1, 1, tzinfo=timezone.utc)
@@ -62,6 +62,44 @@ class MarketRadarTests(unittest.TestCase):
         self.assertEqual(out["status"], "UNAVAILABLE")
         self.assertEqual(out["events"], [])
         self.assertFalse(out["actionable"])
+
+    def test_swing_level_retires_only_after_later_close_acceptance(self):
+        rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
+                (102,106,101,105), (105,107,104,106)]
+        data = candles(rows)
+        formed_at = data[2].time
+        mapped = [{"price": 105, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": formed_at, "provenance": "test", "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertEqual(out["invalidated_count"], 1)
+        self.assertFalse(out["levels"][0]["active"])
+        self.assertEqual(out["levels"][0]["invalidated_at"], data[3].time)
+
+    def test_wick_only_sweep_does_not_retire_level(self):
+        rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
+                (104,106,103,104), (104,105,103,104)]
+        data = candles(rows)
+        mapped = [{"price": 105, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": data[2].time, "provenance": "test", "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertEqual(out["active_count"], 1)
+        self.assertTrue(out["levels"][0]["active"])
+
+    def test_swing_level_formation_bar_cannot_invalidate_itself(self):
+        data = candles([(100,101,99,100), (100,102,99,101), (101,105,100,105),
+                        (105,106,104,105), (105,106,104,105)])
+        mapped = [{"price": 105, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": data[2].time, "provenance": "test", "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertTrue(out["levels"][0]["active"])
+
+    def test_swing_lifecycle_rejects_future_formed_level(self):
+        data = candles([(100,101,99,100)]*5)
+        mapped = [{"price": 100, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": "2027-01-01T00:30:00+00:00",
+                   "provenance": "test", "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertEqual(out["status"], "UNAVAILABLE")
 
     def test_proximity_event_near_mapped_level(self):
         rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
