@@ -95,3 +95,16 @@ footer { display: flex; justify-content: space-between; gap: 14px; margin: 34px 
   .module-card { min-height: 145px; }
   footer { display: block; line-height: 2; }
 }
+
+/* Local file import panels */
+.import-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.import-panel { min-height: 210px; }
+.import-panel h3 { margin: 0 0 8px; font-size: 15px; }
+.file-label { display: inline-flex; margin: 12px 0 8px; padding: 9px 12px; border: 1px solid #496487; border-radius: 8px; color: #c5dcff; background: #14243a; font-size: 12px; font-weight: 700; cursor: pointer; }
+.import-panel input[type="file"] { display: block; width: 100%; color: var(--muted); font-size: 11px; }
+.import-result { margin-top: 14px; padding: 12px; border: 1px dashed #344861; border-radius: 9px; background: #0d1726; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.import-result strong { color: var(--text); }
+.import-result ul { margin: 8px 0 0; padding-left: 18px; }
+.import-result li { margin: 3px 0; }
+.import-result .caution { margin-top: 9px; color: #e4bd73; }
+@media (max-width: 600px) { .import-grid { grid-template-columns: 1fr; } }
