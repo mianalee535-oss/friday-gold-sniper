@@ -8,45 +8,171 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "01 Jan 2027 9:16 AM (Muscat)",
-    "live_price": 3575.87,
-    "atr": 0.5,
-    "regime": "RANGE_SCAN",
+    "updated_at": "2027-01-01T09:31:17.700225+04:00",
     "direction": "NO TRADE",
-    "score": 5,
-    "reason": "Confirmed setup ya liquidity sweep ka intezar hai",
-    "news": "OPEN (No High-Impact USD News within 30m)",
-    "htf_bull": 2,
-    "htf_bear": 1,
-    "h1_bias": "BULLISH",
-    "h4_bias": "BULLISH",
-    "demand_60": 3562.86,
-    "supply_60": 3593.63,
-    "asian_hi": 3576.06,
-    "asian_lo": 3575.84,
-    "eqh": 3576.06,
-    "eql": 3575.78,
-    "bull_ob": [
-      3574.49,
-      3577.31
+    "reason": "Plan C: range width 0.24 pts 2.5xATR se kam",
+    "atr": 0.5,
+    "structure": {
+      "labels": [
+        "LH",
+        "HL"
+      ],
+      "trend": "RANGE",
+      "bos_up": false,
+      "bos_dn": false,
+      "choch_up": false,
+      "choch_dn": false
+    },
+    "plans": {
+      "A": {
+        "direction": "NO TRADE",
+        "block": null
+      },
+      "B": {
+        "direction": "NO TRADE",
+        "block": null
+      },
+      "C": {
+        "direction": "NO TRADE",
+        "block": "Plan C: range width 0.24 pts 2.5xATR se kam"
+      }
+    },
+    "news": "news saaf (feed verified)",
+    "jaal_map": [
+      {
+        "level_name": "PDH",
+        "level": 3593.63,
+        "sweep_reversal": {
+          "shart": "wick 3593.63 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3593.63,
+          "sl_tayyar": 3598.13,
+          "tp1_tayyar": 3587.33
+        },
+        "strong_close_flip": {
+          "shart": "strong body band close 3593.63 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3593.63,
+          "sl_tayyar": 3589.13,
+          "tp1_tayyar": 3599.93
+        }
+      },
+      {
+        "level_name": "PDL",
+        "level": 3509.26,
+        "sweep_reversal": {
+          "shart": "wick 3509.26 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3509.26,
+          "sl_tayyar": 3504.76,
+          "tp1_tayyar": 3515.56
+        },
+        "strong_close_flip": {
+          "shart": "strong body band close 3509.26 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3509.26,
+          "sl_tayyar": 3513.76,
+          "tp1_tayyar": 3502.96
+        }
+      },
+      {
+        "level_name": "demand",
+        "level": 3565.83,
+        "sweep_reversal": {
+          "shart": "wick 3565.83 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3565.83,
+          "sl_tayyar": 3561.33,
+          "tp1_tayyar": 3572.13
+        },
+        "strong_close_flip": {
+          "shart": "strong body band close 3565.83 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3565.83,
+          "sl_tayyar": 3570.33,
+          "tp1_tayyar": 3559.53
+        }
+      },
+      {
+        "level_name": "EQH",
+        "level": 3576.06,
+        "sweep_reversal": {
+          "shart": "wick 3576.06 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3576.06,
+          "sl_tayyar": 3580.56,
+          "tp1_tayyar": 3569.76
+        },
+        "strong_close_flip": {
+          "shart": "strong body band close 3576.06 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3576.06,
+          "sl_tayyar": 3571.56,
+          "tp1_tayyar": 3582.36
+        }
+      },
+      {
+        "level_name": "EQL",
+        "level": 3575.78,
+        "sweep_reversal": {
+          "shart": "wick 3575.78 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3575.78,
+          "sl_tayyar": 3571.28,
+          "tp1_tayyar": 3582.08
+        },
+        "strong_close_flip": {
+          "shart": "strong body band close 3575.78 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3575.78,
+          "sl_tayyar": 3580.28,
+          "tp1_tayyar": 3569.48
+        }
+      },
+      {
+        "level_name": "Asian high",
+        "level": 3576.07,
+        "sweep_reversal": {
+          "shart": "wick 3576.07 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3576.07,
+          "sl_tayyar": 3580.57,
+          "tp1_tayyar": 3569.77
+        },
+        "strong_close_flip": {
+          "shart": "strong body band close 3576.07 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3576.07,
+          "sl_tayyar": 3571.57,
+          "tp1_tayyar": 3582.37
+        }
+      },
+      {
+        "level_name": "Asian low",
+        "level": 3575.84,
+        "sweep_reversal": {
+          "shart": "wick 3575.84 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3575.84,
+          "sl_tayyar": 3571.34,
+          "tp1_tayyar": 3582.14
+        },
+        "strong_close_flip": {
+          "shart": "strong body band close 3575.84 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3575.84,
+          "sl_tayyar": 3580.34,
+          "tp1_tayyar": 3569.54
+        }
+      }
     ],
-    "bear_ob": [
-      3576.31,
-      3580.38
-    ],
-    "bull_fvg": [
-      3574.0,
-      3574.49
-    ],
-    "bear_fvg": [
-      3576.06,
-      3576.31
-    ],
-    "killzone": false,
-    "entry": null,
-    "sl": null,
-    "tp1": null,
-    "tp2": null
+    "candle_simt": {
+      "simt": "BUY",
+      "wajah": "HTF bull 2/3, structure RANGE",
+      "ghalat_hadd": 3575.84,
+      "ghalat_shart": "3575.84 ke neeche strong band close"
+    },
+    "wait_for_retest": [],
+    "kill_check": null,
+    "missed_audit": {
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: range width 0.24 pts 2.5xATR se kam"
+    },
+    "pdh": 3593.63208,
+    "pdl": 3509.26446,
+    "send_enabled": true,
+    "delivery_missing": []
   },
   "history": [
     {
