@@ -529,9 +529,9 @@ def detect_plan_b(candles: list[Candle], atr_value: float,
             or not 1 <= retest_window <= 20):
         return {"status": "WAIT", "plan": "B", "reason": "Retest window must be between 1 and 20 candles"}
     if (not isinstance(breakout_body_atr, (int, float)) or isinstance(breakout_body_atr, bool)
-            or breakout_body_atr <= 0 or
+            or not isfinite(breakout_body_atr) or breakout_body_atr <= 0 or
             not isinstance(retest_body_atr, (int, float)) or isinstance(retest_body_atr, bool)
-            or retest_body_atr <= 0):
+            or not isfinite(retest_body_atr) or retest_body_atr <= 0):
         return {"status": "WAIT", "plan": "B", "reason": "Invalid breakout/retest strength thresholds"}
 
     tolerance = max(float(atr_value) * 0.15, 0.01)
