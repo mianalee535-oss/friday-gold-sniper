@@ -27,6 +27,8 @@ def _parser():
     parser.add_argument("--volume-provenance", default="UNAVAILABLE",
                         choices=("TICK", "REAL", "BROKER", "UNAVAILABLE"))
     parser.add_argument("--structure-lookback", type=int, default=20)
+    parser.add_argument("--max-gap-seconds", type=int,
+                        help="Optional strict inter-candle gap limit; set for the instrument calendar.")
     parser.add_argument("--include-observations", action="store_true",
                         help="Include each per-candle research observation in JSON output.")
     parser.add_argument("--output", help="Optional JSON output path; stdout is used otherwise.")
@@ -56,7 +58,8 @@ def main(argv=None) -> int:
         imported.candles, instrument=args.instrument, interval=args.interval,
         price_side=args.price_side, data_source_id=args.source_id,
         volume_provenance=args.volume_provenance,
-        structure_lookback=args.structure_lookback)
+        structure_lookback=args.structure_lookback,
+        max_gap_seconds=args.max_gap_seconds)
     counts = Counter(item.verdict.state for item in replay.observations)
     ledger_state = "NOT_CONFIGURED"
     ledger_issues = []
