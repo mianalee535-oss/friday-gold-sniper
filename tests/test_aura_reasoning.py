@@ -1,0 +1,69 @@
+"""Tests for A.U.R.A.'s independent evidence arbitration core."""
+import unittest
+
+from aura_reasoning import reason_over_market
+
+
+def finding(family, direction="BULLISH", status="VERIFIED", source=None):
+    return {"family": family, "direction": direction, "status": status,
+            "evidence": ["fixture observation"], "source_id": source or family + "-1"}
+
+
+class AURAReasoningTests(unittest.TestCase):
+    def test_two_independent_families_create_research_candidate(self):
+        result = reason_over_market(
+            [finding("structure"), finding("auction")], {})
+        self.assertEqual(result.state, "RESEARCH_CANDIDATE")
+        self.assertEqual(result.bias, "BULLISH")
+        self.assertFalse(result.actionable)
+
+    def test_repeated_same_family_does_not_fake_independence(self):
+        result = reason_over_market(
+            [finding("structure", source="a"), finding("structure", source="b")], {})
+        self.assertEqual(result.state, "NO_TRADE")
+
+    def test_conflicting_verified_families_return_no_direction(self):
+        result = reason_over_market(
+            [finding("structure", "BULLISH"), finding("auction", "BEARISH")], {})
+        self.assertEqual(result.state, "CONFLICT")
+        self.assertEqual(result.bias, "UNRESOLVED")
+
+    def test_observed_only_findings_do_not_count_as_verified(self):
+        result = reason_over_market(
+            [finding("structure", status="OBSERVED"),
+             finding("auction", status="VERIFIED")], {})
+        self.assertEqual(result.state, "NO_TRADE")
+
+    def test_missing_critical_gate_keeps_candidate_research_only(self):
+        result = reason_over_market(
+            [finding("structure"), finding("auction")],
+            {"market_data": "VERIFIED", "session": "VERIFIED",
+             "news": "VERIFIED"})
+        self.assertEqual(result.state, "RESEARCH_CANDIDATE")
+        self.assertFalse(result.actionable)
+        self.assertTrue(any("execution" in x for x in result.reasons))
+
+    def test_all_gates_verified_still_not_actionable_in_first_slice(self):
+        gates = {name: "VERIFIED" for name in
+                 ("market_data", "session", "news", "execution")}
+        result = reason_over_market(
+            [finding("structure"), finding("auction")], gates)
+        self.assertEqual(result.state, "RESEARCH_CANDIDATE")
+        self.assertFalse(result.actionable)
+
+    def test_malformed_finding_fails_closed(self):
+        result = reason_over_market([{"family": "structure"}], {})
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(result.actionable)
+
+    def test_empty_findings_no_trade(self):
+        result = reason_over_market([], {})
+        self.assertEqual(result.state, "NO_TRADE")
+
+    def test_invalid_independence_threshold_rejected(self):
+        with self.assertRaises(ValueError):
+            reason_over_market([], {}, min_independent_families=1)
+
+
+if __name__ == "__main__":
+    unittest.main()
