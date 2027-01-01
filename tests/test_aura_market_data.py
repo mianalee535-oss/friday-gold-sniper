@@ -79,6 +79,18 @@ class AURAMarketDataTests(unittest.TestCase):
     def test_empty_archive_rejected(self):
         self.assertEqual(validate([]).state, "UNAVAILABLE")
 
+    def test_unhashable_metadata_fails_closed(self):
+        result = validate([candle()], interval=["M15"])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_unhashable_price_side_fails_closed(self):
+        result = validate([candle()], price_side=["BID"])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_unhashable_volume_provenance_fails_closed(self):
+        result = validate([candle()], volume_provenance=["TICK"])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
