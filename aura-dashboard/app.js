@@ -9,6 +9,9 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 
 function renderReplay(report) {
   const target = byId("replay-result");
+  const latestTitle = byId("latest-replay-title");
+  const latestSummary = byId("latest-replay-summary");
+  const latestDetails = byId("latest-replay-details");
   if (!isObject(report) || typeof report.state !== "string"
       || typeof report.research_only !== "boolean" || typeof report.actionable !== "boolean") {
     throw new Error("Unsupported replay report: required status fields are missing.");
@@ -40,6 +43,17 @@ function renderReplay(report) {
   caution.className = "caution";
   caution.textContent = "Imported report only. No live signal or trading instruction is produced.";
   target.append(caution);
+  if (latestTitle && latestSummary && latestDetails) {
+    latestTitle.textContent = report.state === "VERIFIED" ? "Replay imported" : "Replay unavailable";
+    latestSummary.textContent = [report.instrument || "Instrument unavailable",
+      report.interval || "Interval unavailable",
+      "Bars: " + (Number.isInteger(report.bars_supplied) ? report.bars_supplied : "n/a"),
+      "Observations: " + (Number.isInteger(report.observations) ? report.observations : "n/a")].join(" · ");
+    latestDetails.replaceChildren();
+    const details = document.createElement("p");
+    details.textContent = rows.length ? rows.map(([state, count]) => state + ": " + count).join(" · ") : "No verdict counts supplied.";
+    latestDetails.append(details);
+  }
 }
 
 function renderLedger(raw) {
