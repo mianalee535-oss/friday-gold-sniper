@@ -2,7 +2,8 @@
 import unittest
 from types import SimpleNamespace
 
-from aura_adapters import momentum_finding
+from aura_adapters import auction_finding, momentum_finding
+from aura_auction import observe_auction_value
 from aura_momentum import detect_momentum_expansion
 from aura_reasoning import reason_over_market
 
@@ -33,6 +34,47 @@ class AURAAdapterTests(unittest.TestCase):
         report = SimpleNamespace(state="UNAVAILABLE", event=None)
         finding = momentum_finding(report, source_id="m15-003")
         self.assertEqual(finding.status, "UNAVAILABLE")
+
+    def test_verified_auction_event_maps_to_independent_finding(self):
+        profile = {
+            "source_status": "VERIFIED", "source_id": "profile-feed",
+            "version": "v1", "instrument": "XAUUSD", "price_side": "MID",
+            "volume_provenance": "BROKER",
+            "period_start": "2027-01-04T00:00:00Z",
+            "period_end": "2027-01-04T09:00:00Z",
+            "published_at": "2027-01-04T09:01:00Z",
+            "value_area_low": 99.0, "value_area_high": 101.0,
+            "point_of_control": 100.0, "total_volume": 1000.0,
+        }
+        old = {"close_time": "2027-01-04T09:45:00Z", "close": 100.0}
+        latest = {"close_time": "2027-01-04T10:00:00Z",
+                  "open": 100.0, "high": 102.0, "low": 99.5, "close": 102.0}
+        report = observe_auction_value(
+            as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side="MID",
+            previous_bar=old, latest_bar=latest, profile=profile)
+        finding = auction_finding(report)
+        self.assertEqual(finding.family, "auction_profile")
+        self.assertEqual(finding.direction, "BULLISH")
+        self.assertEqual(finding.source_id, "profile-feed")
+
+    def test_neutral_auction_observation_stays_observed(self):
+        profile = {
+            "source_status": "VERIFIED", "source_id": "profile-feed",
+            "version": "v1", "instrument": "XAUUSD", "price_side": "MID",
+            "volume_provenance": "BROKER",
+            "period_start": "2027-01-04T00:00:00Z",
+            "period_end": "2027-01-04T09:00:00Z",
+            "published_at": "2027-01-04T09:01:00Z",
+            "value_area_low": 99.0, "value_area_high": 101.0,
+            "point_of_control": 100.0, "total_volume": 1000.0,
+        }
+        old = {"close_time": "2027-01-04T09:45:00Z", "close": 100.0}
+        latest = {"close_time": "2027-01-04T10:00:00Z",
+                  "open": 100.0, "high": 100.8, "low": 99.2, "close": 100.5}
+        report = observe_auction_value(
+            as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side="MID",
+            previous_bar=old, latest_bar=latest, profile=profile)
+        self.assertEqual(auction_finding(report).status, "OBSERVED")
 
     def test_missing_source_identifier_rejected(self):
         with self.assertRaises(ValueError):
