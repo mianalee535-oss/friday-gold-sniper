@@ -1169,9 +1169,12 @@ def compression_reading(ctx, cs):
     market still ho tab bhi faisla — compression pehchano, liquidity
     dono taraf naapo, breakout dono rukh jaal pehle tay, simt
     judgement chances ke saath. Chances hisaab se hain, daawa nahi:
-    December weekday still episodes me simt takreeban coin-flip thi
-    aur aksar move aaya hi nahi (holiday/weekend), is liye still
-    chance bara rakha hai aur simt chance 45 se upar nahi jata."""
+    Pre-move replay Jan-Nov 2026 (13,304 judgements, 4h horizon):
+    compression ke baghair asal still sirf ~0.5% tha, purana still
+    chance 15-35 bohat zyada tha; compression (112 cases, holiday
+    clusters) me still 100% raha. Is liye still chance calibration
+    theek ki: compression me 60-80, warna 5. Simt accuracy 50.9%
+    coin-flip ke qareeb hai, simt chance 45 se upar nahi jata."""
     last = cs[-1]
     price = last["c"]
     win16, win32 = cs[-16:], cs[-32:]
@@ -1204,18 +1207,24 @@ def compression_reading(ctx, cs):
     elif pos > 0.65:
         dn_pts += 1  # supply ke paas, upar jagah kam
     # Still chance: width jitni chhoti, still utna zyada (35-65)
-    still = int(min(65, max(35, 65 - width16 * 4))) if is_compression else 15
+    still = int(min(80, max(60, 85 - width16 * 4))) if is_compression else 5
     rest = 100 - still
     tot = max(up_pts + dn_pts, 1)
     # Simt split naram rakho: December still episodes me simt
     # coin-flip ke qareeb thi, points sirf halka jhukao den
     share = 0.5 + 0.3 * (up_pts - dn_pts) / tot
     up_ch = int(round(rest * share))
-    up_ch = min(max(up_ch, 10), 45)
-    dn_ch = rest - up_ch
-    if dn_ch > 45:  # simt chance cap, baqi still me
-        still += dn_ch - 45
-        dn_ch = 45
+    if is_compression:
+        # compression me simt coin-flip ke qareeb hai (replay hisaab),
+        # simt chance cap 45, baqi still me
+        up_ch = min(max(up_ch, 5), 45)
+        dn_ch = rest - up_ch
+        if dn_ch > 45:
+            still += dn_ch - 45
+            dn_ch = 45
+    else:
+        up_ch = min(max(up_ch, 10), rest - 10)
+        dn_ch = rest - up_ch
     simt = "BUY" if up_ch >= dn_ch else "SELL"
     risk = round(min(max(atr_val * 0.8, SL_MIN_PTS), SL_MAX_PTS), 2)
     return {
@@ -1246,6 +1255,44 @@ def compression_reading(ctx, cs):
                 "chase nahi, dono rukh jaal tayyar",
     }
 
+
+
+def pre_move_reading(ctx, cs):
+    """Causal pre-move pressure read (Ali bhai hukum 2027-01-01):
+    har candle close par sirf us waqt tak ki candles se judgement,
+    chances ke saath, record ke liye taake baad me MFE/MAE audit ho.
+    Jan-Nov 2026 replay hisaab (13,304 judgements, 4h horizon):
+    compression simt accuracy 50.9% sab se behtar, candle simt 50.3%,
+    combined vote 50.1% — vote jorna flop raha, is liye judgement
+    compression/liquidity simt hai, candle simt sirf record.
+    Wyckoff sell-side (Upthrust/Distribution) simt 54-55% sahi,
+    buy-side (Spring/Accumulation) 41-42% flop — warning record.
+    Dual entry: aggressive retest limit +213 pts cost ke baad
+    (492 filled, 6/11 month plus), confirmed rejection-close entry
+    -135 pts flop — aggressive live, confirmed kagaz record hi
+    rahega. Level touch par pehle se limit (supply par BUY) sakht
+    flop tha, kabhi nahi. Ye reading permission nahi deti, gates
+    wahi purane hain."""
+    comp = compression_reading(ctx, cs)
+    wy = wyckoff_reading(ctx, cs)
+    wst = wy.get("state") or ""
+    warning = None
+    if wst.startswith(("UPTHRUST", "DISTRIBUTION")):
+        warning = "Wyckoff sell-side state, BUY par extra saboot"
+    elif wst.startswith(("SPRING", "ACCUMULATION")):
+        warning = "Wyckoff buy-side state 2026 me flop, extra saboot"
+    return {"judgement": comp["simt_judgement"],
+            "chances": comp["chances"],
+            "is_compression": comp["is_compression"],
+            "liquidity_upar": comp["liquidity_upar"],
+            "liquidity_neeche": comp["liquidity_neeche"],
+            "ghalat_hadd": comp["ghalat_hadd"],
+            "wyckoff_state": wy.get("state"), "warning": warning,
+            "va_position": ("above_vah" if ctx.get("vah") and cs[-1]["c"] > ctx["vah"]
+                            else "below_val" if ctx.get("val") and cs[-1]["c"] < ctx["val"]
+                            else "inside_va" if ctx.get("vah") else None),
+            "audit_note": "judgement record hai; outcome MFE/MAE baad me "
+                          "audit hoga, future data judgement me nahi"}
 
 def kill_check(ctx, trade):
     """Halki kill jaanch: 6 hamlay, har 0-3. Koi 3 ya kul 8+ = KILL
@@ -1364,6 +1411,7 @@ def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
             "jaal_map": jaal_map(ctx), "candle_simt": candle_simt(ctx, cs),
             "wyckoff": wyckoff_reading(ctx, cs),
             "compression": compression_reading(ctx, cs),
+            "pre_move": pre_move_reading(ctx, cs),
             "wait_for_retest": ctx.get("wait_for_retest", []),
             "htf_cache_note": htf_cache_note,
             "m5_trend": (structure(m5)["trend"] if m5 and len(m5) >= 30 else None),
@@ -2151,6 +2199,7 @@ def analyze():
                           "plans": result.get("plans"), "news": news_note,
                           "jaal_map": result.get("jaal_map"),
                           "candle_simt": result.get("candle_simt"),
+                          "pre_move": result.get("pre_move"),
                           "wait_for_retest": result.get("wait_for_retest"),
                           "kill_check": result.get("kill_check"),
                           "missed_audit": result.get("missed_audit"),
