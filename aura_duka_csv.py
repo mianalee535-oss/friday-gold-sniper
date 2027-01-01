@@ -41,11 +41,10 @@ def import_dukascopy_csv(csv_text: str, *, instrument: str, interval: str,
             return CSVImportReport("UNAVAILABLE", (), None, 0,
                                    ("Dukascopy CSV headers are missing, duplicated or unknown.",))
         if (not isinstance(volume_provenance, str)
-            or volume_provenance not in {"TICK", "REAL", "BROKER", "UNAVAILABLE"}):
-        return CSVImportReport("UNAVAILABLE", (), None, 0,
-                               ("Volume provenance label is invalid.",))
-        
-    if "volume" in headers and volume_provenance == "UNAVAILABLE":
+                or volume_provenance not in {"TICK", "REAL", "BROKER", "UNAVAILABLE"}):
+            return CSVImportReport("UNAVAILABLE", (), None, 0,
+                                   ("Volume provenance label is invalid.",))
+        if "volume" in headers and volume_provenance == "UNAVAILABLE":
             return CSVImportReport("UNAVAILABLE", (), None, 0,
                                    ("Volume column exists but its provenance was not declared.",))
         rows = []
