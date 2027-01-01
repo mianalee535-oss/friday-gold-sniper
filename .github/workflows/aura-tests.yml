@@ -8,7 +8,7 @@ on:
       - "AURA_ARCHITECTURE.md"
       - "AURA_QUICKSTART.md"
       - "tests/test_aura_*.py"
-      - "tests/test_aura_dashboard.cjs"
+      - "tests/test_aura_*.cjs"
       - "tests/test_aura_scanner.py"
       - "aura-dashboard/**"
       - ".github/workflows/aura-tests.yml"
@@ -19,7 +19,7 @@ on:
       - "AURA_ARCHITECTURE.md"
       - "AURA_QUICKSTART.md"
       - "tests/test_aura_*.py"
-      - "tests/test_aura_dashboard.cjs"
+      - "tests/test_aura_*.cjs"
       - "tests/test_aura_scanner.py"
       - "aura-dashboard/**"
       - ".github/workflows/aura-tests.yml"
@@ -42,4 +42,4 @@ jobs:
       - name: Check AURA dashboard JavaScript syntax
         run: node --check aura-dashboard/app.js
       - name: Test AURA dashboard file imports
-        run: node --test tests/test_aura_dashboard.cjs
+        run: node --test tests/test_aura_*.cjs
