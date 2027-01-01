@@ -12,7 +12,7 @@ AURA's intended interaction style is a natural, concise, conversational assistan
 Observe a defined market universe continuously when valid data is available. Build multi-timeframe context, detect developing conditions, evaluate bullish and bearish scenarios, identify trap/risk conditions, and produce explainable research candidates only when evidence is sufficient. Do not promise prediction or treat a market move as inevitable.
 
 ## Intelligence layers
-1. **Data integrity** — instrument identity, timestamp semantics, candle finality, chronology, duplicates, OHLC consistency, price side, volume provenance and staleness. Dedicated gap/coverage and external feed-health verification remain pending.
+1. **Data integrity** — instrument identity, timestamp semantics, candle finality, chronology, duplicates, OHLC consistency, price side, volume provenance and staleness. An explicit configurable maximum inter-candle gap check is available; it must be set according to the instrument's trading calendar because legitimate session/weekend closures vary. Archive completeness and external feed-health verification remain pending.
 2. **Context memory** — session, volatility regime, trend/range state, higher-timeframe structure, mapped levels and event history, all timestamped and versioned.
 3. **Independent detectors** — market structure, liquidity interaction, Wyckoff hypotheses, auction/value-area behaviour, momentum/displacement, compression, volatility expansion, failed breakouts/traps, session effects, and news risk.
 4. **Evidence arbitration** — compare independent detector families, deduplicate correlated evidence, expose disagreement, and preserve uncertainty.
