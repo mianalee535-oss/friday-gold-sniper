@@ -46,8 +46,8 @@ aura_reasoning.py is the first independent evidence-arbitration slice. It consum
 - `aura_market_data.py`: closed-candle timestamp, interval, OHLC, chronology, duplicate, price-side and volume-provenance validation. It does not establish archive completeness or feed authenticity.
 - `aura_context.py`: causal EMA/ATR context, descriptive trend/volatility/structure and compression fields for each supplied timeframe. It does not resample timeframes or infer missing candles.
 - `aura_structure.py`: prior-range break and wick-sweep/reclaim observations. These are OHLC hypotheses only, not proof of actual stop runs or order-book liquidity.
-- `aura_momentum.py`: latest-closed-bar directional displacement and range-expansion observer, with configurable ATR/body thresholds and causal prior-only baselines. It is a price-only observation, not order flow.
-- `aura_adapters.py`: conservative momentum-report adapter into the reasoning core; no-event remains observed/neutral and unavailable input stays unavailable.
+- `aura_momentum.py`: latest-closed-bar directional displacement and range-expansion observer, with configurable ATR/body thresholds and causal prior-only baselines. It is a price-only observation, not order flow.\n- `aura_auction.py`: provenance-aware interaction with externally supplied value-area/POC profiles; classifies acceptance, testing, rejection and inside-value states. It does not compute a volume profile or infer hidden orders.
+- `aura_adapters.py`: conservative momentum and auction-profile adapters into the reasoning core; no-event remains observed/neutral and unavailable input stays unavailable.
 - `aura_reasoning.py` additionally rejects apparent multi-family confirmation when the findings share a single evidence-origin ID.
 - `aura_ledger.py`: deterministic SHA-256 hash-chained research-record builder and verifier, with strict schema, chronology, unique event IDs, finite JSON snapshot checks, and no ACTIONABLE state.
 - `aura_ledger_store.py`: atomic JSONL file persistence and full-chain verification before append; corruption blocks further writes. It is explicitly single-writer.
