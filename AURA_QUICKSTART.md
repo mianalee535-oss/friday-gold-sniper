@@ -26,7 +26,7 @@ python aura_cli.py \
   --as-of 2027-11-30T23:45:00Z \
   --source-id my-broker-export-2027 \
   --volume-provenance BROKER \
-  --ledger ./aura-ledger.jsonl \\
+  --ledger ./aura-ledger.jsonl \
   --output ./aura-replay.json
 ```
 
