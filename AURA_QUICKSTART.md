@@ -48,3 +48,9 @@ JSON report. The default output contains only the summary.
   does not invent those inputs, so those gates remain unavailable.
 - All outputs remain research-only and non-actionable.
 - The static dashboard is a preview and does not run this Python engine.
+
+If `--ledger` is supplied, each replay observation is batch-written to the
+hash-chained JSONL research ledger. The write is atomic and all records are
+validated before commit. Replaying the same dataset with the same detector
+version into the same ledger is rejected as a duplicate; use a fresh ledger
+for a separate experiment. The file store is single-writer.
