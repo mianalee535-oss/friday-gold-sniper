@@ -1,0 +1,84 @@
+"""Tests for AURA's fail-closed market-data integrity gate."""
+import unittest
+from aura_market_data import validate_market_data
+
+
+def candle(start="2027-01-01T08:00:00+04:00", **changes):
+    from datetime import datetime, timedelta
+    opened = datetime.fromisoformat(start)
+    item = {
+        "open_time": opened.isoformat(),
+        "close_time": (opened + timedelta(minutes=15)).isoformat(),
+        "open": 100.0, "high": 102.0, "low": 99.0, "close": 101.0,
+        "volume": 10.0,
+    }
+    item.update(changes)
+    return item
+
+
+def validate(rows, **kwargs):
+    options = {"instrument": "XAUUSD", "interval": "M15",
+               "price_side": "BID", "as_of": "2027-01-01T08:30:00+04:00",
+               "volume_provenance": "TICK"}
+    options.update(kwargs)
+    return validate_market_data(rows, **options)
+
+
+class AURAMarketDataTests(unittest.TestCase):
+    def test_valid_closed_candle_passes(self):
+        result = validate([candle()])
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertEqual(result.accepted_candles, 1)
+
+    def test_future_or_unclosed_candle_fails_closed(self):
+        result = validate([candle()], as_of="2027-01-01T08:10:00+04:00")
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("not closed" in x for x in result.issues))
+
+    def test_naive_timestamp_rejected(self):
+        result = validate([candle("2027-01-01T08:00:00")])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_duplicate_open_time_rejected(self):
+        result = validate([candle(), candle()])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("duplicate" in x for x in result.issues))
+
+    def test_out_of_order_candles_rejected(self):
+        result = validate([
+            candle("2027-01-01T08:15:00+04:00"),
+            candle("2027-01-01T08:00:00+04:00")])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_ohlc_inconsistency_rejected(self):
+        result = validate([candle(high=100.5)])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_non_finite_price_rejected(self):
+        result = validate([candle(close=float("nan"))])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_wrong_interval_duration_rejected(self):
+        result = validate([candle(close_time="2027-01-01T08:05:00+04:00")])
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_missing_price_side_rejected(self):
+        result = validate([candle()], price_side="")
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_untrusted_volume_provenance_rejected(self):
+        result = validate([candle()], volume_provenance="GUESS")
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_overlapping_candles_rejected(self):
+        second = candle("2027-01-01T08:10:00+04:00")
+        result = validate([candle(), second])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("overlap" in x for x in result.issues))
+
+    def test_empty_archive_rejected(self):
+        self.assertEqual(validate([]).state, "UNAVAILABLE")
+
+
+if __name__ == "__main__":
+    unittest.main()
