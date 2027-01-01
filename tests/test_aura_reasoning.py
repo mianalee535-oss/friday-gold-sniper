@@ -56,6 +56,22 @@ class AURAReasoningTests(unittest.TestCase):
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertFalse(result.actionable)
 
+    def test_null_evidence_fails_closed(self):
+        result = reason_over_market(
+            [{"family": "structure", "direction": "BULLISH",
+              "status": "VERIFIED", "evidence": None, "source_id": "s1"}], {})
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_unhashable_direction_fails_closed(self):
+        result = reason_over_market(
+            [{"family": "structure", "direction": ["BULLISH"],
+              "status": "VERIFIED", "evidence": ["x"], "source_id": "s1"}], {})
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_non_iterable_findings_fails_closed(self):
+        result = reason_over_market(None, {})
+        self.assertEqual(result.state, "UNAVAILABLE")
+
     def test_empty_findings_no_trade(self):
         result = reason_over_market([], {})
         self.assertEqual(result.state, "NO_TRADE")
