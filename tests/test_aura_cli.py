@@ -146,7 +146,7 @@ class AURACliTests(unittest.TestCase):
         start = datetime(2027, 1, 1, tzinfo=timezone.utc)
         for i in range(35):
             opened = start + timedelta(minutes=15 * i)
-            if i == 20:
+            if i >= 20:
                 opened += timedelta(hours=2)
             closed = opened + timedelta(minutes=15)
             rows.append(f"{opened.isoformat()},{closed.isoformat()},100,100.5,99.5,100")
