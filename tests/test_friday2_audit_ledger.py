@@ -97,7 +97,7 @@ class AuditLedgerTests(unittest.TestCase):
                 {"github_run_id": "808", "github_run_attempt": "1"})
             legacy = build_scan_record({"status": "WAIT", "reason": "legacy inserted"})
             with path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(legacy) + "\\n")
+                handle.write(json.dumps(legacy) + "\n")
             with self.assertRaisesRegex(ValueError, "unhashed record after hash chain"):
                 append_scan_record(
                     path, {"status": "NO_TRADE"},
