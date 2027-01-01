@@ -92,7 +92,8 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
     def emit(kind, level, evidence, interpretation):
         event_id = hashlib.sha256(
             (str(current.time) + "|" + str(level["source"]) + "|" + kind
-             + "|" + str(level["price"]) + "|" + str(level["provenance"])).encode()).hexdigest()[:20]
+             + "|" + str(level["price"]) + "|" + str(level["provenance"])
+             + "|" + str(level["formed_at"])).encode()).hexdigest()[:20]
         events.append({
             "event_id": event_id, "event_type": kind, "time": current.time,
             "level_price": float(level["price"]), "level_kind": level["kind"],
