@@ -126,6 +126,8 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
     return {
         "status": "REPLAYED", "decision_count": len(candles) - horizon - 4,
         "event_count": len(records), "events": records, "summary": summary,
+        "gap_check": {"enabled": max_gap_seconds is not None,
+                      "max_gap_seconds": max_gap_seconds},
         "limitations": [
             "MFE/MAE are directional excursions from event-candle close, not trade results",
             "overlapping event horizons are retained and are not independent samples",
