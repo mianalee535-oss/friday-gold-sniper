@@ -66,6 +66,12 @@ class RadarValidationTests(unittest.TestCase):
                                         [prediction(stop=105)])
         self.assertEqual(out["status"], "UNAVAILABLE")
 
+    def test_extreme_prediction_price_fails_closed(self):
+        out = audit_prediction_outcomes(
+            candles([(100,101,99,100)]*3),
+            [prediction(entry=10**1000)])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+
     def test_invalid_candle_history_fails_closed(self):
         rows = candles([(100,101,99,100)]*3)
         rows[-1] = Candle(rows[-2].time, 100,101,99,100)
