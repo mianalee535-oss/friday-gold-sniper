@@ -1,0 +1,102 @@
+"Causal replay diagnostics for independent MARKET RADAR observations.
+
+Future candles are used only to label post-event excursions. They never enter
+the event detector's prefix. This is not a trade/PnL backtest: no entry model,
+fills, spread, slippage, commission, or stop/target rules are assumed.
+"
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import datetime
+
+from friday2_market_radar import scan_market_events
+
+
+def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50):
+    """Replay every eligible candle prefix and label event excursions.
+
+    levels must contain provenance and formed_at. Each event is generated
+    using only candles available through its decision candle. Events without
+    a complete future horizon are excluded from outcome summaries.
+    """
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValueError("horizon must be a positive integer")
+    if not isinstance(candles, list) or not isinstance(levels, list):
+        raise ValueError("candles and levels must be lists")
+    if len(candles) < 5 + horizon:
+        return {"status": "INSUFFICIENT_HISTORY", "events": [],
+                "summary": {}, "research_only": True, "trade_metrics_available": False}
+
+    seen = set()
+    records = []
+    for index in range(4, len(candles) - horizon):
+        snapshot = scan_market_events(
+            candles[:index + 1], levels,
+            proximity_range_fraction=proximity_range_fraction)
+        if snapshot["status"] == "UNAVAILABLE":
+            return {"status": "UNAVAILABLE", "reason": snapshot["reason"],
+                    "events": [], "summary": {}, "research_only": True,
+                    "trade_metrics_available": False}
+        future = candles[index + 1:index + 1 + horizon]
+        entry = float(candles[index].close)
+        future_high = max(float(c.high) for c in future)
+        future_low = min(float(c.low) for c in future)
+        for event in snapshot["events"]:
+            if event["event_id"] in seen:
+                continue
+            seen.add(event["event_id"])
+            kind = event["event_type"]
+            if kind == "SELL_SIDE_SWEEP_REJECTION":
+                direction = "UP"
+            elif kind == "BUY_SIDE_SWEEP_REJECTION":
+                direction = "DOWN"
+            elif kind == "RANGE_EXPANSION_DISPLACEMENT":
+                direction = event.get("evidence", {}).get("direction", "FLAT")
+            elif kind == "BUY_SIDE_BREAK_ACCEPTANCE_CANDIDATE":
+                direction = "UP"
+            elif kind == "SELL_SIDE_BREAK_ACCEPTANCE_CANDIDATE":
+                direction = "DOWN"
+            else:
+                direction = "UNRESOLVED"
+            if direction == "UP":
+                mfe, mae = max(0.0, future_high - entry), max(0.0, entry - future_low)
+            elif direction == "DOWN":
+                mfe, mae = max(0.0, entry - future_low), max(0.0, future_high - entry)
+            else:
+                mfe = mae = None
+            records.append({
+                **event, "decision_index": index, "horizon_bars": horizon,
+                "label_end_time": future[-1].time,
+                "directional_hypothesis": direction,
+                "directional_mfe_points": None if mfe is None else round(mfe, 5),
+                "directional_mae_points": None if mae is None else round(mae, 5),
+                "label_type": "EXCURSION_ONLY_NOT_TRADE_OUTCOME",
+            })
+
+    grouped = defaultdict(list)
+    for record in records:
+        grouped[record["event_type"]].append(record)
+    summary = {}
+    for kind, group in sorted(grouped.items()):
+        measured = [r for r in group if r["directional_mfe_points"] is not None]
+        summary[kind] = {
+            "event_count": len(group),
+            "directional_excursion_count": len(measured),
+            "mean_directional_mfe_points": (
+                round(sum(r["directional_mfe_points"] for r in measured) / len(measured), 5)
+                if measured else None),
+            "mean_directional_mae_points": (
+                round(sum(r["directional_mae_points"] for r in measured) / len(measured), 5)
+                if measured else None),
+        }
+    return {
+        "status": "REPLAYED", "decision_count": len(candles) - horizon - 4,
+        "event_count": len(records), "events": records, "summary": summary,
+        "limitations": [
+            "MFE/MAE are directional excursions from event-candle close, not trade results",
+            "overlapping event horizons are retained and are not independent samples",
+            "no fills, spread, slippage, commission, swap, or execution constraints",
+            "OHLC-only data cannot establish order flow or hidden institutional activity",
+        ],
+        "research_only": True, "trade_metrics_available": False,
+    }
