@@ -37,9 +37,9 @@ class OpportunityRadarTests(unittest.TestCase):
 
     def test_sweep_and_break_flip_emit_research_candidates_both_entry_models(self):
         rows = series(16)
-        rows[-2] = Candle(rows[-2].time, 99.8, 100.0, 99.4, 99.6)
-        rows[-1] = Candle(rows[-1].time, 99.8, 100.8, 98.8, 100.5)
-        levels = [{"level_id": "liq", "kind": "SELL_SIDE", "price": 100.0,
+        rows[-2] = Candle(rows[-2].time, 1999.8, 2000.0, 1999.4, 1999.6)
+        rows[-1] = Candle(rows[-1].time, 1999.8, 2000.8, 1998.8, 2000.5)
+        levels = [{"level_id": "liq", "kind": "SELL_SIDE", "price": 2000.0,
                    "source": "EQL"}]
         result = detect_scenarios(rows, levels)
         self.assertGreater(result["candidate_count"], 0)
