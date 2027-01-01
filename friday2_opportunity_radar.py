@@ -80,9 +80,20 @@ def liquidity_map(candles_by_tf):
     prior_day = prior_dates[-1] if prior_dates else None
     prior = [c for c in m5 if prior_day is not None
              and _dt(c.time).date() == prior_day]
-    asian = [c for c in m5 if _dt(c.time).date() == latest.date()
-             and ASIAN_START_HOUR <= _dt(c.time).hour < ASIAN_END_HOUR
-             and _dt(c.time) <= latest]
+    # A session level is eligible only after the full provisional window has
+    # closed and every expected 5-minute timestamp is present. Partial data
+    # must never masquerade as a completed Asian range.
+    asian_expected = [
+        datetime.combine(latest.date(), datetime.min.time(), MUSCAT)
+        + __import__("datetime").timedelta(minutes=5 * i)
+        for i in range(ASIAN_END_HOUR * 12)
+    ]
+    asian_by_time = {_dt(c.time): c for c in m5
+                     if _dt(c.time).date() == latest.date()
+                     and ASIAN_START_HOUR <= _dt(c.time).hour < ASIAN_END_HOUR}
+    asian_complete = (latest.hour >= ASIAN_END_HOUR
+                      and all(stamp in asian_by_time for stamp in asian_expected))
+    asian = [asian_by_time[stamp] for stamp in asian_expected] if asian_complete else []
     levels = []
     if prior:
         levels += [_level("BUY_SIDE", max(c.high for c in prior), "PDH", prior[-1].time, "M5"),
@@ -107,7 +118,7 @@ def liquidity_map(candles_by_tf):
     levels = sorted(unique.values(), key=lambda x: (x["kind"], abs(x["price"] - m5[-1].close)))
     return {"status": "MAPPED" if levels else "NO_LEVELS", "as_of": m5[-1].time,
             "levels": levels, "level_count": len(levels),
-            "coverage": {"previous_day_complete": False, "asian_session_complete": False,
+            "coverage": {"previous_day_complete": False, "asian_session_complete": asian_complete,
                          "asian_window_muscat": [ASIAN_START_HOUR, ASIAN_END_HOUR],
                          "status": "PROVISIONAL_NOT_ATTESTED"},
             "parameters": {"level_tolerance_atr": LEVEL_TOLERANCE_ATR,
