@@ -84,6 +84,14 @@ class AURAAPITests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_server(host="192.0.2.1", port=0)
 
+    def test_ipv6_loopback_binding_is_supported(self):
+        server = create_server(host="::1", port=0)
+        try:
+            self.assertEqual(server.server_address[0], "::1")
+            self.assertGreater(server.server_port, 0)
+        finally:
+            server.server_close()
+
     def test_status_payload_is_explicitly_non_actionable(self):
         payload = status_payload()
         self.assertEqual(payload["mode"], "RESEARCH_ONLY")
