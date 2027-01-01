@@ -8,7 +8,7 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T10:01:24.392536+04:00",
+    "updated_at": "2027-01-01T10:16:19.738307+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: range width 0.24 pts 3xATR se kam",
     "atr": 0.5,
@@ -154,7 +154,7 @@
     ],
     "candle_simt": {
       "simt": "BUY",
-      "wajah": "HTF bull 3/3, structure UP",
+      "wajah": "HTF bull 2/3, structure UP",
       "ghalat_hadd": 3575.84,
       "ghalat_shart": "3575.84 ke neeche strong band close"
     },
@@ -172,7 +172,11 @@
     "pdh": 3593.63208,
     "pdl": 3509.26446,
     "send_enabled": true,
-    "delivery_missing": []
+    "delivery_missing": [],
+    "last_delivery": {
+      "status": "bhej_diya",
+      "detail": "Green-API 200, koshish 1"
+    }
   },
   "history": [
     {
@@ -311,6 +315,16 @@
   "missed_audits": [
     {
       "time_muscat": "2027-01-01T10:01:24.392536+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: range width 0.24 pts 3xATR se kam"
+    },
+    {
+      "time_muscat": "2027-01-01T10:16:19.738307+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
