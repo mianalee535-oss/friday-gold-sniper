@@ -11,7 +11,7 @@ import hashlib
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from friday2_core import Candle, atr, equal_levels, swing_points
+from friday2_core import (Candle, atr, equal_levels, swing_points,\n                          detect_supply_demand_zones)
 
 MUSCAT = ZoneInfo("Asia/Muscat")
 ASIAN_START_HOUR = 0
@@ -108,14 +108,24 @@ def liquidity_map(candles_by_tf):
                            "status": "PROVISIONAL_NOT_STRATEGY_ATTESTED"}}
 
 
-def _candidate(level, setup, direction, model, entry, stop, candle):
+def _candidate(level, setup, direction, model, entry, stop, candle, levels):
     risk = abs(entry - stop)
+    magnets = sorted(
+        {x["price"] for x in levels
+         if (x["price"] > entry if direction == "BUY" else x["price"] < entry)},
+        reverse=(direction == "SELL"))
+    target1 = (magnets[0] - STOP_BUFFER if direction == "BUY" else magnets[0] + STOP_BUFFER) if magnets else None
+    target2 = (magnets[1] - STOP_BUFFER if direction == "BUY" else magnets[1] + STOP_BUFFER) if len(magnets) > 1 else None
     return {"candidate_id": hashlib.sha256(
         f'{level["level_id"]}|{setup}|{model}|{candle.time}'.encode()).hexdigest()[:20],
         "level_id": level["level_id"], "level_source": level["source"],
         "setup": setup, "direction": direction, "entry_model": model,
         "entry": round(entry, 2), "stop": round(stop, 2),
-        "stop_distance_points": round(risk, 2), "trigger_time": candle.time,
+        "stop_distance_points": round(risk, 2),
+        "target1": round(target1, 2) if target1 is not None else None,
+        "target2": round(target2, 2) if target2 is not None else None,
+        "target1_rr": round(abs(target1 - entry) / risk, 3) if target1 is not None and risk > 0 else None,
+        "trigger_time": candle.time,
         "invalidation": {"type": "CLOSED_CANDLE_BEYOND_TRIGGER_EXTREME",
                          "price": round(stop, 2)},
         "status": "DETECTED", "research_only": True, "actionable": False}
@@ -164,11 +174,11 @@ def detect_scenarios(m5, levels):
             aggressive_entry = (cur.open + cur.close) / 2
             confirmed_entry = cur.close
             found.append(_candidate(level, setup, direction, "AGGRESSIVE",
-                                    aggressive_entry, stop, cur))
+                                    aggressive_entry, stop, cur, levels))
             if setup == "BREAK_FLIP" and ((direction == "BUY" and cur.low <= p + tol) or
                                           (direction == "SELL" and cur.high >= p - tol)):
                 found.append(_candidate(level, setup, direction, "CONFIRMED",
-                                        confirmed_entry, stop, cur))
+                                        confirmed_entry, stop, cur, levels))
             elif setup == "SWEEP_REVERSAL" and ((direction == "BUY" and cur.low <= p + tol) or
                                                 (direction == "SELL" and cur.high >= p - tol)):
                 found.append(_candidate(level, setup, direction, "CONFIRMED",
@@ -204,6 +214,13 @@ def location_and_risk_gate(candidate, zones, contract_spec=None):
             return {"status": "BLOCKED_LOCATION", "reason": f'{direction} prohibited inside {zone["kind"]} zone',
                     "candidate_id": candidate.get("candidate_id")}
     distance = abs(entry - stop)
+    target1 = candidate.get("target1")
+    if not isinstance(target1, (int, float)) or isinstance(target1, bool):
+        return {"status": "BLOCKED_TARGET", "reason": "No mapped opposing liquidity target"}
+    if (direction == "BUY" and target1 <= entry) or (direction == "SELL" and target1 >= entry):
+        return {"status": "BLOCKED_TARGET", "reason": "Target is not in trade direction"}
+    if distance <= 0 or abs(target1 - entry) / distance < 1.4:
+        return {"status": "BLOCKED_TARGET", "reason": "TP1 reward/risk is below 1.40"}
     if distance <= 0 or distance > MAX_STOP_POINTS:
         return {"status": "BLOCKED_STOP", "reason": "Stop distance outside 0-11 point hard cap",
                 "stop_distance_points": round(distance, 2)}
@@ -249,8 +266,16 @@ def evaluate_opportunity_radar(candles_by_tf, zones=None, contract_spec=None, ou
                 "audit": audit_opportunities([], outcomes), "actionable": False}
     detected = detect_scenarios(candles_by_tf["M5"], mapped["levels"])
     candidates = detected.get("candidates", [])
+    auto_zones = []
+    m15 = candles_by_tf["M15"]
+    m15_atr = atr(m15)
+    if m15_atr is not None:
+        for zone in detect_supply_demand_zones(m15, "M15", m15_atr):
+            auto_zones.append({"kind": zone.kind, "low": zone.low, "high": zone.high,
+                               "invalidated": zone.invalidated, "formed_at": zone.formed_at})
+    all_zones = auto_zones + (zones or [])
     permissions = [{"candidate_id": c["candidate_id"],
-                    "gate": location_and_risk_gate(c, zones or [], contract_spec)}
+                    "gate": location_and_risk_gate(c, all_zones, contract_spec)}
                    for c in candidates]
     return {"status": detected["status"], "liquidity_map": mapped,
             "detection": detected, "candidates": candidates,
