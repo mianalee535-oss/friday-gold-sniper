@@ -153,7 +153,8 @@ class AURACliTests(unittest.TestCase):
         self.csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            code = main(self.args("--max-gap-seconds", "900"))
+            code = main(self.args("--max-gap-seconds", "900",
+                               "--as-of", "2027-01-01T10:45:00Z"))
         payload = json.loads(output.getvalue())
         self.assertEqual(code, 2)
         self.assertEqual(payload["state"], "UNAVAILABLE")
