@@ -77,8 +77,6 @@ def map_confirmed_swing_levels(candles, left_bars=2, right_bars=2, max_levels=20
     for index in range(left_bars, stop):
         pivot = candles[index]
         neighbours = candles[index-left_bars:index] + candles[index+1:index+right_bars+1]
-        left_window = candles[index-left_bars:index]
-        right_window = candles[index+1:index+right_bars+1]
         confirmed_at = candles[index + right_bars].time
         provenance = ("OHLC_SWING_V1:left=" + str(left_bars)
                       + ",right=" + str(right_bars)
