@@ -109,7 +109,7 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
         if (kind not in ("BUY_SIDE", "SELL_SIDE") or not source
                 or not provenance or isinstance(price, bool)
                 or not isinstance(price, (int, float)) or price <= 0
-                or price != price or abs(price) == float("inf") or not formed_at):
+                or not math.isfinite(price) or not formed_at):
             continue
         try:
             if _stamp(formed_at) > stamps[-1]:
@@ -118,7 +118,7 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
             continue
         if level.get("active", True) is not True:
             continue
-        identity = (float(price), kind, str(source), str(provenance), str(formed_at))
+        identity = (str(price), kind, str(source), str(provenance), str(formed_at))
         if identity in seen_levels:
             continue
         seen_levels.add(identity)
