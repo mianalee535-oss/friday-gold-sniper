@@ -93,6 +93,15 @@ class MarketRadarReplayTests(unittest.TestCase):
         rows = make_candles([(100, 101, 99, 100)] * 14)
         result = replay_market_radar(rows, [], horizon=3)
         self.assertEqual(result["status"], "REPLAYED")
+        self.assertEqual(result["gap_check"],
+                         {"enabled": False, "max_gap_seconds": None})
+
+    def test_enabled_gap_guard_is_reported_in_replay_metadata(self):
+        rows = make_candles([(100, 101, 99, 100)] * 14)
+        result = replay_market_radar(rows, [], horizon=3, max_gap_seconds=600)
+        self.assertEqual(result["status"], "REPLAYED")
+        self.assertEqual(result["gap_check"],
+                         {"enabled": True, "max_gap_seconds": 600})
 
     def test_invalid_gap_guard_threshold_rejected(self):
         rows = make_candles([(100, 101, 99, 100)] * 14)
