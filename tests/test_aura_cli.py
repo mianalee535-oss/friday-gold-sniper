@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from aura_cli import main
+from aura_ledger_store import load_ledger_file
 
 
 def csv_archive(n=35):
@@ -76,6 +77,29 @@ class AURACliTests(unittest.TestCase):
             code = main(self.args("--csv", str(Path(self.temp.name) / "missing.csv")))
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(output.getvalue())["state"], "UNAVAILABLE")
+
+    def test_optional_ledger_records_all_replay_observations(self):
+        ledger_path = Path(self.temp.name) / "cli-ledger.jsonl"
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(self.args("--ledger", str(ledger_path)))
+        payload = json.loads(output.getvalue())
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["ledger_state"], "VERIFIED")
+        self.assertEqual(len(load_ledger_file(ledger_path).entries), 5)
+
+    def test_duplicate_ledger_replay_fails_without_partial_append(self):
+        ledger_path = Path(self.temp.name) / "cli-ledger.jsonl"
+        with contextlib.redirect_stdout(io.StringIO()):
+            first_code = main(self.args("--ledger", str(ledger_path)))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            second_code = main(self.args("--ledger", str(ledger_path)))
+        payload = json.loads(output.getvalue())
+        self.assertEqual(first_code, 0)
+        self.assertEqual(second_code, 2)
+        self.assertEqual(payload["ledger_state"], "UNAVAILABLE")
+        self.assertEqual(len(load_ledger_file(ledger_path).entries), 5)
 
     def test_insufficient_history_returns_nonzero(self):
         self.csv_path.write_text(csv_archive(30), encoding="utf-8")
