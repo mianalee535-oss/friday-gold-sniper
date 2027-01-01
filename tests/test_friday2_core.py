@@ -38,6 +38,16 @@ class Friday2CoreTests(unittest.TestCase):
             "2026-01-01T12:45:00+00:00",
         ])
 
+    def test_parse_discards_conflicting_duplicate_instants(self):
+        now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
+        raw = [
+            {"datetime": "2026-01-01T12:00:00Z", "open": 2000,
+             "high": 2001, "low": 1999, "close": 2000},
+            {"datetime": "2026-01-01T13:00:00+01:00", "open": 2000,
+             "high": 2002, "low": 1999, "close": 2001},
+        ]
+        self.assertEqual(parse_closed_candles(raw, now, 15), [])
+
     def test_parse_rejects_bad_ohlc(self):
         now = datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)
         raw = [{"datetime": "2026-01-01T12:00:00Z", "open": 10, "high": 9, "low": 8, "close": 11}]
