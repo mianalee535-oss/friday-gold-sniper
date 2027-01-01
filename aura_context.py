@@ -90,8 +90,10 @@ def analyse_timeframe(bars: Sequence[Mapping], timeframe: str) -> TimeframeConte
                     for i in range(20, len(bars))]
     baseline = sum(prior_ranges[-20:]) / len(prior_ranges[-20:]) if prior_ranges else 0.0
     compression = baseline > 0 and recent_range < baseline * 0.70
-    volatility = ("HIGH" if atr > (sum(true_ranges[-28:]) / min(28, len(true_ranges))) * 1.5
-                  else "LOW" if atr < (sum(true_ranges[-28:]) / min(28, len(true_ranges))) * 0.7
+    baseline_atr = (sum(true_ranges[-28:-14]) / 14.0
+                    if len(true_ranges) >= 28 else atr)
+    volatility = ("HIGH" if baseline_atr > 0 and atr > baseline_atr * 1.5
+                  else "LOW" if baseline_atr > 0 and atr < baseline_atr * 0.7
                   else "NORMAL")
     # Structure is a descriptive close-vs-prior-range state, not an order-flow claim.
     prior_high = max(highs[-21:-1])
