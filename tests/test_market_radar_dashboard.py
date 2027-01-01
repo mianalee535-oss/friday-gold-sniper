@@ -28,8 +28,12 @@ class MarketRadarDashboardTests(unittest.TestCase):
 
     def test_javascript_forbids_demo_market_data(self):
         script = (ROOT / "app.js").read_text(encoding="utf-8")
-        self.assertIn("Demo market data is forbidden", script)
+        self.assertIn("Local-only evidence viewer", script)
         self.assertIn("research-only", script)
+        self.assertIn("validateScanPayload", script)
+        self.assertIn("validateAuditPayload", script)
+        self.assertIn("textContent", script)
+        self.assertNotIn("innerHTML", script)
 
     def test_layout_has_mobile_breakpoints(self):
         css = (ROOT / "styles.css").read_text(encoding="utf-8")
