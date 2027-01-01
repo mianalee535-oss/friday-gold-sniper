@@ -70,7 +70,7 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
                 "events": [], "research_only": True, "actionable": False}
     current_range = current.high - current.low
     body_ratio = abs(current.close - current.open) / baseline
-    recent_ratio = median([c.high - c.low for c in candles[-4:-1]]) / baseline
+    recent_ratio = current_range / baseline
     events = []
 
     def emit(kind, level, evidence, interpretation):
