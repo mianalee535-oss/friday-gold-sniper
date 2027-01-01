@@ -59,7 +59,8 @@ def _structure_finding(event, source_id: str) -> Finding:
 def replay_candles(bars: Sequence[Mapping], *, instrument: str, interval: str,
                    price_side: str, data_source_id: str,
                    volume_provenance: str = "UNAVAILABLE",
-                   structure_lookback: int = 20) -> AURAReplayReport:
+                   structure_lookback: int = 20,
+                   max_gap_seconds: int | None = None) -> AURAReplayReport:
     """Replay validated candles causally, emitting research observations only."""
     supplied = len(bars) if isinstance(bars, (list, tuple)) else 0
     if (not isinstance(data_source_id, str) or not data_source_id.strip()
@@ -73,7 +74,8 @@ def replay_candles(bars: Sequence[Mapping], *, instrument: str, interval: str,
     full_report = validate_market_data(
         bars, instrument=instrument, interval=interval, price_side=price_side,
         as_of=bars[-1].get("close_time") if isinstance(bars[-1], Mapping) else "",
-        volume_provenance=volume_provenance)
+        volume_provenance=volume_provenance,
+        max_gap_seconds=max_gap_seconds)
     if full_report.state != "VERIFIED":
         return AURAReplayReport("UNAVAILABLE", instrument, interval, data_source_id,
                                 len(bars), 31, (), full_report.issues)
