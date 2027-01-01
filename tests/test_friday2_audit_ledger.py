@@ -158,6 +158,50 @@ class AuditLedgerTests(unittest.TestCase):
             self.assertFalse(audit["execution_fill_tracking"])
             self.assertFalse(audit["actionable"])
 
+    def test_missed_move_audit_rejects_missing_m5_candle(self):
+        previous = {
+            "scan_time": "2026-12-31T00:02:00+00:00",
+            "jaal_control_analysis": {"jaal_map": {"last_closed_m5": {
+                "time": "2026-12-30T23:55:00+00:00", "close": 100,
+            }}, "entry_evaluation": {"candidates": []}},
+            "global_risk": {"allow_new_entries": False},
+        }
+        current = {"scan_time": "2026-12-31T00:17:00+00:00",
+                   "jaal_control_analysis": {"jaal_map": {"recent_m5_window": [
+                       {"time": "2026-12-31T00:00:00+00:00", "high": 103, "low": 99, "close": 102},
+                       {"time": "2026-12-31T00:10:00+00:00", "high": 104, "low": 100, "close": 103},
+                   ]}}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gap.jsonl"
+            append_scan_record(path, previous, {"github_run_id": "910"})
+            append_scan_record(path, current, {"github_run_id": "911"})
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(rows[-1]["missed_move_audit"]["status"], "UNAVAILABLE")
+            self.assertEqual(rows[-1]["missed_move_audit"]["root_cause"],
+                             "SCAN_GAP_OR_INSUFFICIENT_CANDLE_WINDOW")
+
+    def test_missed_move_audit_rejects_rolling_window_that_is_too_short(self):
+        previous = {
+            "scan_time": "2026-12-31T00:02:00+00:00",
+            "jaal_control_analysis": {"jaal_map": {"last_closed_m5": {
+                "time": "2026-12-30T23:55:00+00:00", "close": 100,
+            }}, "entry_evaluation": {"candidates": []}},
+            "global_risk": {"allow_new_entries": False},
+        }
+        current = {"scan_time": "2026-12-31T00:27:00+00:00",
+                   "jaal_control_analysis": {"jaal_map": {"recent_m5_window": [
+                       {"time": "2026-12-31T00:10:00+00:00", "high": 103, "low": 99, "close": 102},
+                       {"time": "2026-12-31T00:15:00+00:00", "high": 104, "low": 100, "close": 103},
+                       {"time": "2026-12-31T00:20:00+00:00", "high": 104, "low": 100, "close": 103},
+                       {"time": "2026-12-31T00:25:00+00:00", "high": 104, "low": 100, "close": 103},
+                   ]}}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "short.jsonl"
+            append_scan_record(path, previous, {"github_run_id": "912"})
+            append_scan_record(path, current, {"github_run_id": "913"})
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(rows[-1]["missed_move_audit"]["status"], "UNAVAILABLE")
+
     def test_naive_timestamp_rejected(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             build_scan_record({"status": "WAIT"}, recorded_at=datetime(2026, 12, 31))
