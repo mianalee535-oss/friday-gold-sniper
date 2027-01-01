@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime
+import math
 
 from friday2_market_radar import scan_market_events
 
 
-def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50):
+def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
+                        max_gap_seconds=None):
     """Replay every eligible candle prefix and label event excursions.
 
     levels must contain provenance and formed_at. Each event is generated
@@ -23,6 +25,12 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         raise ValueError("horizon must be a positive integer")
     if not isinstance(candles, list) or not isinstance(levels, list):
         raise ValueError("candles and levels must be lists")
+    if (max_gap_seconds is not None
+            and (isinstance(max_gap_seconds, bool)
+                 or not isinstance(max_gap_seconds, (int, float))
+                 or not math.isfinite(max_gap_seconds)
+                 or max_gap_seconds <= 0)):
+        raise ValueError("max_gap_seconds must be a finite positive number or None")
     if len(candles) < 5 + horizon:
         return {"status": "INSUFFICIENT_HISTORY", "events": [],
                 "summary": {}, "research_only": True, "trade_metrics_available": False}
@@ -36,6 +44,18 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         return {"status": "UNAVAILABLE", "reason": archive_check["reason"],
                 "events": [], "summary": {}, "research_only": True,
                 "trade_metrics_available": False}
+
+    if max_gap_seconds is not None:
+        for index, (left, right) in enumerate(zip(candles, candles[1:]), start=1):
+            gap = (datetime.fromisoformat(str(right.time).replace("Z", "+00:00"))
+                   - datetime.fromisoformat(str(left.time).replace("Z", "+00:00"))).total_seconds()
+            if gap > max_gap_seconds:
+                return {"status": "UNAVAILABLE",
+                        "reason": "Candle gap exceeds max_gap_seconds at index " + str(index),
+                        "events": [], "summary": {}, "research_only": True,
+                        "trade_metrics_available": False,
+                        "gap_check": {"max_gap_seconds": max_gap_seconds,
+                                      "observed_gap_seconds": gap, "index": index}}
 
     seen = set()
     records = []
