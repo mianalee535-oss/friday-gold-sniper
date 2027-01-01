@@ -8,10 +8,10 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T17:01:18.085142+04:00",
+    "updated_at": "2027-01-01T17:16:22.362700+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
-    "atr": 0.57,
+    "atr": 0.71,
     "structure": {
       "labels": [
         "HH",
@@ -73,18 +73,18 @@
       },
       {
         "level_name": "supply",
-        "level": 3580.38,
+        "level": 3578.07,
         "sweep_reversal": {
-          "shart": "wick 3580.38 paar + band close andar + agli candle displacement",
-          "entry_tayyar": 3580.38,
-          "sl_tayyar": 3584.88,
-          "tp1_tayyar": 3574.08
+          "shart": "wick 3578.07 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3578.07,
+          "sl_tayyar": 3582.57,
+          "tp1_tayyar": 3571.77
         },
         "strong_close_flip": {
-          "shart": "strong body band close 3580.38 paar + 20 candles andar retest rejection, chase nahi",
-          "entry_tayyar": 3580.38,
-          "sl_tayyar": 3575.88,
-          "tp1_tayyar": 3586.68
+          "shart": "strong body band close 3578.07 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3578.07,
+          "sl_tayyar": 3573.57,
+          "tp1_tayyar": 3584.37
         }
       },
       {
@@ -202,19 +202,19 @@
     ],
     "candle_simt": {
       "simt": "BUY",
-      "wajah": "HTF bull 3/3, structure RANGE",
+      "wajah": "HTF bull 2/3, structure RANGE",
       "ghalat_hadd": 3575.62,
       "ghalat_shart": "3575.62 ke neeche strong band close"
     },
     "pre_move": {
       "judgement": "BUY",
       "chances": {
-        "upar": 20,
-        "neeche": 9,
-        "still": 71
+        "upar": 16,
+        "neeche": 12,
+        "still": 72
       },
       "is_compression": true,
-      "liquidity_upar": 3578.01,
+      "liquidity_upar": 3576.44,
       "liquidity_neeche": 3575.84,
       "ghalat_hadd": 3575.84,
       "wyckoff_state": null,
@@ -649,6 +649,16 @@
     },
     {
       "time_muscat": "2027-01-01T17:01:18.085142+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T17:16:22.362700+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
