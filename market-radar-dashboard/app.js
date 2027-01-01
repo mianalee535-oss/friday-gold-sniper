@@ -31,11 +31,19 @@ function validateAuditPayload(payload) {
       || !isRecord(payload.summary)) return false;
   const summaryKeys = ["HIT_TARGET", "HIT_STOP", "EXPIRED", "AMBIGUOUS", "INCOMPLETE"];
   if (!summaryKeys.every(key => Number.isInteger(payload.summary[key]) && payload.summary[key] >= 0)) return false;
-  return payload.outcomes.every(item => isRecord(item)
-    && typeof item.prediction_id === "string" && item.prediction_id.length > 0
-    && OUTCOMES.has(item.outcome)
-    && Number.isInteger(item.bars_observed) && item.bars_observed >= 0
-    && Number.isInteger(item.horizon_bars) && item.horizon_bars >= 1);
+  const seen = new Set();
+  const actual = { HIT_TARGET: 0, HIT_STOP: 0, EXPIRED: 0, AMBIGUOUS: 0, INCOMPLETE: 0 };
+  for (const item of payload.outcomes) {
+    if (!isRecord(item) || typeof item.prediction_id !== "string"
+        || !item.prediction_id || seen.has(item.prediction_id)
+        || !OUTCOMES.has(item.outcome)
+        || !Number.isInteger(item.bars_observed) || item.bars_observed < 0
+        || !Number.isInteger(item.horizon_bars) || item.horizon_bars < 1
+        || item.bars_observed > item.horizon_bars) return false;
+    seen.add(item.prediction_id);
+    actual[item.outcome] += 1;
+  }
+  return summaryKeys.every(key => actual[key] === payload.summary[key]);
 }
 
 function element(tag, className, value) {
