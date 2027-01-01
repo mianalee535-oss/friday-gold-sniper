@@ -58,7 +58,8 @@ def record_replay_observations(path, report, *, detector_versions: Mapping,
                 or getattr(observation, "research_only", None) is not True
                 or not verdict or getattr(verdict, "research_only", None) is not True
                 or getattr(verdict, "actionable", None) is not False
-                or getattr(verdict, "state", None) not in ALLOWED_STATES
+                or not isinstance(getattr(verdict, "state", None), str)
+                or verdict.state not in ALLOWED_STATES
                 or not isinstance(getattr(verdict, "bias", None), str)
                 or any(not isinstance(getattr(verdict, field, None), (tuple, list))
                        or any(not isinstance(item, str) for item in getattr(verdict, field))
