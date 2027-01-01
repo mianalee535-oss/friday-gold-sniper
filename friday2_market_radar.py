@@ -359,8 +359,14 @@ def scan_market_events_with_mapped_levels(candles, left_bars=2, right_bars=2,
         return {"status": "UNAVAILABLE", "reason": mapping.get("reason", "Level mapping unavailable"),
                 "events": [], "level_mapping": mapping,
                 "research_only": True, "actionable": False}
+    lifecycle = apply_swing_level_lifecycle(candles, mapping["levels"])
+    if lifecycle["status"] != "EVALUATED":
+        return {"status": "UNAVAILABLE", "reason": lifecycle.get("reason", "Level lifecycle unavailable"),
+                "events": [], "level_mapping": mapping,
+                "level_lifecycle": lifecycle,
+                "research_only": True, "actionable": False}
     result = scan_market_events(
-        candles, mapping["levels"],
+        candles, lifecycle["levels"],
         proximity_range_fraction=proximity_range_fraction,
         compression_ratio=compression_ratio,
         displacement_ratio=displacement_ratio)
@@ -369,5 +375,10 @@ def scan_market_events_with_mapped_levels(candles, left_bars=2, right_bars=2,
         "level_count": mapping["level_count"],
         "method": mapping["method"],
         "as_of": mapping["as_of"],
+    }
+    result["level_lifecycle"] = {
+        "status": lifecycle["status"],
+        "active_count": lifecycle["active_count"],
+        "invalidated_count": lifecycle["invalidated_count"],
     }
     return result
