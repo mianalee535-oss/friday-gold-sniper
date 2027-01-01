@@ -54,6 +54,20 @@ class MarketRadarReplayTests(unittest.TestCase):
                                      [], horizon=6)
         self.assertEqual(result["status"], "INSUFFICIENT_HISTORY")
 
+    def test_invalid_future_label_candle_fails_closed(self):
+        rows = make_candles([(100, 101, 99, 100)] * 12)
+        rows[-1] = object()
+        result = replay_market_radar(rows, [], horizon=3)
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertEqual(result["events"], [])
+
+    def test_out_of_order_future_label_candle_fails_closed(self):
+        rows = make_candles([(100, 101, 99, 100)] * 12)
+        rows[-1] = Candle(rows[-2].time, 100, 101, 99, 100)
+        result = replay_market_radar(rows, [], horizon=3)
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertEqual(result["events"], [])
+
     def test_invalid_horizon_rejected(self):
         with self.assertRaises(ValueError):
             replay_market_radar(make_candles([(100, 101, 99, 100)] * 10),
