@@ -8,7 +8,7 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T14:31:17.274501+04:00",
+    "updated_at": "2027-01-01T14:46:18.793343+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
     "atr": 0.64,
@@ -73,18 +73,18 @@
       },
       {
         "level_name": "supply",
-        "level": 3582.05,
+        "level": 3581.33,
         "sweep_reversal": {
-          "shart": "wick 3582.05 paar + band close andar + agli candle displacement",
-          "entry_tayyar": 3582.05,
-          "sl_tayyar": 3586.55,
-          "tp1_tayyar": 3575.75
+          "shart": "wick 3581.33 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3581.33,
+          "sl_tayyar": 3585.83,
+          "tp1_tayyar": 3575.03
         },
         "strong_close_flip": {
-          "shart": "strong body band close 3582.05 paar + 20 candles andar retest rejection, chase nahi",
-          "entry_tayyar": 3582.05,
-          "sl_tayyar": 3577.55,
-          "tp1_tayyar": 3588.35
+          "shart": "strong body band close 3581.33 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3581.33,
+          "sl_tayyar": 3576.83,
+          "tp1_tayyar": 3587.63
         }
       },
       {
@@ -549,6 +549,16 @@
     },
     {
       "time_muscat": "2027-01-01T14:31:17.274501+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T14:46:18.793343+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
