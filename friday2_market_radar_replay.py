@@ -25,12 +25,16 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         raise ValueError("horizon must be a positive integer")
     if not isinstance(candles, list) or not isinstance(levels, list):
         raise ValueError("candles and levels must be lists")
-    if (max_gap_seconds is not None
-            and (isinstance(max_gap_seconds, bool)
-                 or not isinstance(max_gap_seconds, (int, float))
-                 or not math.isfinite(max_gap_seconds)
-                 or max_gap_seconds <= 0)):
-        raise ValueError("max_gap_seconds must be a finite positive number or None")
+    if max_gap_seconds is not None:
+        try:
+            valid_gap = (not isinstance(max_gap_seconds, bool)
+                         and isinstance(max_gap_seconds, (int, float))
+                         and math.isfinite(max_gap_seconds)
+                         and max_gap_seconds > 0)
+        except (TypeError, ValueError, OverflowError):
+            valid_gap = False
+        if not valid_gap:
+            raise ValueError("max_gap_seconds must be a finite positive number or None")
     if len(candles) < 5 + horizon:
         return {"status": "INSUFFICIENT_HISTORY", "events": [],
                 "summary": {}, "research_only": True, "trade_metrics_available": False}
