@@ -141,6 +141,24 @@ class AURACliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["state"], "VERIFIED")
 
+    def test_configured_gap_limit_is_exposed_by_cli(self):
+        rows = ["open_time,close_time,open,high,low,close"]
+        start = datetime(2027, 1, 1, tzinfo=timezone.utc)
+        for i in range(35):
+            opened = start + timedelta(minutes=15 * i)
+            if i == 20:
+                opened += timedelta(hours=2)
+            closed = opened + timedelta(minutes=15)
+            rows.append(f"{opened.isoformat()},{closed.isoformat()},100,100.5,99.5,100")
+        self.csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(self.args("--max-gap-seconds", "900"))
+        payload = json.loads(output.getvalue())
+        self.assertEqual(code, 2)
+        self.assertEqual(payload["state"], "UNAVAILABLE")
+        self.assertTrue(any("gap exceeds configured" in issue for issue in payload["issues"]))
+
     def test_insufficient_history_returns_nonzero(self):
         self.csv_path.write_text(csv_archive(30), encoding="utf-8")
         output = io.StringIO()
