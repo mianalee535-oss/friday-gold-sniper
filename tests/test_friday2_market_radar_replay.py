@@ -3,6 +3,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
+from friday2_market_radar import scan_market_events
 from friday2_market_radar_replay import replay_market_radar
 
 
@@ -28,6 +29,22 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertFalse(result["trade_metrics_available"])
         self.assertTrue(all(e["label_type"] == "EXCURSION_ONLY_NOT_TRADE_OUTCOME"
                             for e in result["events"]))
+
+    def test_bounded_window_is_equivalent_to_full_causal_prefix(self):
+        rows = [(100, 101, 99, 100), (100, 102, 99, 101),
+                (101, 103, 100, 102), (102, 104, 101, 103),
+                (103, 106, 102, 105), (105, 107, 104, 106),
+                (106, 108, 105, 107), (107, 109, 106, 108),
+                (108, 111, 107, 110), (110, 112, 109, 111),
+                (111, 113, 110, 112), (112, 114, 111, 113)]
+        candles = make_candles(rows)
+        levels = [make_level()]
+        for index in range(4, len(candles)):
+            full_prefix = scan_market_events(candles[:index + 1], levels)
+            bounded_window = scan_market_events(candles[index - 4:index + 1], levels)
+            self.assertEqual(full_prefix["status"], bounded_window["status"])
+            self.assertEqual(full_prefix["events"], bounded_window["events"])
+            self.assertEqual(full_prefix["diagnostics"], bounded_window["diagnostics"])
 
     def test_future_mutation_does_not_change_event_features(self):
         prefix = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)]
