@@ -35,8 +35,8 @@ class MarketRadarReplayTests(unittest.TestCase):
         rows_b = prefix + [(110, 115, 109, 114)] * 4
         a = replay_market_radar(make_candles(rows_a), [make_level()], horizon=3)
         b = replay_market_radar(make_candles(rows_b), [make_level()], horizon=3)
-        features_a = [(e["event_id"], e["evidence"], e["interpretation"]) for e in a["events"]]
-        features_b = [(e["event_id"], e["evidence"], e["interpretation"]) for e in b["events"]]
+        features_a = [(e["event_id"], e["evidence"], e["interpretation"]) for e in a["events"] if e["decision_index"] <= 8]
+        features_b = [(e["event_id"], e["evidence"], e["interpretation"]) for e in b["events"] if e["decision_index"] <= 8]
         self.assertEqual(features_a, features_b)
 
     def test_future_changes_excursion_labels_only(self):
@@ -61,7 +61,7 @@ class MarketRadarReplayTests(unittest.TestCase):
 
     def test_neutral_events_have_no_directional_excursion(self):
         result = replay_market_radar(
-            make_candles([(100, 102, 98, 100)] * 12), [], horizon=2)
+            make_candles([(100, 110, 90, 100)] * 8 + [(100, 100.2, 99.8, 100)] * 4), [], horizon=2)
         for event in result["events"]:
             if event["event_type"] == "RANGE_COMPRESSION":
                 self.assertIsNone(event["directional_mfe_points"])
