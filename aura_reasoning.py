@@ -106,11 +106,15 @@ def reason_over_market(findings: Iterable, gates: dict,
 
     direction = "BULLISH" if bullish else "BEARISH" if bearish else "UNRESOLVED"
     supporting = bullish if direction == "BULLISH" else bearish
-    if len(supporting) < min_independent_families:
+    supporting_sources = {x.source_id for x in verified
+                          if x.direction == direction and x.family in supporting}
+    if (len(supporting) < min_independent_families
+            or len(supporting_sources) < min_independent_families):
         return AURAVerdict(
             "NO_TRADE", direction, tuple(sorted(supporting)), (),
             unavailable,
-            ("Insufficient independent verified detector families.",
+            ("Insufficient independent verified detector families or evidence origins.",
+             "Findings sharing one source_id cannot be counted as independent confirmation.",
              "Observed-only findings cannot independently authorize a directional candidate."))
 
     gate_failures = tuple(
