@@ -15,7 +15,7 @@ class Element {
   get renderedText() { return this.textContent + this.children.map((child) => child.renderedText || child.textContent || "").join(" "); }
 }
 function harness() {
-  const nodes = Object.fromEntries(["replay-file", "ledger-file", "replay-result", "ledger-result"].map((id) => [id, new Element(id)]));
+  const nodes = Object.fromEntries(["replay-file", "ledger-file", "replay-result", "ledger-result", "latest-replay-title", "latest-replay-summary", "latest-replay-details"].map((id) => [id, new Element(id)]));
   const document = { documentElement: { dataset: {} }, getElementById: (id) => nodes[id], createElement: () => new Element("created") };
   const source = fs.readFileSync("aura-dashboard/app.js", "utf8");
   vm.runInNewContext(source, { document, Number, Object, String, Error, JSON });
@@ -29,6 +29,8 @@ test("dashboard accepts a research-only replay report", async () => {
   await n["replay-file"].dispatch("change");
   assert.match(n["replay-result"].renderedText, /Replay report loaded/);
   assert.match(n["replay-result"].renderedText, /XAUUSD/);
+  assert.equal(n["latest-replay-title"].textContent, "Replay imported");
+  assert.match(n["latest-replay-summary"].textContent, /M15/);
 });
 
 test("dashboard rejects any replay marked actionable", async () => {
