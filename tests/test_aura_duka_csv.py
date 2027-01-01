@@ -76,6 +76,15 @@ class AURADukascopyCSVTests(unittest.TestCase):
         self.assertEqual(load(raw_csv(), as_of="2026-12-31T23:59:00Z").state,
                          "UNAVAILABLE")
 
+    def test_unhashable_interval_fails_closed(self):
+        self.assertEqual(load(raw_csv(), interval=[]).state, "UNAVAILABLE")
+
+    def test_unhashable_price_side_fails_closed(self):
+        self.assertEqual(load(raw_csv(), price_side=[]).state, "UNAVAILABLE")
+
+    def test_unhashable_volume_provenance_fails_closed(self):
+        self.assertEqual(load(raw_csv(), volume_provenance=[]).state, "UNAVAILABLE")
+
     def test_unknown_header_fails_closed(self):
         self.assertEqual(load(raw_csv().replace("close", "close,spread")).state,
                          "UNAVAILABLE")
