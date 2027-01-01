@@ -20,7 +20,7 @@ Observe a defined market universe continuously when valid data is available. Bui
 
 ## Evidence rules
 - A detector finding must identify its family, source, timestamp and observable evidence.
-- Repeated signals from one family do not count as independent confirmation.
+- Repeated signals from one family do not count as independent confirmation. Findings sharing the same evidence-origin `source_id` also cannot count as independent confirmation; adapters must use source IDs that identify the actual evidence origin, not merely a detector run.
 - Conflicting verified directional evidence produces CONFLICT / NO_TRADE.
 - Missing or stale critical data fails closed.
 - OHLC candles alone do not prove hidden institutional orders or true order flow.
@@ -45,7 +45,7 @@ aura_reasoning.py is the first independent evidence-arbitration slice. It consum
 - `aura_reasoning.py`: independent-family evidence arbitration. It returns research-only hypotheses, conflict, no-trade, or unavailable; even fully verified gate labels do not unlock actionability.
 - `aura_market_data.py`: closed-candle timestamp, interval, OHLC, chronology, duplicate, price-side and volume-provenance validation. It does not establish archive completeness or feed authenticity.
 - `aura_context.py`: causal EMA/ATR context, descriptive trend/volatility/structure and compression fields for each supplied timeframe. It does not resample timeframes or infer missing candles.
-- `aura_structure.py`: prior-range break and wick-sweep/reclaim observations. These are OHLC hypotheses only, not proof of actual stop runs or order-book liquidity.\n- `aura_momentum.py`: latest-closed-bar directional displacement and range-expansion observer, with configurable ATR/body thresholds and causal prior-only baselines. It is a price-only observation, not order flow.\n- `aura_adapters.py`: conservative momentum-report adapter into the reasoning core; no-event remains observed/neutral and unavailable input stays unavailable.
+- `aura_structure.py`: prior-range break and wick-sweep/reclaim observations. These are OHLC hypotheses only, not proof of actual stop runs or order-book liquidity.\n- `aura_momentum.py`: latest-closed-bar directional displacement and range-expansion observer, with configurable ATR/body thresholds and causal prior-only baselines. It is a price-only observation, not order flow.\n- `aura_adapters.py`: conservative momentum-report adapter into the reasoning core; no-event remains observed/neutral and unavailable input stays unavailable.\n- `aura_reasoning.py` additionally rejects apparent multi-family confirmation when the findings share a single evidence-origin ID.
 - Unit-test files cover malformed data, conflicts, causality fixtures, basic event cases, momentum expansion, and the detector adapter. CI must be checked for the exact latest commit before an increment is considered verified.
 
 ## Explicitly not implemented yet
