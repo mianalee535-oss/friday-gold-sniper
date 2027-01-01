@@ -1,0 +1,71 @@
+"""Causal replay tests for MARKET RADAR."""
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from friday2_core import Candle
+from friday2_market_radar_replay import replay_market_radar
+
+
+def make_candles(rows):
+    start = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    return [Candle((start + timedelta(minutes=5*i)).isoformat(), *row)
+            for i, row in enumerate(rows)]
+
+
+def make_level():
+    return {"price": 100, "kind": "BUY_SIDE", "source": "FIXTURE",
+            "formed_at": "2026-12-31T00:00:00+00:00",
+            "provenance": "synthetic", "active": True}
+
+
+class MarketRadarReplayTests(unittest.TestCase):
+    def test_replay_labels_excursion_without_trade_claim(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)]
+        rows += [(99, 100, 97, 98)] * 4
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=3)
+        self.assertEqual(result["status"], "REPLAYED")
+        self.assertGreater(result["event_count"], 0)
+        self.assertFalse(result["trade_metrics_available"])
+        self.assertTrue(all(e["label_type"] == "EXCURSION_ONLY_NOT_TRADE_OUTCOME"
+                            for e in result["events"]))
+
+    def test_future_mutation_does_not_change_event_features(self):
+        prefix = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)]
+        rows_a = prefix + [(99, 100, 97, 98)] * 4
+        rows_b = prefix + [(110, 115, 109, 114)] * 4
+        a = replay_market_radar(make_candles(rows_a), [make_level()], horizon=3)
+        b = replay_market_radar(make_candles(rows_b), [make_level()], horizon=3)
+        features_a = [(e["event_id"], e["evidence"], e["interpretation"]) for e in a["events"]]
+        features_b = [(e["event_id"], e["evidence"], e["interpretation"]) for e in b["events"]]
+        self.assertEqual(features_a, features_b)
+
+    def test_future_changes_excursion_labels_only(self):
+        prefix = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)]
+        a = replay_market_radar(make_candles(prefix + [(99, 100, 97, 98)] * 4),
+                                [make_level()], horizon=3)
+        b = replay_market_radar(make_candles(prefix + [(110, 115, 109, 114)] * 4),
+                                [make_level()], horizon=3)
+        self.assertNotEqual(
+            [e["directional_mfe_points"] for e in a["events"]],
+            [e["directional_mfe_points"] for e in b["events"]])
+
+    def test_insufficient_history_fails_closed(self):
+        result = replay_market_radar(make_candles([(100, 101, 99, 100)] * 10),
+                                     [], horizon=6)
+        self.assertEqual(result["status"], "INSUFFICIENT_HISTORY")
+
+    def test_invalid_horizon_rejected(self):
+        with self.assertRaises(ValueError):
+            replay_market_radar(make_candles([(100, 101, 99, 100)] * 10),
+                                [], horizon=0)
+
+    def test_neutral_events_have_no_directional_excursion(self):
+        result = replay_market_radar(
+            make_candles([(100, 102, 98, 100)] * 12), [], horizon=2)
+        for event in result["events"]:
+            if event["event_type"] == "RANGE_COMPRESSION":
+                self.assertIsNone(event["directional_mfe_points"])
+
+
+if __name__ == "__main__":
+    unittest.main()
