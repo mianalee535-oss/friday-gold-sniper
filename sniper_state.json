@@ -8,16 +8,16 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T09:46:17.585660+04:00",
+    "updated_at": "2027-01-01T10:01:24.392536+04:00",
     "direction": "NO TRADE",
-    "reason": "Plan C: range width 0.24 pts 2.5xATR se kam",
+    "reason": "Plan C: range width 0.24 pts 3xATR se kam",
     "atr": 0.5,
     "structure": {
       "labels": [
-        "LH",
+        "HH",
         "HL"
       ],
-      "trend": "RANGE",
+      "trend": "UP",
       "bos_up": false,
       "bos_dn": false,
       "choch_up": false,
@@ -34,7 +34,7 @@
       },
       "C": {
         "direction": "NO TRADE",
-        "block": "Plan C: range width 0.24 pts 2.5xATR se kam"
+        "block": "Plan C: range width 0.24 pts 3xATR se kam"
       }
     },
     "news": "news saaf (feed verified)",
@@ -154,7 +154,7 @@
     ],
     "candle_simt": {
       "simt": "BUY",
-      "wajah": "HTF bull 3/3, structure RANGE",
+      "wajah": "HTF bull 3/3, structure UP",
       "ghalat_hadd": 3575.84,
       "ghalat_shart": "3575.84 ke neeche strong band close"
     },
@@ -167,7 +167,7 @@
       "day_low": 3569.96,
       "captured_pips": null,
       "signal_direction": "NO TRADE",
-      "miss_wajah": "Plan C: range width 0.24 pts 2.5xATR se kam"
+      "miss_wajah": "Plan C: range width 0.24 pts 3xATR se kam"
     },
     "pdh": 3593.63208,
     "pdl": 3509.26446,
@@ -306,5 +306,18 @@
       "score": 9
     }
   ],
-  "early_alert_key": "SELL-3557.71-2026-12-31"
+  "early_alert_key": "SELL-3557.71-2026-12-31",
+  "opportunity_memory": [],
+  "missed_audits": [
+    {
+      "time_muscat": "2027-01-01T10:01:24.392536+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: range width 0.24 pts 3xATR se kam"
+    }
+  ]
 }
