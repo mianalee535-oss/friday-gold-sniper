@@ -1,0 +1,103 @@
+"""Tests for AURA's bounded caller-driven research batch scanner."""
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from aura_scanner import scan_research_batch
+from aura_ledger_store import load_ledger_file
+
+
+def cycle(stamp="2027-01-04T10:02:00Z", instrument="XAUUSD"):
+    return {
+        "findings": [
+            {"family": "structure", "direction": "BULLISH", "status": "VERIFIED",
+             "evidence": ["closed candle structure"], "source_id": "source-a"},
+            {"family": "momentum", "direction": "BULLISH", "status": "VERIFIED",
+             "evidence": ["closed candle expansion"], "source_id": "source-b"},
+        ],
+        "market_data_report": SimpleNamespace(state="VERIFIED"),
+        "session_report": SimpleNamespace(state="VERIFIED", is_open=True),
+        "news_report": SimpleNamespace(state="VERIFIED", blocked=False),
+        "instrument": instrument, "occurred_at": stamp,
+        "detector_versions": {"structure": "0.1", "momentum": "0.1"},
+        "market_snapshot": {"timeframe": "M15", "price_side": "MID"},
+    }
+
+
+class AURAScannerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / "aura.jsonl"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_batch_evaluates_multiple_cycles_without_live_claims(self):
+        result = scan_research_batch([
+            cycle("2027-01-04T10:02:00Z"),
+            cycle("2027-01-04T10:17:00Z")])
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertEqual(result.processed, 2)
+        self.assertEqual(result.rejected, 0)
+        self.assertTrue(result.research_only)
+        self.assertFalse(result.actionable)
+        self.assertTrue(all(x.state == "RESEARCH_CANDIDATE" for x in result.items))
+
+    def test_batch_writes_each_cycle_to_hash_chained_ledger(self):
+        result = scan_research_batch([
+            cycle("2027-01-04T10:02:00Z"),
+            cycle("2027-01-04T10:17:00Z")], ledger_path=self.path)
+        self.assertEqual(result.processed, 2)
+        self.assertEqual(result.ledger_state, "VERIFIED")
+        stored = load_ledger_file(self.path)
+        self.assertEqual(stored.state, "VERIFIED")
+        self.assertEqual(len(stored.entries), 2)
+
+    def test_duplicate_cycle_identity_is_rejected_before_second_write(self):
+        item = cycle()
+        result = scan_research_batch([item, item], ledger_path=self.path)
+        self.assertEqual(result.state, "PARTIAL")
+        self.assertEqual(result.processed, 1)
+        self.assertEqual(result.rejected, 1)
+        self.assertEqual(len(load_ledger_file(self.path).entries), 1)
+
+    def test_existing_ledger_duplicate_is_rejected(self):
+        scan_research_batch([cycle()], ledger_path=self.path)
+        result = scan_research_batch([cycle()], ledger_path=self.path)
+        self.assertEqual(result.processed, 0)
+        self.assertEqual(result.items[0].state, "UNAVAILABLE")
+        self.assertEqual(result.ledger_state, "NOT_WRITTEN")
+
+    def test_corrupt_existing_ledger_refuses_entire_batch(self):
+        self.path.write_text("{broken}\n", encoding="utf-8")
+        result = scan_research_batch([cycle()], ledger_path=self.path)
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertEqual(result.processed, 0)
+        self.assertEqual(result.ledger_state, "UNAVAILABLE")
+
+    def test_malformed_cycle_does_not_stop_later_valid_cycle(self):
+        result = scan_research_batch([{"instrument": "XAUUSD"}, cycle()])
+        self.assertEqual(result.state, "PARTIAL")
+        self.assertEqual(result.processed, 1)
+        self.assertEqual(result.rejected, 1)
+
+    def test_invalid_timestamp_fails_closed(self):
+        item = cycle(stamp="not-a-timestamp")
+        result = scan_research_batch([item])
+        self.assertEqual(result.items[0].state, "UNAVAILABLE")
+        self.assertEqual(result.processed, 0)
+
+    def test_unbounded_or_non_list_input_is_rejected(self):
+        self.assertEqual(scan_research_batch(iter([cycle()])).state, "UNAVAILABLE")
+        self.assertEqual(scan_research_batch([cycle()], max_cycles=0).state, "UNAVAILABLE")
+        self.assertEqual(scan_research_batch([cycle(), cycle()], max_cycles=1).state,
+                         "UNAVAILABLE")
+
+    def test_invalid_independence_threshold_is_rejected(self):
+        self.assertEqual(scan_research_batch([cycle()], min_independent_families=1).state,
+                         "UNAVAILABLE")
+
+
+if __name__ == "__main__":
+    unittest.main()
