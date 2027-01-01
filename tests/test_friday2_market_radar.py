@@ -80,12 +80,13 @@ class MarketRadarTests(unittest.TestCase):
     def test_lifecycle_requires_configured_consecutive_closes(self):
         data = candles([(100,101,99,100), (100,102,99,101),
                         (101,105,100,104), (104,106,103,105.5),
-                        (105.5,106,104,104.5), (104.5,107,104,106)])
+                        (105.5,106,104,104.5), (104.5,107,104,106),
+                        (106,108,105,107)])
         mapped = [{"price": 105, "kind": "BUY_SIDE", "source": "TEST_SWING",
                    "formed_at": data[2].time, "provenance": "test", "active": True}]
         out = apply_swing_level_lifecycle(data, mapped, confirmation_closes=2)
         self.assertEqual(out["invalidated_count"], 1)
-        self.assertEqual(out["levels"][0]["invalidated_at"], data[5].time)
+        self.assertEqual(out["levels"][0]["invalidated_at"], data[6].time)
 
     def test_sell_side_level_retires_after_confirmed_close_below(self):
         data = candles([(100,101,99,100), (100,102,99,101),
