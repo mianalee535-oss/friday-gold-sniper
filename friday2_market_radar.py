@@ -267,3 +267,29 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
                             "caller must attest candle closure and interval",
                             "no calibrated probabilities or execution model"],
             "research_only": True, "actionable": False}
+
+def scan_market_events_with_mapped_levels(candles, left_bars=2, right_bars=2,
+                                          max_levels=200,
+                                          proximity_range_fraction=0.50,
+                                          compression_ratio=0.70,
+                                          displacement_ratio=1.50):
+    """Map causal swing levels, then scan the same closed-candle snapshot."""
+    mapping = map_confirmed_swing_levels(
+        candles, left_bars=left_bars, right_bars=right_bars,
+        max_levels=max_levels)
+    if mapping["status"] != "MAPPED":
+        return {"status": "UNAVAILABLE", "reason": mapping.get("reason", "Level mapping unavailable"),
+                "events": [], "level_mapping": mapping,
+                "research_only": True, "actionable": False}
+    result = scan_market_events(
+        candles, mapping["levels"],
+        proximity_range_fraction=proximity_range_fraction,
+        compression_ratio=compression_ratio,
+        displacement_ratio=displacement_ratio)
+    result["level_mapping"] = {
+        "status": mapping["status"],
+        "level_count": mapping["level_count"],
+        "method": mapping["method"],
+        "as_of": mapping["as_of"],
+    }
+    return result
