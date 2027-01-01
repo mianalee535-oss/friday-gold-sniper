@@ -22,6 +22,13 @@ class AURAReasoningTests(unittest.TestCase):
             [finding("structure", source="a"), finding("structure", source="b")], {})
         self.assertEqual(result.state, "NO_TRADE")
 
+    def test_shared_source_across_families_does_not_fake_independence(self):
+        result = reason_over_market(
+            [finding("structure", source="same-candle-source"),
+             finding("auction", source="same-candle-source")], {})
+        self.assertEqual(result.state, "NO_TRADE")
+        self.assertTrue(any("evidence origins" in x for x in result.reasons))
+
     def test_conflicting_verified_families_return_no_direction(self):
         result = reason_over_market(
             [finding("structure", "BULLISH"), finding("auction", "BEARISH")], {})
