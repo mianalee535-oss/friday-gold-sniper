@@ -8,16 +8,16 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T15:16:20.282378+04:00",
+    "updated_at": "2027-01-01T15:31:16.131767+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
     "atr": 0.59,
     "structure": {
       "labels": [
         "LH",
-        "HL"
+        "LL"
       ],
-      "trend": "RANGE",
+      "trend": "DOWN",
       "bos_up": false,
       "bos_dn": false,
       "choch_up": false,
@@ -202,21 +202,21 @@
     ],
     "candle_simt": {
       "simt": "BUY",
-      "wajah": "HTF bull 3/3, structure RANGE",
+      "wajah": "HTF bull 2/3, structure DOWN",
       "ghalat_hadd": 3575.84,
       "ghalat_shart": "3575.84 ke neeche strong band close"
     },
     "pre_move": {
-      "judgement": "BUY",
+      "judgement": "SELL",
       "chances": {
-        "upar": 20,
-        "neeche": 9,
+        "upar": 11,
+        "neeche": 18,
         "still": 71
       },
       "is_compression": true,
       "liquidity_upar": 3576.44,
       "liquidity_neeche": 3575.84,
-      "ghalat_hadd": 3575.84,
+      "ghalat_hadd": 3576.44,
       "wyckoff_state": null,
       "warning": null,
       "va_position": "above_vah",
@@ -579,6 +579,16 @@
     },
     {
       "time_muscat": "2027-01-01T15:16:20.282378+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T15:31:16.131767+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
