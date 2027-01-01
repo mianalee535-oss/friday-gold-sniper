@@ -23,7 +23,7 @@ test("rejects actionable or malformed Radar scan payloads", () => {
 test("accepts an audited research-only outcome report", () => {
   assert.equal(validateAuditPayload({
     status: "AUDITED", research_only: true, actionable: false,
-    summary: { HIT_TARGET: 1, HIT_STOP: 1, EXPIRED: 0, AMBIGUOUS: 1, INCOMPLETE: 0 },
+    summary: { HIT_TARGET: 1, HIT_STOP: 0, EXPIRED: 0, AMBIGUOUS: 0, INCOMPLETE: 0 },
     outcomes: [{ prediction_id: "p1", outcome: "HIT_TARGET", bars_observed: 2, horizon_bars: 3 }]
   }), true);
 });
