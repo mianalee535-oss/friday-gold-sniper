@@ -90,6 +90,49 @@ class AURAAdapterTests(unittest.TestCase):
             classification="TESTING_ABOVE_VALUE", reason="profile observation")
         self.assertEqual(auction_finding(report).status, "UNAVAILABLE")
 
+    def test_separate_profile_origin_can_confirm_ohlc_structure(self):
+        profile = {
+            "source_status": "VERIFIED", "source_id": "independent-profile-feed",
+            "version": "v1", "instrument": "XAUUSD", "price_side": "MID",
+            "volume_provenance": "BROKER",
+            "period_start": "2027-01-04T00:00:00Z",
+            "period_end": "2027-01-04T09:00:00Z",
+            "published_at": "2027-01-04T09:01:00Z",
+            "value_area_low": 99.0, "value_area_high": 101.0,
+            "point_of_control": 100.0, "total_volume": 1000.0,
+        }
+        old = {"close_time": "2027-01-04T09:45:00Z", "close": 100.0}
+        latest = {"close_time": "2027-01-04T10:00:00Z",
+                  "open": 100.0, "high": 102.0, "low": 99.5, "close": 102.0}
+        auction = auction_finding(observe_auction_value(
+            as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side="MID",
+            previous_bar=old, latest_bar=latest, profile=profile))
+        structure = finding("structure", source="ohlc-feed")
+        verdict = reason_over_market([structure, auction], {})
+        self.assertEqual(verdict.state, "RESEARCH_CANDIDATE")
+        self.assertFalse(verdict.actionable)
+
+    def test_shared_profile_and_ohlc_origin_cannot_confirm_independently(self):
+        profile = {
+            "source_status": "VERIFIED", "source_id": "same-feed",
+            "version": "v1", "instrument": "XAUUSD", "price_side": "MID",
+            "volume_provenance": "BROKER",
+            "period_start": "2027-01-04T00:00:00Z",
+            "period_end": "2027-01-04T09:00:00Z",
+            "published_at": "2027-01-04T09:01:00Z",
+            "value_area_low": 99.0, "value_area_high": 101.0,
+            "point_of_control": 100.0, "total_volume": 1000.0,
+        }
+        old = {"close_time": "2027-01-04T09:45:00Z", "close": 100.0}
+        latest = {"close_time": "2027-01-04T10:00:00Z",
+                  "open": 100.0, "high": 102.0, "low": 99.5, "close": 102.0}
+        auction = auction_finding(observe_auction_value(
+            as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side="MID",
+            previous_bar=old, latest_bar=latest, profile=profile))
+        structure = finding("structure", source="same-feed")
+        verdict = reason_over_market([structure, auction], {})
+        self.assertEqual(verdict.state, "NO_TRADE")
+
     def test_missing_source_identifier_rejected(self):
         with self.assertRaises(ValueError):
             momentum_finding(SimpleNamespace(state="VERIFIED", event=None), source_id=" ")
