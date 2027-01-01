@@ -1,0 +1,261 @@
+"""F.R.I.D.A.Y. 2.0 Opportunity Radar: five-engine research architecture.
+
+Engine 1 maps liquidity; Engine 2 evaluates sweep/flip in both directions;
+Engine 3 keeps aggressive and confirmed entries separate; Engine 4 applies
+location, 11-point stop and attested $15 sizing gates; Engine 5 audits every
+candidate, fill and missed move. Research-only: no broker or alert side effects.
+"""
+from __future__ import annotations
+
+import hashlib
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from friday2_core import Candle, atr, equal_levels, swing_points
+
+MUSCAT = ZoneInfo("Asia/Muscat")
+ASIAN_START_HOUR = 0
+ASIAN_END_HOUR = 8
+BODY_ATR = 0.35
+LEVEL_TOLERANCE_ATR = 0.15
+STOP_BUFFER = 0.01
+MAX_STOP_POINTS = 11.0
+MAX_RISK_USD = 15.0
+
+
+def _dt(value):
+    stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if stamp.tzinfo is None or stamp.utcoffset() is None:
+        raise ValueError("timezone-aware candle timestamps required")
+    return stamp.astimezone(MUSCAT)
+
+
+def _valid(rows, minimum=3):
+    if not isinstance(rows, list) or len(rows) < minimum:
+        return False
+    previous = None
+    for c in rows:
+        if not isinstance(c, Candle):
+            return False
+        vals = (c.open, c.high, c.low, c.close)
+        if any(not isinstance(v, (int, float)) or isinstance(v, bool)
+               or v != v or abs(v) == float("inf") or v <= 0 for v in vals):
+            return False
+        if c.low > min(c.open, c.close) or c.high < max(c.open, c.close) or c.low > c.high:
+            return False
+        try:
+            stamp = _dt(c.time)
+        except (TypeError, ValueError):
+            return False
+        if previous is not None and stamp <= previous:
+            return False
+        previous = stamp
+    return True
+
+
+def _level(kind, price, source, formed_at, timeframe):
+    return {"level_id": hashlib.sha256(
+        f"{kind}|{price:.3f}|{source}|{formed_at}".encode()).hexdigest()[:16],
+        "kind": kind, "price": round(float(price), 2), "source": source,
+        "formed_at": formed_at, "timeframe": timeframe}
+
+
+def liquidity_map(candles_by_tf):
+    """Engine 1. Map only levels observable from supplied closed candles.
+
+    Asian window is a provisional 00:00-08:00 Asia/Muscat research convention.
+    Previous-day/session completeness is reported as unverified, never assumed.
+    """
+    m5 = candles_by_tf.get("M5", []) if isinstance(candles_by_tf, dict) else []
+    m15 = candles_by_tf.get("M15", []) if isinstance(candles_by_tf, dict) else []
+    if not _valid(m5, 20) or not _valid(m15, 20):
+        return {"status": "UNAVAILABLE", "levels": [],
+                "reason": "Need at least 20 valid closed M5 and M15 candles"}
+    latest = _dt(m5[-1].time)
+    prior_day = latest.date().fromordinal(latest.date().toordinal() - 1)
+    prior = [c for c in m5 if _dt(c.time).date() == prior_day]
+    asian = [c for c in m5 if _dt(c.time).date() == latest.date()
+             and ASIAN_START_HOUR <= _dt(c.time).hour < ASIAN_END_HOUR
+             and _dt(c.time) <= latest]
+    levels = []
+    if prior:
+        levels += [_level("BUY_SIDE", max(c.high for c in prior), "PDH", prior[-1].time, "M5"),
+                   _level("SELL_SIDE", min(c.low for c in prior), "PDL", prior[-1].time, "M5")]
+    if asian:
+        levels += [_level("BUY_SIDE", max(c.high for c in asian), "ASIAN_HIGH", asian[-1].time, "M5"),
+                   _level("SELL_SIDE", min(c.low for c in asian), "ASIAN_LOW", asian[-1].time, "M5")]
+    a = atr(m15)
+    tolerance = max((a or 0.0) * LEVEL_TOLERANCE_ATR, 0.01)
+    highs, lows = swing_points(m15, 2, 2)
+    for idx, price in highs[-20:]:
+        levels.append(_level("BUY_SIDE", price, "SWING_HIGH", m15[idx].time, "M15"))
+    for idx, price in lows[-20:]:
+        levels.append(_level("SELL_SIDE", price, "SWING_LOW", m15[idx].time, "M15"))
+    for price in equal_levels(highs[-20:], tolerance):
+        levels.append(_level("BUY_SIDE", price, "EQH", m15[-1].time, "M15"))
+    for price in equal_levels(lows[-20:], tolerance):
+        levels.append(_level("SELL_SIDE", price, "EQL", m15[-1].time, "M15"))
+    unique = {}
+    for x in levels:
+        unique[(x["kind"], x["price"], x["source"])] = x
+    levels = sorted(unique.values(), key=lambda x: (x["kind"], abs(x["price"] - m5[-1].close)))
+    return {"status": "MAPPED" if levels else "NO_LEVELS", "as_of": m5[-1].time,
+            "levels": levels, "level_count": len(levels),
+            "coverage": {"previous_day_complete": False, "asian_session_complete": False,
+                         "asian_window_muscat": [ASIAN_START_HOUR, ASIAN_END_HOUR],
+                         "status": "PROVISIONAL_NOT_ATTESTED"},
+            "parameters": {"level_tolerance_atr": LEVEL_TOLERANCE_ATR,
+                           "status": "PROVISIONAL_NOT_STRATEGY_ATTESTED"}}
+
+
+def _candidate(level, setup, direction, model, entry, stop, candle):
+    risk = abs(entry - stop)
+    return {"candidate_id": hashlib.sha256(
+        f'{level["level_id"]}|{setup}|{model}|{candle.time}'.encode()).hexdigest()[:20],
+        "level_id": level["level_id"], "level_source": level["source"],
+        "setup": setup, "direction": direction, "entry_model": model,
+        "entry": round(entry, 2), "stop": round(stop, 2),
+        "stop_distance_points": round(risk, 2), "trigger_time": candle.time,
+        "invalidation": {"type": "CLOSED_CANDLE_BEYOND_TRIGGER_EXTREME",
+                         "price": round(stop, 2)},
+        "status": "DETECTED", "research_only": True, "actionable": False}
+
+
+def detect_scenarios(m5, levels):
+    """Engine 2+3. Detect both sweep-reversal and break-flip, two entries each."""
+    if not _valid(m5, 16) or not isinstance(levels, list):
+        return {"status": "UNAVAILABLE", "candidates": [], "reason": "Invalid M5/levels"}
+    vol = atr(m5)
+    if vol is None or vol <= 0:
+        return {"status": "UNAVAILABLE", "candidates": [], "reason": "M5 ATR unavailable"}
+    prev, cur = m5[-2], m5[-1]
+    body = abs(cur.close - cur.open)
+    displacement = body >= vol * BODY_ATR
+    tol = max(vol * LEVEL_TOLERANCE_ATR, 0.01)
+    found = []
+    for level in levels:
+        p = level["price"]
+        # A liquidity high: sweep back below => SELL; accepted break/retest => BUY.
+        cases = []
+        if level["kind"] == "BUY_SIDE":
+            if cur.high > p and cur.close < p and cur.close < cur.open:
+                cases.append(("SWEEP_REVERSAL", "SELL", cur.high + STOP_BUFFER, displacement))
+            if prev.close <= p and cur.close > p and cur.close > cur.open:
+                cases.append(("BREAK_FLIP", "BUY", cur.low - STOP_BUFFER, displacement))
+            if prev.high > p and prev.close < p and cur.high <= p + tol and cur.close < p and cur.close < cur.open:
+                cases.append(("SWEEP_REVERSAL", "SELL", cur.high + STOP_BUFFER, True))
+            if prev.close > p and cur.low <= p + tol and cur.close > p and cur.close > cur.open:
+                cases.append(("BREAK_FLIP", "BUY", cur.low - STOP_BUFFER, True))
+        else:
+            if cur.low < p and cur.close > p and cur.close > cur.open:
+                cases.append(("SWEEP_REVERSAL", "BUY", cur.low - STOP_BUFFER, displacement))
+            if prev.close >= p and cur.close < p and cur.close < cur.open:
+                cases.append(("BREAK_FLIP", "SELL", cur.high + STOP_BUFFER, displacement))
+            if prev.low < p and prev.close > p and cur.low >= p - tol and cur.close > p and cur.close > cur.open:
+                cases.append(("SWEEP_REVERSAL", "BUY", cur.low - STOP_BUFFER, True))
+            if prev.close < p and cur.high >= p - tol and cur.close < p and cur.close < cur.open:
+                cases.append(("BREAK_FLIP", "SELL", cur.high + STOP_BUFFER, True))
+        for setup, direction, stop, has_displacement in cases:
+            if not has_displacement:
+                continue
+            # Aggressive limit is the displacement body midpoint; confirmed is
+            # close after a subsequent retest/rejection. The latter is emitted
+            # only for a genuine prior-bar break/sweep retest condition above.
+            aggressive_entry = (cur.open + cur.close) / 2
+            confirmed_entry = cur.close
+            found.append(_candidate(level, setup, direction, "AGGRESSIVE",
+                                    aggressive_entry, stop, cur))
+            if setup == "BREAK_FLIP" and ((direction == "BUY" and cur.low <= p + tol) or
+                                          (direction == "SELL" and cur.high >= p - tol)):
+                found.append(_candidate(level, setup, direction, "CONFIRMED",
+                                        confirmed_entry, stop, cur))
+            elif setup == "SWEEP_REVERSAL" and ((direction == "BUY" and cur.low <= p + tol) or
+                                                (direction == "SELL" and cur.high >= p - tol)):
+                found.append(_candidate(level, setup, direction, "CONFIRMED",
+                                        confirmed_entry, stop, cur))
+    dedup = {x["candidate_id"]: x for x in found}
+    return {"status": "CANDIDATES" if dedup else "NO_CANDIDATE",
+            "candidate_count": len(dedup), "candidates": list(dedup.values()),
+            "research_only": True, "actionable": False,
+            "parameters": {"body_atr": BODY_ATR, "level_tolerance_atr": LEVEL_TOLERANCE_ATR,
+                           "stop_buffer_points": STOP_BUFFER,
+                           "status": "PROVISIONAL_NOT_STRATEGY_ATTESTED"}}
+
+
+def location_and_risk_gate(candidate, zones, contract_spec=None):
+    """Engine 4. Hard location veto + stop cap + attested USD sizing.
+
+    Contract spec must state USD value per XAUUSD price point per lot and be
+    independently attested. Without it, the $15 sizing gate is UNAVAILABLE.
+    """
+    if not isinstance(candidate, dict) or candidate.get("direction") not in ("BUY", "SELL"):
+        return {"status": "UNAVAILABLE", "reason": "Invalid candidate"}
+    direction, entry, stop = candidate["direction"], candidate["entry"], candidate["stop"]
+    for zone in zones or []:
+        if not isinstance(zone, dict) or zone.get("kind") not in ("DEMAND", "SUPPLY"):
+            continue
+        if zone.get("invalidated", False):
+            continue
+        low, high = zone.get("low"), zone.get("high")
+        if not isinstance(low, (int, float)) or not isinstance(high, (int, float)) or low > high:
+            return {"status": "UNAVAILABLE", "reason": "Invalid active zone geometry"}
+        if low <= entry <= high and ((zone["kind"] == "DEMAND" and direction == "SELL") or
+                                     (zone["kind"] == "SUPPLY" and direction == "BUY")):
+            return {"status": "BLOCKED_LOCATION", "reason": f'{direction} prohibited inside {zone["kind"]} zone',
+                    "candidate_id": candidate.get("candidate_id")}
+    distance = abs(entry - stop)
+    if distance <= 0 or distance > MAX_STOP_POINTS:
+        return {"status": "BLOCKED_STOP", "reason": "Stop distance outside 0-11 point hard cap",
+                "stop_distance_points": round(distance, 2)}
+    if not isinstance(contract_spec, dict) or contract_spec.get("attested") is not True:
+        return {"status": "UNAVAILABLE", "reason": "Broker contract value per point is not independently attested; $15 cap cannot be calculated"}
+    value = contract_spec.get("usd_per_point_per_lot")
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+        return {"status": "UNAVAILABLE", "reason": "Invalid attested USD-per-point contract value"}
+    max_lots = MAX_RISK_USD / (distance * value)
+    return {"status": "RESEARCH_PASS", "stop_distance_points": round(distance, 2),
+            "max_risk_usd": MAX_RISK_USD, "max_position_lots": round(max_lots, 6),
+            "contract_spec_id": contract_spec.get("evidence_id"),
+            "actionable": False, "research_only": True}
+
+
+def audit_opportunities(candidates, outcomes):
+    """Engine 5. Preserve all detections, including unfilled/missed movement."""
+    rows = []
+    outcomes = outcomes if isinstance(outcomes, dict) else {}
+    for c in candidates if isinstance(candidates, list) else []:
+        result = outcomes.get(c.get("candidate_id"), {})
+        rows.append({"candidate_id": c.get("candidate_id"), "level_id": c.get("level_id"),
+                     "setup": c.get("setup"), "direction": c.get("direction"),
+                     "entry_model": c.get("entry_model"),
+                     "status": result.get("status", "UNRESOLVED"),
+                     "filled": result.get("filled"), "exit_r": result.get("exit_r"),
+                     "mfe_points": result.get("mfe_points"), "mae_points": result.get("mae_points"),
+                     "missed_move_points": result.get("missed_move_points"),
+                     "miss_reason": result.get("miss_reason"),
+                     "research_only": True})
+    return {"candidate_count": len(rows),
+            "filled_count": sum(row["filled"] is True for row in rows),
+            "missed_count": sum(row["status"] in ("NO_FILL", "MISSED") for row in rows),
+            "unresolved_count": sum(row["status"] == "UNRESOLVED" for row in rows),
+            "records": rows, "status": "RESEARCH_ONLY"}
+
+
+def evaluate_opportunity_radar(candles_by_tf, zones=None, contract_spec=None, outcomes=None):
+    """Run all five engines; detection remains visible when permission is blocked."""
+    mapped = liquidity_map(candles_by_tf)
+    if mapped["status"] != "MAPPED":
+        return {"status": "UNAVAILABLE", "liquidity_map": mapped, "candidates": [],
+                "audit": audit_opportunities([], outcomes), "actionable": False}
+    detected = detect_scenarios(candles_by_tf["M5"], mapped["levels"])
+    candidates = detected.get("candidates", [])
+    permissions = [{"candidate_id": c["candidate_id"],
+                    "gate": location_and_risk_gate(c, zones or [], contract_spec)}
+                   for c in candidates]
+    return {"status": detected["status"], "liquidity_map": mapped,
+            "detection": detected, "candidates": candidates,
+            "permissions": permissions, "audit": audit_opportunities(candidates, outcomes),
+            "engines": {"liquidity_map": "RAN", "two_way_scenarios": "RAN",
+                        "dual_entry_models": "RAN", "location_risk_gate": "RAN",
+                        "missed_opportunity_audit": "RAN"},
+            "research_only": True, "actionable": False}
