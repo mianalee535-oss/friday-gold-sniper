@@ -76,6 +76,20 @@ class AURAAdapterTests(unittest.TestCase):
             previous_bar=old, latest_bar=latest, profile=profile)
         self.assertEqual(auction_finding(report).status, "OBSERVED")
 
+    def test_malformed_momentum_event_is_unavailable(self):
+        report = SimpleNamespace(
+            state="VERIFIED",
+            event=SimpleNamespace(direction=["BULLISH"], net_move=1.0,
+                                  net_move_atr=1.0, expansion_ratio=2.0))
+        finding = momentum_finding(report, source_id="m15-005")
+        self.assertEqual(finding.status, "UNAVAILABLE")
+
+    def test_malformed_auction_direction_is_unavailable(self):
+        report = SimpleNamespace(
+            state="VERIFIED", source_id="profile-feed", direction=["BULLISH"],
+            classification="TESTING_ABOVE_VALUE", reason="profile observation")
+        self.assertEqual(auction_finding(report).status, "UNAVAILABLE")
+
     def test_missing_source_identifier_rejected(self):
         with self.assertRaises(ValueError):
             momentum_finding(SimpleNamespace(state="VERIFIED", event=None), source_id=" ")
