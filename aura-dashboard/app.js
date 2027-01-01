@@ -114,3 +114,26 @@ if (replayInput && ledgerInput) {
   replayInput.addEventListener("change", () => readFile(replayInput, renderReplay, byId("replay-result")));
   ledgerInput.addEventListener("change", () => readFile(ledgerInput, renderLedger, byId("ledger-result")));
 }
+
+function validateApiStatus(payload) {
+  const gates=["market_data","session","news","execution"], caps=["live_market_data","continuous_scanning","broker_connection","notifications"];
+  if (!isObject(payload)||payload.api_version!=="1"||payload.system!=="A.U.R.A."||payload.mode!=="RESEARCH_ONLY"
+      ||payload.research_only!==true||payload.actionable!==false||!isObject(payload.gates)||!isObject(payload.capabilities)
+      ||!gates.every(k=>payload.gates[k]==="UNAVAILABLE")||!caps.every(k=>payload.capabilities[k]===false))
+    throw new Error("Unsafe or unsupported API status.");
+}
+async function loadApiStatus() {
+  const target=byId("api-status"); if(!target)return;
+  try {
+    if(typeof fetch!=="function")throw new Error("Fetch unavailable");
+    const response=await fetch("./api/v1/status",{method:"GET",cache:"no-store",credentials:"same-origin"});
+    if(!response||!response.ok)throw new Error("API unavailable");
+    validateApiStatus(await response.json());
+    target.textContent="Local API connected · RESEARCH_ONLY · all four critical gates UNAVAILABLE · actionable disabled.";
+    target.dataset.connection="connected"; byId("api-mode").textContent="RESEARCH_ONLY";
+  } catch (_) {
+    target.textContent="Local API not connected · offline preview · all critical gates remain UNAVAILABLE.";
+    target.dataset.connection="offline"; byId("api-mode").textContent="OFFLINE";
+  }
+}
+loadApiStatus();
