@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -117,7 +118,7 @@ def _record_digest(record: dict[str, Any]) -> str:
 
 def _missed_move_audit(previous_record: dict[str, Any] | None,
                         current_result: dict[str, Any]) -> dict[str, Any]:
-    """Compare consecutive scan snapshots without inventing fills or causes."""
+    """Compare consecutive scan snapshots only when the full M5 window exists."""
     if previous_record is None:
         return {"status": "BASELINE_NO_PRIOR_SCAN", "root_cause": "NOT_APPLICABLE"}
     previous_scan = previous_record.get("scan", {})
@@ -134,25 +135,44 @@ def _missed_move_audit(previous_record: dict[str, Any] | None,
     try:
         start = datetime.fromisoformat(str(previous_time).replace("Z", "+00:00"))
         end = datetime.fromisoformat(str(current_time).replace("Z", "+00:00"))
-        if start.tzinfo is None or end.tzinfo is None or end <= start:
+        anchor_stamp = datetime.fromisoformat(str(anchor["time"]).replace("Z", "+00:00"))
+        if (start.tzinfo is None or end.tzinfo is None or anchor_stamp.tzinfo is None
+                or start.utcoffset() is None or end.utcoffset() is None
+                or anchor_stamp.utcoffset() is None or end <= start
+                or anchor_stamp + timedelta(minutes=5) > start):
             raise ValueError
         anchor_price = float(anchor["close"])
-        interval_rows = []
+        if not math.isfinite(anchor_price) or anchor_price <= 0:
+            raise ValueError
+        # Build the exact set of M5 opens whose candle closes inside
+        # (previous_scan, current_scan]. A short rolling snapshot must never
+        # be presented as a complete missed-move audit.
+        first_open = int(start.timestamp() // 300) * 300
+        last_open = int((end.timestamp() - 300) // 300) * 300
+        expected = list(range(first_open, last_open + 1, 300)) if last_open >= first_open else []
+        observed = []
         for row in recent:
+            if not isinstance(row, dict):
+                raise ValueError
             stamp = datetime.fromisoformat(str(row["time"]).replace("Z", "+00:00"))
-            if stamp.tzinfo is not None:
-                # Candle timestamps are interval starts. A bar that was still
-                # forming at the previous scan belongs to the next audit once
-                # its five-minute close occurs after that scan.
-                candle_close = stamp + timedelta(minutes=5)
-                if start < candle_close <= end:
-                    interval_rows.append(row)
-        highs = [float(row["high"]) for row in interval_rows]
-        lows = [float(row["low"]) for row in interval_rows]
-        if not interval_rows or not highs or not lows:
+            if stamp.tzinfo is None or stamp.utcoffset() is None:
+                raise ValueError
+            stamp = stamp.astimezone(timezone.utc)
+            values = [float(row[key]) for key in ("high", "low", "close")]
+            if (any(not math.isfinite(value) for value in values)
+                    or values[0] <= 0 or values[1] <= 0
+                    or values[0] < values[1]
+                    or not values[1] <= values[2] <= values[0]):
+                raise ValueError
+            candle_close = stamp + timedelta(minutes=5)
+            if start < candle_close <= end:
+                observed.append((int(stamp.timestamp()), values[0], values[1]))
+        observed_opens = [item[0] for item in observed]
+        if (not expected or observed_opens != expected
+                or len(set(observed_opens)) != len(observed_opens)):
             raise ValueError
-        if any(value != value or abs(value) == float("inf") for value in [anchor_price, *highs, *lows]):
-            raise ValueError
+        highs = [item[1] for item in observed]
+        lows = [item[2] for item in observed]
     except (KeyError, TypeError, ValueError, OverflowError):
         return {
             "status": "UNAVAILABLE",
@@ -187,7 +207,8 @@ def _missed_move_audit(previous_record: dict[str, Any] | None,
         "market_upside_points": round(max(0.0, max_high - anchor_price), 2),
         "market_downside_points": round(max(0.0, anchor_price - min_low), 2),
         "market_range_points": round(max_high - min_low, 2),
-        "observed_m5_candles": len(interval_rows),
+        "observed_m5_candles": len(observed),
+        "expected_m5_candles": len(expected),
         "prior_jaal_candidate_count": len(prior_candidates),
         "captured_points": None,
         "execution_fill_tracking": False,
