@@ -2,7 +2,7 @@
 import unittest
 from types import SimpleNamespace
 
-from aura_gate_adapter import assemble_gate_statuses
+from aura_gate_adapter import assemble_gate_statuses\nfrom aura_session import verify_session_schedule\nfrom aura_news import verify_news_risk
 
 
 class AURAGateAdapterTests(unittest.TestCase):
@@ -54,6 +54,31 @@ class AURAGateAdapterTests(unittest.TestCase):
             SimpleNamespace(state="VERIFIED", is_open=True),
             SimpleNamespace(state="VERIFIED", blocked=False))
         self.assertEqual(result["execution"], "UNAVAILABLE")
+
+    def test_real_session_and_news_reports_map_to_blocked_gates(self):
+        weekly = {str(i): [] for i in range(7)}
+        weekly["0"] = [{"name": "DAY", "open": "08:00", "close": "17:00"}]
+        session = verify_session_schedule(
+            "2027-01-04T10:02:00Z", "XAUUSD", {
+                "source_status": "VERIFIED", "source_id": "calendar-v1",
+                "version": "2027.1", "instrument": "XAUUSD", "timezone": "UTC",
+                "published_at": "2027-01-04T09:59:00Z",
+                "valid_from": "2027-01-01", "valid_until": "2027-12-31",
+                "weekly_sessions": weekly, "holidays": [], "max_age_seconds": 604800})
+        news = verify_news_risk(
+            "2027-01-04T10:02:00Z", "XAUUSD", {
+                "source_status": "VERIFIED", "source_id": "news-v1",
+                "version": "2027.1", "instrument_scope": ["XAUUSD"],
+                "published_at": "2027-01-04T09:59:00Z", "max_age_seconds": 900,
+                "events": [{
+                    "event_id": "cpi-1", "title": "CPI", "impact": "HIGH",
+                    "scheduled_at": "2027-01-04T10:00:00Z",
+                    "affected_instruments": ["XAUUSD"],
+                    "blackout_before_seconds": 300, "blackout_after_seconds": 600}]})
+        result = assemble_gate_statuses(
+            SimpleNamespace(state="VERIFIED"), session, news)
+        self.assertEqual(result["session"], "VERIFIED")
+        self.assertEqual(result["news"], "BLOCKED")
 
     def test_unhashable_execution_state_fails_closed(self):
         result = assemble_gate_statuses(
