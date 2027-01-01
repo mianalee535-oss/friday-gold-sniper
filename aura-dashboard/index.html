@@ -71,6 +71,26 @@
       </article>
     </section>
 
+
+    <section class="section" aria-labelledby="imports-title">
+      <div class="section-heading"><div><p class="eyebrow">LOCAL RESEARCH FILES</p><h2 id="imports-title">Replay & ledger viewer</h2></div><span class="muted">Files stay in this browser tab</span></div>
+      <div class="import-grid">
+        <article class="panel import-panel">
+          <h3>Replay report (JSON)</h3>
+          <p class="muted">Load a report exported by <code>aura_cli.py --output</code>. Detailed candle observations are optional.</p>
+          <label class="file-label" for="replay-file">Choose replay JSON</label>
+          <input id="replay-file" type="file" accept=".json,application/json">
+          <div id="replay-result" class="import-result" role="status" aria-live="polite">No replay file loaded.</div>
+        </article>
+        <article class="panel import-panel">
+          <h3>Research ledger (JSONL)</h3>
+          <p class="muted">Load a local AURA ledger export. This viewer checks JSON/schema basics only; it does not verify the SHA-256 chain.</p>
+          <label class="file-label" for="ledger-file">Choose ledger JSONL</label>
+          <input id="ledger-file" type="file" accept=".jsonl,.ndjson,text/plain,application/x-ndjson">
+          <div id="ledger-result" class="import-result" role="status" aria-live="polite">No ledger file loaded.</div>
+        </article>
+      </div>
+    </section>
     <section class="warning" aria-label="Safety notice">
       <span class="warning-mark">!</span>
       <div><strong>No actionable trade signals</strong><p>All current outputs are research-only. Do not use this dashboard as a live trading terminal.</p></div>
