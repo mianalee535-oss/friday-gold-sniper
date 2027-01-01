@@ -112,3 +112,18 @@ threshold, for example `--max-gap-seconds 900` for a continuously traded
 15-minute archive. Leave it unset where legitimate session, weekend or
 holiday closures have not been modelled. A single universal threshold is not
 safe across all instruments and trading calendars.
+
+
+## Local dashboard and read-only API
+
+From the repository root, run:
+
+```bash
+python aura_api.py
+```
+
+Open http://127.0.0.1:8765/ to load the dashboard and its same-origin API.
+The service binds to loopback only and serves a small allowlist of dashboard
+assets plus GET-only health/status endpoints. It does not connect to a market
+feed, run scans, verify session/news gates, connect to a broker, or emit
+actionable signals. All four critical gates remain UNAVAILABLE.
