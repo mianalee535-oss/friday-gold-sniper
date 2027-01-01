@@ -580,6 +580,57 @@ def pdh_pdl(cs):
         return None, None
     return max(c["h"] for c in day), min(c["l"] for c in day)
 
+def value_area(cs):
+    """Auction Market Theory: pichhle trading din ka Value Area
+    (time-at-price, volume data nahi hai is liye volume-profile ka
+    daawa nahi). December test: VAH/VAL rejection aur POC magnet
+    hisaab me plus nikle (win 58-70%, avg +6.6 se +14.5 pts, N=10-14),
+    acceptance upar flop raha. Is liye VAH/VAL jaal levels hain,
+    gates wahi purane — force trade nahi."""
+    try:
+        today = datetime.fromisoformat(str(cs[-1]["t"])).date()
+    except Exception:
+        return None, None, None
+    prev = []
+    for c in cs:
+        try:
+            if datetime.fromisoformat(str(c["t"])).date() < today:
+                prev.append(c)
+        except Exception:
+            pass
+    if not prev:
+        return None, None, None
+    try:
+        last_day = datetime.fromisoformat(str(prev[-1]["t"])).date()
+    except Exception:
+        return None, None, None
+    day = [c for c in prev
+           if datetime.fromisoformat(str(c["t"])).date() == last_day]
+    if len(day) < 20:
+        return None, None, None
+    lo = min(c["l"] for c in day); hi = max(c["h"] for c in day)
+    if hi - lo < 1:
+        return None, None, None
+    nb = 24; w = (hi - lo) / nb
+    bins = {}
+    for c in day:
+        tp = (c["h"] + c["l"] + c["c"]) / 3
+        b = min(nb - 1, int((tp - lo) / w))
+        bins[b] = bins.get(b, 0) + 1
+    poc_bin = max(bins, key=bins.get)
+    total = sum(bins.values()); cnt = bins[poc_bin]
+    a = b = poc_bin
+    while cnt < 0.7 * total and (a > 0 or b < nb - 1):
+        na = bins.get(a - 1, 0); nbv = bins.get(b + 1, 0)
+        if nbv >= na and b < nb - 1:
+            b += 1; cnt += nbv
+        elif a > 0:
+            a -= 1; cnt += na
+        else:
+            break
+    return (round(lo + (b + 1) * w, 2), round(lo + a * w, 2),
+            round(lo + (poc_bin + 0.5) * w, 2))
+
 
 def htf_cache_status(now=None, path=None):
     """HTF cache umar: file ho aur 10 minute se purani ho to signal nahi.
@@ -603,6 +654,7 @@ def _ctx(cs, news_ok=True, h1_candles=None, atr_gate=ATR_CHAOS):
     demand = min(c["l"] for c in win60)
     asian_hi, asian_lo = asian_box(cs)
     pdh, pdl = pdh_pdl(cs)
+    vah, val, poc = value_area(cs)
     st = structure(cs)
     liq = liquidity(cs, atr_val, supply, demand, asian_hi, asian_lo, pdh, pdl)
     zones = find_zones(cs[-40:], atr_val)
@@ -623,6 +675,7 @@ def _ctx(cs, news_ok=True, h1_candles=None, atr_gate=ATR_CHAOS):
         htf_bull += int(h4[-1]["c"] > calc_ema([c["c"] for c in h4], 20))
     return {"atr": atr_val, "supply": supply, "demand": demand,
             "asian_hi": asian_hi, "asian_lo": asian_lo, "pdh": pdh, "pdl": pdl,
+            "vah": vah, "val": val, "poc": poc,
             "structure": st, "wait_for_retest": [], "detection": [],
             "liquidity": liq, "zones": zones, "htf_bull": htf_bull,
             "htf_bear": 3 - htf_bull, "news_ok": news_ok, "last": cs[-1],
@@ -732,6 +785,8 @@ def _jaal_levels(ctx):
     raw = [(ctx.get("pdh"), "high", "PDH", 4),
            (ctx.get("pdl"), "low", "PDL", 4),
            (liq["eqh"], "high", "EQH", 3), (liq["eql"], "low", "EQL", 3),
+           (ctx.get("vah"), "high", "VAH", 3),
+           (ctx.get("val"), "low", "VAL", 3),
            (ctx["asian_hi"], "high", "AsianHigh", 2),
            (ctx["asian_lo"], "low", "AsianLow", 2),
            (ctx["supply"], "high", "Range60High", 1),
@@ -1029,7 +1084,8 @@ def jaal_map(ctx):
     raw = [("PDH", ctx.get("pdh")), ("PDL", ctx.get("pdl")),
            ("supply", ctx["supply"]), ("demand", ctx["demand"]),
            ("EQH", ctx["liquidity"]["eqh"]), ("EQL", ctx["liquidity"]["eql"]),
-           ("Asian high", ctx["asian_hi"]), ("Asian low", ctx["asian_lo"])]
+           ("Asian high", ctx["asian_hi"]), ("Asian low", ctx["asian_lo"]),
+           ("VAH", ctx.get("vah")), ("VAL", ctx.get("val"))]
     seen = set()
     for name, lvl in raw:
         if not lvl or round(lvl, 2) in seen:
@@ -1043,17 +1099,17 @@ def jaal_map(ctx):
                          f"candle displacement",
                 "entry_tayyar": round(lvl, 2),
                 "sl_tayyar": round(lvl + risk, 2) if name in
-                ("PDH", "supply", "EQH", "Asian high") else round(lvl - risk, 2),
+                ("PDH", "supply", "EQH", "Asian high", "VAH") else round(lvl - risk, 2),
                 "tp1_tayyar": round(lvl - risk * TP1_R, 2) if name in
-                ("PDH", "supply", "EQH", "Asian high") else round(lvl + risk * TP1_R, 2)},
+                ("PDH", "supply", "EQH", "Asian high", "VAH") else round(lvl + risk * TP1_R, 2)},
             "strong_close_flip": {
                 "shart": f"strong body band close {lvl:.2f} paar + 20 candles "
                          f"andar retest rejection, chase nahi",
                 "entry_tayyar": round(lvl, 2),
                 "sl_tayyar": round(lvl - risk, 2) if name in
-                ("PDH", "supply", "EQH", "Asian high") else round(lvl + risk, 2),
+                ("PDH", "supply", "EQH", "Asian high", "VAH") else round(lvl + risk, 2),
                 "tp1_tayyar": round(lvl + risk * TP1_R, 2) if name in
-                ("PDH", "supply", "EQH", "Asian high") else round(lvl - risk * TP1_R, 2)}})
+                ("PDH", "supply", "EQH", "Asian high", "VAH") else round(lvl - risk * TP1_R, 2)}})
     return levels
 
 
@@ -1271,6 +1327,7 @@ def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
             "supply": round(ctx["supply"], 2), "demand": round(ctx["demand"], 2),
             "htf_bull": ctx["htf_bull"], "htf_bear": ctx["htf_bear"],
             "pdh": ctx.get("pdh"), "pdl": ctx.get("pdl"),
+            "vah": ctx.get("vah"), "val": ctx.get("val"), "poc": ctx.get("poc"),
             "jaal_map": jaal_map(ctx), "candle_simt": candle_simt(ctx, cs),
             "compression": compression_reading(ctx, cs),
             "wait_for_retest": ctx.get("wait_for_retest", []),
@@ -1501,7 +1558,7 @@ def format_report(result, now, price, news_note):
         f"⏰ {fmt12(now)} (Muscat) | Price: *{price:.2f}* | ATR: {result.get('atr')}",
         f"🧠 Regime: *{regime}* | Rukh taqat: *{score}/10* | Faisla: *{direction}*",
         f"📈 HTF: {result.get('htf_bull')}/3 Bullish vs {result.get('htf_bear')}/3 Bearish | Jagah: {jagah} (pos {pos:.2f})",
-        f"📦 Demand {demand:.2f} — Supply {supply:.2f} | EQH {eqh or 'None'} | EQL {eql or 'None'} | PDH {result.get('pdh') or 'None'} | PDL {result.get('pdl') or 'None'}",
+        f"📦 Demand {demand:.2f} — Supply {supply:.2f} | EQH {eqh or 'None'} | EQL {eql or 'None'} | PDH {result.get('pdh') or 'None'} | PDL {result.get('pdl') or 'None'} | VA {result.get('val') or 'None'}-{result.get('vah') or 'None'} POC {result.get('poc') or 'None'}",
         f"🕯️ Chart reading: structure {st.get('trend')} {st.get('labels')}, agli candle simt {simt.get('simt')} — ghalat hadd {simt.get('ghalat_shart')}",
         f"🧭 Plans: {plan_line}",
         f"🎯 Opportunity record: {result.get('detection_count', 0)} candidates, "
