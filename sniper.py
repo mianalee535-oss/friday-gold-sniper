@@ -101,7 +101,9 @@ def check_usd_news(now_muscat):
                     return False, f"CLOSED ({ev.get('title')} at {format_12h(ev_dt)})"
         return True, "OPEN (No High-Impact USD News within 30m)"
     except Exception:
-        return True, "OPEN (News Feed Skipped)"
+        # Fail-closed (2027-01-01): feed verify na ho to signal band,
+        # pehle fail-open tha — feed fail par bhi signal ja sakta tha.
+        return False, "UNVERIFIED (News Feed Fail — fail-closed, signal band)"
 
 
 def find_swings(cs, n=2):
@@ -262,6 +264,8 @@ def send_chart(path, caption):
 BOT_MAX_RISK_PTS = 15.0  # 0.01 lot par $15 = $300 capital ka 5% (2026-12-29). (F.R.I.D.A.Y. report
                          # Signal1 ki hadd 11 pts hai, bot ki hadd Ali bhai ne $5 rakhi.)
 CHASE_ATR_MULT = 2.5     # leg is se bari aur pullback na aaya ho to chase hai
+COST_PTS = 0.35          # spread/slippage andaza cost (points), signal se pehle hisaab
+MAX_DOLLAR_RISK = 15.0   # $15 binding cap, 0.01 lot par 1 point = $1
 
 def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
                 leg_move, pullback_seen, pullback_rejection, score=0,
@@ -273,6 +277,14 @@ def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
     #    lower half me — siwaye pullback rejection entry ke (OB/FVG/trap).
     span = max(range_hi - range_lo, 0.01)
     pos = (entry - range_lo) / span
+    # 1a. Location law sakht (2027-01-01): demand kinare par SELL aur supply
+    #     kinare par BUY kisi surat nahi, pullback/flip maafi yahan nahi chalegi.
+    if direction == "SELL" and (pos < 0.15 or entry - range_lo <= atr_val * 0.4):
+        return (f"Location law: SELL demand {range_lo:.2f} ke kinare par hai "
+                f"(pos {pos:.2f}) — demand par SELL nahi, koi score ho")
+    if direction == "BUY" and (pos > 0.85 or range_hi - entry <= atr_val * 0.4):
+        return (f"Location law: BUY supply {range_hi:.2f} ke kinare par hai "
+                f"(pos {pos:.2f}) — supply par BUY nahi, koi score ho")
     if direction == "SELL" and pos < 0.5 and not pullback_rejection:
         return (f"Location guard: SELL range ke neeche wale hisse me hai "
                 f"(pos {pos:.2f}, demand {range_lo:.2f} ke paas) — demand par SELL nahi")
@@ -301,8 +313,20 @@ def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
         return (f"Chase guard: price pehle hi {leg_move:.2f} pts "
                 f"({leg_move / max(atr_val, 0.01):.1f}x ATR) chal chuka hai, "
                 f"pullback nahi aaya — intezar karo")
-    # 3. Risk: SL faasla hadd se bara to signal nahi.
+    # 2b. Cost gate (2027-01-01): TP1 cost ke baad bhi asal RR de, warna
+    #     spread/slippage munafa kha jayega.
+    if tp1 is not None:
+        tp_gap = abs(tp1 - entry)
+        risk_tmp = max(abs(entry - sl), 0.01)
+        if tp_gap - COST_PTS <= 0 or (tp_gap - COST_PTS) / (risk_tmp + COST_PTS) < 1.0:
+            return (f"Cost guard: TP1 faasla {tp_gap:.2f} pts, cost {COST_PTS} pts "
+                    f"ke baad net RR 1.0 se kam — signal nahi")
+    # 3. Risk: SL faasla hadd se bara to signal nahi. $15 cap alag binding
+    #    check hai (0.01 lot par dollar risk = risk points).
     risk_pts = abs(entry - sl)
+    if risk_pts > MAX_DOLLAR_RISK and score < 8:
+        return (f"Risk cap: dollar risk ${risk_pts:.2f} hadd ${MAX_DOLLAR_RISK:.2f} "
+                f"se zyada — signal band")
     if risk_pts > BOT_MAX_RISK_PTS:
         if score >= 8:
             return (f"WAIT_FOR_RETEST: Mazboot setup (Score {score}/10), SL {risk_pts:.2f} pts "
@@ -310,6 +334,29 @@ def guard_block(direction, entry, sl, atr_val, range_lo, range_hi,
                     f"taake SL hadd ke andar aaye, chase nahi. Retest 20 candles me na aaye to jaal cancel")
         return (f"Risk guard: SL faasla {risk_pts:.2f} pts = ${risk_pts:.2f} risk "
                 f"0.01 lot par, hadd ${BOT_MAX_RISK_PTS:.2f} (5% of $300) se zyada")
+    return None
+
+
+def kill_check(direction, score, atr_val, htf_bull, bos_up, bos_dn, pos, wall_gap):
+    """Kill-my-trade 6 hamlay (2027-01-01): koi hamla 3 ya kul 8+ = KILL.
+    Return block reason ya None."""
+    attacks = []
+    if (direction == "BUY" and htf_bull <= 1) or (direction == "SELL" and htf_bull >= 2):
+        attacks.append(("HTF khilaf", 2))
+    if (direction == "BUY" and pos > 0.7) or (direction == "SELL" and pos < 0.3):
+        attacks.append(("location kinara khilaf", 2))
+    if wall_gap is not None and 0 < wall_gap < atr_val * 0.75:
+        attacks.append(("deewar qareeb", 2))
+    if atr_val > 7.5:
+        attacks.append(("ATR tez", 1))
+    if (direction == "BUY" and bos_dn) or (direction == "SELL" and bos_up):
+        attacks.append(("structure khilaf BOS", 3))
+    if score < 8:
+        attacks.append(("score kam", 1))
+    total = sum(v for _, v in attacks)
+    if any(v >= 3 for _, v in attacks) or total >= 8:
+        return (f"Kill jaanch KILL ({total}): " +
+                ", ".join(f"{n} {v}" for n, v in attacks) + " — signal band")
     return None
 
 def analyze():
@@ -326,6 +373,17 @@ def analyze():
         return
 
     cs = parse_candles(c15)
+    # Data/cache umar jaanch (2027-01-01): forming candle ka waqt 25 minute
+    # se purana ho to data stale hai, us par signal nahi.
+    try:
+        data_dt = datetime.fromisoformat(str(c15[0]["datetime"]))
+        if data_dt.tzinfo is None:
+            data_dt = data_dt.replace(tzinfo=MUSCAT_TZ)
+        if (now_muscat - data_dt).total_seconds() > 25 * 60:
+            print(f"[{time_str}] Data stale hai ({data_dt}), signal band")
+            return
+    except Exception:
+        pass
     closed, prev = cs[-1], cs[-2]
     o, h, l, cl = closed["o"], closed["h"], closed["l"], closed["c"]
     live_price = float(c15[0]["close"]) if c15 else cl
@@ -388,12 +446,16 @@ def analyze():
                 strong = bbody >= atr_val * 0.45 and bbody / brng >= 0.5
                 if want == "SELL":
                     broke = br["c"] < lvl and br["o"] > lvl and strong
-                    retest = (cur["h"] >= lvl - atr_val * 0.15 and cur["h"] <= lvl + atr_val * 0.6
+                    # Retest body simt lazmi (2027-01-01): SELL retest par
+                    # bearish body band close, bullish body par flip nahi.
+                    retest = (cur["c"] < cur["o"]
+                              and cur["h"] >= lvl - atr_val * 0.15 and cur["h"] <= lvl + atr_val * 0.6
                               and cur["c"] < lvl and cur["c"] >= lvl - atr_val * 0.5
                               and (cur["h"] - max(cur["o"], cur["c"])) >= crng * 0.4)
                 else:
                     broke = br["c"] > lvl and br["o"] < lvl and strong
-                    retest = (cur["l"] <= lvl + atr_val * 0.15 and cur["l"] >= lvl - atr_val * 0.6
+                    retest = (cur["c"] > cur["o"]
+                              and cur["l"] <= lvl + atr_val * 0.15 and cur["l"] >= lvl - atr_val * 0.6
                               and cur["c"] > lvl and cur["c"] <= lvl + atr_val * 0.5
                               and (min(cur["o"], cur["c"]) - cur["l"]) >= crng * 0.4)
                 if broke and retest:
@@ -492,23 +554,36 @@ def analyze():
             leg_move = max(c["h"] for c in cs[-20:]) - entry
             pullback_seen = bool(flip_sell_lvl or trap_sell) or any(
                 c["c"] > c["o"] and (c["c"] - c["o"]) >= atr_val * 0.35 for c in cs[-7:-1])
-            pullback_rejection = bool(ob_fvg_sell or trap_sell or flip_sell_lvl)
+            pullback_rejection = bool(ob_fvg_sell or trap_sell)  # flip par location maafi nahi (2027-01-01)
         else:
             leg_move = entry - min(c["l"] for c in cs[-20:])
             pullback_seen = bool(flip_buy_lvl or trap_buy) or any(
                 c["c"] < c["o"] and (c["o"] - c["c"]) >= atr_val * 0.35 for c in cs[-7:-1])
-            pullback_rejection = bool(ob_fvg_buy or trap_buy or flip_buy_lvl)
+            pullback_rejection = bool(ob_fvg_buy or trap_buy)  # flip par location maafi nahi (2027-01-01)
         # 60-candle extreme deewar sirf tab jab wo purana ho (20 candles se
         # pehle bana ho); taza break ka low/high deewar nahi, raasta hai.
         supply_old = supply_60 if max(range(len(win60)), key=lambda i: win60[i]["h"]) < len(win60) - 4 else None
         demand_old = demand_60 if min(range(len(win60)), key=lambda i: win60[i]["l"]) < len(win60) - 4 else None
+        # Qareebi swing cluster deewar (2027-01-01): 3+ swing touches ek
+        # jagah hon to wo deewar hai, Asian high/low bhi deewar list me.
+        def cluster_levels(points):
+            out = []
+            for _, v in points:
+                near = [u for _, u in points if abs(u - v) <= atr_val * 0.25]
+                if len(near) >= 3:
+                    out.append(round(sum(near) / len(near), 2))
+            return out
         if direction == "BUY":
-            walls = [w for w in [supply_old, eqh, bear_ob[0] if bear_ob else None,
-                                 bear_fvg[0] if bear_fvg else None] if w and w > entry]
+            walls = [w for w in [supply_old, eqh, asian_hi,
+                                 bear_ob[0] if bear_ob else None,
+                                 bear_fvg[0] if bear_fvg else None]
+                     + cluster_levels(highs) if w and w > entry]
             wall = min(walls) if walls else None
         else:
-            walls = [w for w in [demand_old, eql, bull_ob[1] if bull_ob else None,
-                                 bull_fvg[1] if bull_fvg else None] if w and w < entry]
+            walls = [w for w in [demand_old, eql, asian_lo,
+                                 bull_ob[1] if bull_ob else None,
+                                 bull_fvg[1] if bull_fvg else None]
+                     + cluster_levels(lows) if w and w < entry]
             wall = max(walls) if walls else None
         opp_zones = [z for z in ([bull_ob, bull_fvg] if direction == "SELL"
                                  else [bear_ob, bear_fvg]) if z]
@@ -516,6 +591,13 @@ def analyze():
         block = guard_block(direction, entry, sl, atr_val, demand_60, supply_60,
                             leg_move, pullback_seen, pullback_rejection, score,
                             tp1=tp1, wall=wall, opp_zone=opp_zone)
+        if not block:
+            wall_gap = None
+            if wall is not None:
+                wall_gap = (wall - entry) if direction == "BUY" else (entry - wall)
+            block = kill_check(direction, score, atr_val, htf_bull, bos_up, bos_dn,
+                               (entry - demand_60) / max(supply_60 - demand_60, 0.01),
+                               wall_gap)
         if block:
             direction = "NO TRADE"
             regime = "WAIT_FOR_RETEST" if block.startswith("WAIT_FOR_RETEST") else "GUARD_BLOCK"
@@ -544,12 +626,14 @@ def analyze():
                 strong = bbody >= atr_val * 0.45 and bbody / brng >= 0.5
                 if want == "SELL":
                     broke = br["c"] < lvl and br["o"] > lvl and strong
-                    retest = (fh >= lvl - atr_val * 0.15 and fh <= lvl + atr_val * 0.6
+                    retest = (fc < fo  # body simt lazmi (2027-01-01)
+                              and fh >= lvl - atr_val * 0.15 and fh <= lvl + atr_val * 0.6
                               and fc < lvl
                               and (fh - max(fo, fc)) >= max(fh - fl, 0.01) * 0.4)
                 else:
                     broke = br["c"] > lvl and br["o"] < lvl and strong
-                    retest = (fl <= lvl + atr_val * 0.15 and fl >= lvl - atr_val * 0.6
+                    retest = (fc > fo  # body simt lazmi (2027-01-01)
+                              and fl <= lvl + atr_val * 0.15 and fl >= lvl - atr_val * 0.6
                               and fc > lvl
                               and (min(fo, fc) - fl) >= max(fh - fl, 0.01) * 0.4)
                 if broke and retest:
@@ -569,7 +653,21 @@ def analyze():
                     e_entry = round(fc, 2); e_sl = round(min(fl - atr_val * 0.3, e_entry - risk_e), 2)
                     e_risk = round(e_entry - e_sl, 2)
                     e_tp1 = round(e_entry + e_risk * 1.4, 2); e_tp2 = round(e_entry + e_risk * 2.5, 2)
-                if e_risk <= BOT_MAX_RISK_PTS:
+                # Early alert bhi guards se guzre (2027-01-01): location,
+                # deewar, cost, risk — pehle ye seedha group me jata tha.
+                e_wall = None
+                if want == "BUY":
+                    _w = [w for w in [supply_60, eqh, asian_hi] if w and w > e_entry]
+                    e_wall = min(_w) if _w else None
+                else:
+                    _w = [w for w in [demand_60, eql, asian_lo] if w and w < e_entry]
+                    e_wall = max(_w) if _w else None
+                e_block = guard_block(want, e_entry, e_sl, atr_val, demand_60,
+                                      supply_60, 0, True, False, 8,
+                                      tp1=e_tp1, wall=e_wall)
+                if e_block:
+                    print("Early alert guard block:", e_block)
+                elif e_risk <= BOT_MAX_RISK_PTS:
                     send_whatsapp(
                         f"⚠️ *GOLD {want} EARLY SIGNAL — close par confirm* ⚠️\n"
                         f"⏰ Time: {time_str} (Muscat) | Price: {live_price:.2f}\n"
