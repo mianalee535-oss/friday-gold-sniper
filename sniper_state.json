@@ -8,16 +8,16 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T16:31:16.435020+04:00",
+    "updated_at": "2027-01-01T16:46:32.677665+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
-    "atr": 0.51,
+    "atr": 0.57,
     "structure": {
       "labels": [
-        "LH",
+        "HH",
         "LL"
       ],
-      "trend": "DOWN",
+      "trend": "RANGE",
       "bos_up": false,
       "bos_dn": false,
       "choch_up": false,
@@ -89,34 +89,34 @@
       },
       {
         "level_name": "demand",
-        "level": 3570.63,
+        "level": 3574.6,
         "sweep_reversal": {
-          "shart": "wick 3570.63 paar + band close andar + agli candle displacement",
-          "entry_tayyar": 3570.63,
-          "sl_tayyar": 3566.13,
-          "tp1_tayyar": 3576.93
+          "shart": "wick 3574.60 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3574.6,
+          "sl_tayyar": 3570.1,
+          "tp1_tayyar": 3580.9
         },
         "strong_close_flip": {
-          "shart": "strong body band close 3570.63 paar + 20 candles andar retest rejection, chase nahi",
-          "entry_tayyar": 3570.63,
-          "sl_tayyar": 3575.13,
-          "tp1_tayyar": 3564.33
+          "shart": "strong body band close 3574.60 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3574.6,
+          "sl_tayyar": 3579.1,
+          "tp1_tayyar": 3568.3
         }
       },
       {
         "level_name": "EQH",
-        "level": 3578.07,
+        "level": 3578.01,
         "sweep_reversal": {
-          "shart": "wick 3578.07 paar + band close andar + agli candle displacement",
-          "entry_tayyar": 3578.07,
-          "sl_tayyar": 3582.57,
-          "tp1_tayyar": 3571.77
+          "shart": "wick 3578.01 paar + band close andar + agli candle displacement",
+          "entry_tayyar": 3578.01,
+          "sl_tayyar": 3582.51,
+          "tp1_tayyar": 3571.71
         },
         "strong_close_flip": {
-          "shart": "strong body band close 3578.07 paar + 20 candles andar retest rejection, chase nahi",
-          "entry_tayyar": 3578.07,
-          "sl_tayyar": 3573.57,
-          "tp1_tayyar": 3584.37
+          "shart": "strong body band close 3578.01 paar + 20 candles andar retest rejection, chase nahi",
+          "entry_tayyar": 3578.01,
+          "sl_tayyar": 3573.51,
+          "tp1_tayyar": 3584.31
         }
       },
       {
@@ -202,21 +202,21 @@
     ],
     "candle_simt": {
       "simt": "BUY",
-      "wajah": "HTF bull 2/3, structure DOWN",
-      "ghalat_hadd": 3575.84,
-      "ghalat_shart": "3575.84 ke neeche strong band close"
+      "wajah": "HTF bull 3/3, structure RANGE",
+      "ghalat_hadd": 3575.62,
+      "ghalat_shart": "3575.62 ke neeche strong band close"
     },
     "pre_move": {
-      "judgement": "SELL",
+      "judgement": "BUY",
       "chances": {
-        "upar": 11,
-        "neeche": 18,
+        "upar": 20,
+        "neeche": 9,
         "still": 71
       },
       "is_compression": true,
-      "liquidity_upar": 3576.44,
+      "liquidity_upar": 3578.01,
       "liquidity_neeche": 3575.84,
-      "ghalat_hadd": 3576.44,
+      "ghalat_hadd": 3575.84,
       "wyckoff_state": null,
       "warning": null,
       "va_position": "above_vah",
@@ -629,6 +629,16 @@
     },
     {
       "time_muscat": "2027-01-01T16:31:16.435020+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T16:46:32.677665+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
