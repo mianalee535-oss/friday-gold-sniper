@@ -39,3 +39,14 @@ AURA starts research-only. A candidate must be evaluated with causal/no-lookahea
 
 ## Initial implementation
 aura_reasoning.py is the first independent evidence-arbitration slice. It consumes structured findings from future detector modules and returns transparent research verdicts. It does not scan charts, fetch market data, generate calibrated probabilities, connect to a broker, or issue actionable signals. These capabilities must be built and validated as separate increments.
+
+
+## Implemented research slices (not production-ready)
+- `aura_reasoning.py`: independent-family evidence arbitration. It returns research-only hypotheses, conflict, no-trade, or unavailable; even fully verified gate labels do not unlock actionability.
+- `aura_market_data.py`: closed-candle timestamp, interval, OHLC, chronology, duplicate, price-side and volume-provenance validation. It does not establish archive completeness or feed authenticity.
+- `aura_context.py`: causal EMA/ATR context, descriptive trend/volatility/structure and compression fields for each supplied timeframe. It does not resample timeframes or infer missing candles.
+- `aura_structure.py`: prior-range break and wick-sweep/reclaim observations. These are OHLC hypotheses only, not proof of actual stop runs or order-book liquidity.
+- Unit-test files cover malformed data, conflicts, causality fixtures and basic event cases. GitHub Actions results must be checked before these increments are considered verified.
+
+## Explicitly not implemented yet
+No live or scheduled market feed, continuous radar-zone monitoring, news source, session verifier, bid/ask execution model, volume-profile/order-book feed, Wyckoff or auction detector, calibrated probability model, trade-signal delivery, persistent signal ledger, broker integration, voice assistant, or hosted dashboard is connected. Cloudflare hosting is deferred until a tested dashboard bundle exists.
