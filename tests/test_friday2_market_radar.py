@@ -77,6 +77,27 @@ class MarketRadarTests(unittest.TestCase):
         self.assertFalse(out["levels"][0]["active"])
         self.assertEqual(out["levels"][0]["invalidated_at"], data[4].time)
 
+    def test_lifecycle_requires_configured_consecutive_closes(self):
+        data = candles([(100,101,99,100), (100,102,99,101),
+                        (101,105,100,104), (104,106,103,105.5),
+                        (105.5,106,104,104.5), (104.5,107,104,106)])
+        mapped = [{"price": 105, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": data[2].time, "provenance": "test", "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped, confirmation_closes=2)
+        self.assertEqual(out["invalidated_count"], 1)
+        self.assertEqual(out["levels"][0]["invalidated_at"], data[5].time)
+
+    def test_sell_side_level_retires_after_confirmed_close_below(self):
+        data = candles([(100,101,99,100), (100,102,99,101),
+                        (101,105,100,104), (104,106,103,104),
+                        (104,105,98,99)])
+        mapped = [{"price": 100, "kind": "SELL_SIDE", "source": "TEST_SWING",
+                   "formed_at": data[2].time, "provenance": "test", "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped, confirmation_closes=1)
+        self.assertEqual(out["invalidated_count"], 1)
+        self.assertEqual(out["levels"][0]["invalidation_reason"],
+                         "Consecutive closed candles accepted below SELL_SIDE level")
+
     def test_wick_only_sweep_does_not_retire_level(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
                 (104,106,103,104), (104,105,103,104)]
