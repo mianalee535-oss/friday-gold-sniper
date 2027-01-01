@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARIF OTC SCANNER</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0b0e14;color:#e6edf3;font-family:system-ui,sans-serif;padding:14px;max-width:720px;margin:auto}
+  h1{font-size:24px;text-align:center;color:#f5c542;letter-spacing:1px}
+  .sub{text-align:center;color:#8b949e;font-size:13px;margin:4px 0 14px}
+  .warn{background:#3a2a00;border:1px solid #f5c542;color:#ffd970;border-radius:10px;padding:10px;font-size:13px;margin-bottom:14px}
+  .card{background:#141a24;border:1px solid #26303f;border-radius:12px;padding:14px;margin-bottom:12px}
+  label{font-size:13px;color:#8b949e;display:block;margin-bottom:5px}
+  input,select{width:100%;background:#0b0e14;border:1px solid #26303f;color:#e6edf3;border-radius:8px;padding:11px;font-size:15px;margin-bottom:10px}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  button{border:0;border-radius:10px;padding:14px;font-size:17px;font-weight:700;cursor:pointer;width:100%}
+  .scan{background:#f5c542;color:#111}
+  .up{background:#16a34a;color:#fff}.down{background:#dc2626;color:#fff}.notrade{background:#374151;color:#fff}
+  .pair{display:flex;justify-content:space-between;align-items:center;background:#141a24;border:1px solid #26303f;border-radius:12px;padding:12px;margin-bottom:9px}
+  .pair b{font-size:16px}.meta{color:#8b949e;font-size:12px;margin-top:3px}
+  .badge{padding:8px 14px;border-radius:8px;font-weight:800;font-size:15px;min-width:92px;text-align:center}
+  .b-up{background:#16a34a;color:#fff}.b-down{background:#dc2626;color:#fff}.b-no{background:#374151;color:#d1d5db}
+  .reason{color:#a5b4c4;font-size:12px;margin-top:5px;max-width:420px}
+  .strength{height:7px;background:#26303f;border-radius:4px;margin-top:7px;overflow:hidden}
+  .strength i{display:block;height:100%;background:#f5c542}
+  .logbtn{width:auto;padding:7px 12px;font-size:13px;margin-top:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:7px 4px;border-bottom:1px solid #26303f;text-align:left}
+  .tag{background:#7c3aed;color:#fff;border-radius:5px;padding:2px 6px;font-size:11px}
+  .stats{display:flex;gap:10px;text-align:center}
+  .stats div{flex:1;background:#0b0e14;border-radius:10px;padding:10px}
+  .stats b{font-size:20px;display:block}
+  #status{color:#8b949e;font-size:13px;text-align:center;margin:10px 0}
+</style>
+</head>
+<body>
+<h1>ARIF OTC SCANNER</h1>
+<p class="sub">Sirf signal / research — koi auto-trading nahi, koi broker login nahi, koi order nahi</p>
+
+<div class="warn">Ye signal guaranteed nahi hai. Pehle demo par kam se kam 100 signals log karke verify karo, phir hi live use karo. 80% payout par breakeven ke liye 55.6% win rate chahiye.</div>
+
+<div class="card">
+  <label>OTCFeed API Key (sirf aap ke browser me rehti hai, kahin bheji nahi jati siwa data lane ke)</label>
+  <input id="apikey" type="password" placeholder="Apni OTCFeed key yahan daalen" autocomplete="off">
+  <div class="row">
+    <div><label>Strategy</label>
+      <select id="strategy"><option value="MIX" selected>MIX</option><option value="TREND">TREND</option><option value="REVERSAL">REVERSAL</option></select></div>
+    <div><label>Timeframe</label>
+      <select id="tf"><option value="1m" selected>1 minute</option><option value="5m">5 minute</option><option value="15m">15 minute</option></select></div>
+  </div>
+  <label>Timezone</label>
+  <input value="Asia/Muscat (UTC+04:00)" readonly>
+  <button class="scan" onclick="scanAll()">SCAN KARO</button>
+  <p id="status">Key daal kar SCAN dabayen. Free key par roz 5 pairs khulte hain.</p>
+</div>
+
+<div id="results"></div>
+
+<div class="card">
+  <h3 style="margin-bottom:10px">Demo Signal Log</h3>
+  <div class="stats">
+    <div><b id="stTotal">0</b>Weekday signals</div>
+    <div><b id="stWin">0%</b>Win rate</div>
+    <div><b id="stBE">55.6%</b>Breakeven (80% payout)</div>
+  </div>
+  <p class="meta" style="margin:9px 0">Weekend/holiday OTC signals alag tag hote hain, wo 100-signal count me nahi gine jate.</p>
+  <table><thead><tr><th>Waqt (Muscat)</th><th>Pair</th><th>Signal</th><th>Result</th><th></th></tr></thead><tbody id="logBody"></tbody></table>
+</div>
+
+<script>
+const PAIRS=['EURUSD_otc','GBPUSD_otc','USDJPY_otc','AUDUSD_otc','USDCAD_otc','EURGBP_otc','BTCUSD_otc','XAUUSD_otc'];
+const $=id=>document.getElementById(id);
+$('apikey').value=localStorage.getItem('arif_key')||'';
+$('apikey').addEventListener('change',e=>localStorage.setItem('arif_key',e.target.value.trim()));
+
+function ema(v,n){const k=2/(n+1);let o=[v[0]];for(let i=1;i<v.length;i++)o.push(v[i]*k+o[i-1]*(1-k));return o;}
+function rsi(v,n=14){let g=0,l=0;for(let i=v.length-n;i<v.length;i++){const d=v[i]-v[i-1];if(d>0)g+=d;else l-=d;}if(l===0)return 100;return 100-100/(1+g/l);}
+
+function analyse(candles,strategy){
+  const c=candles.map(x=>x.close);
+  if(c.length<30)return{signal:'NO TRADE',strength:0,reason:'Data kam hai, signal nahi ban sakta.'};
+  const e9=ema(c,9).at(-1),e21=ema(c,21).at(-1),r=rsi(c);
+  const last=candles.at(-1),prev=candles.at(-2);
+  const body=Math.abs(last.close-last.open),range=last.high-last.low||1e-9;
+  let score=0;const why=[];
+  if(e9>e21){score+=2;why.push('EMA9 EMA21 ke oopar, trend oopar');}else{score-=2;why.push('EMA9 EMA21 ke neeche, trend neeche');}
+  if(last.close>e9){score+=1;why.push('Price EMA9 ke oopar');}else{score-=1;why.push('Price EMA9 ke neeche');}
+  if(strategy!=='TREND'){
+    if(r<30){score+=2;why.push('RSI '+r.toFixed(0)+' oversold, palatne ka chance');}
+    else if(r>70){score-=2;why.push('RSI '+r.toFixed(0)+' overbought, palatne ka chance');}
+    else why.push('RSI '+r.toFixed(0)+' darmiyan me');
+  }
+  if(body/range>0.6){const d=last.close>last.open?1:-1;score+=d;why.push('Aakhri candle bari body wali '+(d>0?'green':'red'));}
+  if(last.close>prev.high){score+=1;why.push('Pichhli candle ka high toota');}
+  if(last.close<prev.low){score-=1;why.push('Pichhli candle ka low toota');}
+  const strength=Math.min(100,Math.abs(score)*16);
+  if(Math.abs(score)<3)return{signal:'NO TRADE',strength,reason:why.join('. ')+'. Score kam hai, saaf signal nahi.'};
+  return{signal:score>0?'UP':'DOWN',strength,reason:why.join('. ')+'.'};
+}
+
+async function scanAll(){
+  const key=$('apikey').value.trim();
+  if(!key){$('status').textContent='Pehle apni OTCFeed API key daalen.';return;}
+  localStorage.setItem('arif_key',key);
+  $('status').textContent='Scan ho raha hai...';
+  $('results').innerHTML='';
+  let done=0;
+  for(const pair of PAIRS){
+    try{
+      const r=await fetch(`/api/candles?symbol=${pair}&tf=${$('tf').value}&limit=120`,{headers:{'x-otcfeed-key':key}});
+      const data=await r.json();
+      if(!r.ok||!data.candles){render(pair,{signal:'NO TRADE',strength:0,reason:data.error||'Data nahi mila (free key par ye pair aaj band ho sakta hai).'},null);continue;}
+      const a=analyse(data.candles,$('strategy').value);
+      const payout=data.payout&&data.payout.percent?data.payout.percent:(data.payout||null);
+      render(pair,a,payout);
+      done++;
+    }catch(e){render(pair,{signal:'NO TRADE',strength:0,reason:'Network error, dobara try karen.'},null);}
+  }
+  $('status').textContent='Scan mukammal. Waqt: '+new Date().toLocaleString('en-GB',{timeZone:'Asia/Muscat'})+' (Muscat)';
+}
+
+function render(pair,a,payout){
+  const cls=a.signal==='UP'?'b-up':a.signal==='DOWN'?'b-down':'b-no';
+  const div=document.createElement('div');div.className='pair';
+  div.innerHTML=`<div><b>${pair.replace('_otc',' OTC')}</b>
+    <div class="meta">Payout: ${payout?payout+'%':'—'} | Strength: ${a.strength}% | ${$('strategy').value} | ${$('tf').value}</div>
+    <div class="reason">${a.reason}</div>
+    <div class="strength"><i style="width:${a.strength}%"></i></div>
+    ${a.signal!=='NO TRADE'?`<button class="logbtn up" onclick="addLog('${pair}','${a.signal}')">Demo log me daalo</button>`:''}
+    </div><div class="badge ${cls}">${a.signal}</div>`;
+  $('results').appendChild(div);
+}
+
+// Demo log
+let log=JSON.parse(localStorage.getItem('arif_log')||'[]');
+function isWeekend(d){const day=new Date(d.toLocaleString('en-US',{timeZone:'Asia/Muscat'})).getDay();return day===0||day===6;}
+function addLog(pair,signal){
+  const now=new Date();
+  log.unshift({t:now.toISOString(),pair,signal,result:'PENDING',weekend:isWeekend(now)});
+  saveLog();
+}
+function setResult(i,res){log[i].result=res;saveLog();}
+function saveLog(){localStorage.setItem('arif_log',JSON.stringify(log));drawLog();}
+function drawLog(){
+  const wd=log.filter(x=>!x.weekend&&x.result!=='PENDING');
+  const wins=wd.filter(x=>x.result==='WIN').length;
+  $('stTotal').textContent=wd.length+' / 100';
+  $('stWin').textContent=wd.length?Math.round(wins/wd.length*100)+'%':'0%';
+  $('logBody').innerHTML=log.map((x,i)=>`<tr>
+    <td>${new Date(x.t).toLocaleString('en-GB',{timeZone:'Asia/Muscat'})} ${x.weekend?'<span class="tag">WEEKEND</span>':''}</td>
+    <td>${x.pair.replace('_otc',' OTC')}</td><td>${x.signal}</td><td>${x.result}</td>
+    <td>${x.result==='PENDING'?`<button class="logbtn up" onclick="setResult(${i},'WIN')">WIN</button> <button class="logbtn down" onclick="setResult(${i},'LOSS')">LOSS</button>`:''}</td></tr>`).join('');
+}
+drawLog();
+</script>
+</body>
+</html>
