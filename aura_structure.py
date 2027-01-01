@@ -3,8 +3,10 @@ OHLC patterns do not prove resting liquidity, stop orders, or institutional acti
 """
 from __future__ import annotations
 from dataclasses import dataclass
+from datetime import datetime
 from math import isfinite
 from typing import Mapping, Sequence
+
 
 @dataclass(frozen=True)
 class PriceEvent:
@@ -16,6 +18,7 @@ class PriceEvent:
     confidence: str = "UNRATED"
     research_only: bool = True
 
+
 @dataclass(frozen=True)
 class StructureReport:
     state: str
@@ -23,6 +26,19 @@ class StructureReport:
     bars_scanned: int
     lookback: int
     caveat: str = "OHLC pattern only; not proof of order-book liquidity, stop runs, institutional intent, or future direction."
+
+
+def _parse_close_time(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed
+
 
 def detect_price_events(bars: Sequence[Mapping], lookback: int = 20) -> StructureReport:
     """Compare each bar only with the preceding lookback bars."""
@@ -36,9 +52,9 @@ def detect_price_events(bars: Sequence[Mapping], lookback: int = 20) -> Structur
         if not isinstance(bar, Mapping):
             return StructureReport("UNAVAILABLE", (), len(clean), lookback)
         vals = [bar.get(k) for k in ("open", "high", "low", "close")]
-        stamp = bar.get("close_time")
+        stamp = _parse_close_time(bar.get("close_time"))
         if (any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) for v in vals)
-                or not isinstance(stamp, str) or not stamp
+                or stamp is None
                 or (previous_time is not None and stamp <= previous_time)):
             return StructureReport("UNAVAILABLE", (), len(clean), lookback)
         o, h, l, c = vals
