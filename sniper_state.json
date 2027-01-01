@@ -8,7 +8,7 @@
     "time": "2026-12-31T16:46:29.691018+04:00"
   },
   "telemetry": {
-    "updated_at": "2027-01-01T18:46:18.556048+04:00",
+    "updated_at": "2027-01-01T19:01:15.427047+04:00",
     "direction": "NO TRADE",
     "reason": "Plan C: Asia session (8:00-12:00) ke bahar",
     "atr": 1.05,
@@ -203,8 +203,8 @@
     "candle_simt": {
       "simt": "BUY",
       "wajah": "HTF bull 2/3, structure UP",
-      "ghalat_hadd": 3574.77,
-      "ghalat_shart": "3574.77 ke neeche strong band close"
+      "ghalat_hadd": 3575.2,
+      "ghalat_shart": "3575.20 ke neeche strong band close"
     },
     "pre_move": {
       "judgement": "BUY",
@@ -794,6 +794,16 @@
     },
     {
       "time_muscat": "2027-01-01T18:46:18.556048+04:00",
+      "date": "2027-01-01",
+      "day_range_pips": 104.2,
+      "day_high": 3580.38,
+      "day_low": 3569.96,
+      "captured_pips": null,
+      "signal_direction": "NO TRADE",
+      "miss_wajah": "Plan C: Asia session (8:00-12:00) ke bahar"
+    },
+    {
+      "time_muscat": "2027-01-01T19:01:15.427047+04:00",
       "date": "2027-01-01",
       "day_range_pips": 104.2,
       "day_high": 3580.38,
