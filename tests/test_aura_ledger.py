@@ -2,7 +2,7 @@
 import copy
 import unittest
 
-from aura_ledger import build_ledger_entry, verify_ledger, GENESIS_HASH
+from aura_ledger import build_ledger_entry, verify_ledger, GENESIS_HASH, canonical_event_id
 
 
 class AURALedgerTests(unittest.TestCase):
@@ -11,6 +11,15 @@ class AURALedgerTests(unittest.TestCase):
             sequence=1, event_id="evt-001", occurred_at="2027-01-01T10:00:00+00:00",
             instrument="XAUUSD", state="RESEARCH_CANDIDATE",
             snapshot={"bias": "BULLISH", "detectors": ["structure", "momentum"]})
+
+    def test_canonical_event_id_normalizes_timezone_offsets(self):
+        self.assertEqual(
+            canonical_event_id("XAUUSD", "2027-01-01T10:00:00Z"),
+            canonical_event_id("XAUUSD", "2027-01-01T11:00:00+01:00"))
+
+    def test_canonical_event_id_rejects_naive_timestamp(self):
+        with self.assertRaises(ValueError):
+            canonical_event_id("XAUUSD", "2027-01-01T10:00:00")
 
     def test_valid_single_entry_verifies(self):
         self.assertEqual(verify_ledger([self.first()]), (True, ()))
