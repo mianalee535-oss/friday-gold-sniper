@@ -110,6 +110,84 @@ def map_confirmed_swing_levels(candles, left_bars=2, right_bars=2, max_levels=20
             "research_only": True, "actionable": False}
 
 
+
+def apply_swing_level_lifecycle(candles, levels, confirmation_closes=1):
+    """Retire swing levels only after later closed candles accept beyond them.
+
+    BUY_SIDE levels retire on a close above; SELL_SIDE levels retire on a
+    close below. The formation/confirmation candle itself cannot invalidate
+    its newly created level. Wick-only excursions do not retire levels.
+    """
+    unavailable = {"status": "UNAVAILABLE", "levels": [],
+                   "research_only": True, "actionable": False}
+    if not isinstance(candles, list) or not isinstance(levels, list):
+        return {**unavailable, "reason": "Candles and levels must be lists"}
+    if (isinstance(confirmation_closes, bool)
+            or not isinstance(confirmation_closes, int)
+            or confirmation_closes < 1):
+        return {**unavailable, "reason": "confirmation_closes must be a positive integer"}
+    previous = None
+    stamps = []
+    for index, candle in enumerate(candles):
+        if not _valid_candle(candle):
+            return {**unavailable, "reason": "Invalid OHLC at index " + str(index)}
+        try:
+            stamp = _stamp(candle.time)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return {**unavailable, "reason": "Invalid timestamp at index " + str(index)}
+        if previous is not None and stamp <= previous:
+            return {**unavailable, "reason": "Candles not strictly chronological"}
+        stamps.append(stamp)
+        previous = stamp
+
+    output = []
+    for raw in levels:
+        if not isinstance(raw, dict):
+            return {**unavailable, "reason": "Invalid level record"}
+        price, kind, formed_at = raw.get("price"), raw.get("kind"), raw.get("formed_at")
+        if kind not in ("BUY_SIDE", "SELL_SIDE") or not _finite_positive_number(price):
+            return {**unavailable, "reason": "Invalid level kind or price"}
+        if not raw.get("source") or not raw.get("provenance") or not formed_at:
+            return {**unavailable, "reason": "Level provenance is incomplete"}
+        try:
+            formed_stamp = _stamp(formed_at)
+        except (TypeError, ValueError, OverflowError):
+            return {**unavailable, "reason": "Invalid level formation timestamp"}
+        if formed_stamp > stamps[-1]:
+            return {**unavailable, "reason": "Level formed after candle snapshot"}
+        item = dict(raw)
+        if item.get("active", True) is not True:
+            output.append(item)
+            continue
+        consecutive = 0
+        invalidated_at = None
+        for candle, stamp in zip(candles, stamps):
+            if stamp <= formed_stamp:
+                continue
+            beyond = (candle.close > price if kind == "BUY_SIDE"
+                      else candle.close < price)
+            consecutive = consecutive + 1 if beyond else 0
+            if consecutive >= confirmation_closes:
+                invalidated_at = candle.time
+                break
+        if invalidated_at is not None:
+            item["active"] = False
+            item["invalidated_at"] = invalidated_at
+            item["invalidation_reason"] = (
+                "Consecutive closed candles accepted above BUY_SIDE level"
+                if kind == "BUY_SIDE" else
+                "Consecutive closed candles accepted below SELL_SIDE level")
+        else:
+            item["active"] = True
+        output.append(item)
+    return {"status": "EVALUATED", "levels": output,
+            "active_count": sum(1 for item in output if item.get("active") is True),
+            "invalidated_count": sum(1 for item in output if item.get("active") is False),
+            "confirmation_closes": confirmation_closes,
+            "research_only": True, "actionable": False}
+
+
+
 def scan_market_events(candles, levels, proximity_range_fraction=0.50,
                        compression_ratio=0.70, displacement_ratio=1.50):
     """Return causal event observations at the latest closed-candle timestamp.
