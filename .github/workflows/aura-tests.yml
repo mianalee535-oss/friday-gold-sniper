@@ -5,6 +5,8 @@ on:
     branches: [friday-2.0-dev]
     paths:
       - "aura_*.py"
+      - "AURA_ARCHITECTURE.md"
+      - "AURA_QUICKSTART.md"
       - "tests/test_aura_*.py"
       - "tests/test_aura_dashboard.cjs"
       - "tests/test_aura_scanner.py"
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - "aura_*.py"
+      - "AURA_ARCHITECTURE.md"
+      - "AURA_QUICKSTART.md"
       - "tests/test_aura_*.py"
       - "tests/test_aura_dashboard.cjs"
       - "tests/test_aura_scanner.py"
