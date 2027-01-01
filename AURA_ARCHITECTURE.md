@@ -5,11 +5,14 @@ A.U.R.A. is a new, independent trading-intelligence companion. It is not a renam
 
 AURA's intended interaction style is a natural, concise, conversational assistant: it explains what it sees, what changed, what evidence supports each hypothesis, what would invalidate it, and why it is waiting. A voice/personality interface is a later product layer; it is not implemented by this research core.
 
+## Verification semantics
+`VERIFIED` means the supplied payload passed AURA's implemented schema, chronology, consistency, freshness and metadata checks. It does **not** authenticate the external provider, prove feed completeness, or establish that the source is institutionally authoritative. Provider identity, coverage and reliability require separate evidence.
+
 ## Mission
 Observe a defined market universe continuously when valid data is available. Build multi-timeframe context, detect developing conditions, evaluate bullish and bearish scenarios, identify trap/risk conditions, and produce explainable research candidates only when evidence is sufficient. Do not promise prediction or treat a market move as inevitable.
 
 ## Intelligence layers
-1. **Data integrity** — instrument identity, timestamp semantics, candle finality, gaps, duplicates, price side, volume provenance, feed health and staleness.
+1. **Data integrity** — instrument identity, timestamp semantics, candle finality, chronology, duplicates, OHLC consistency, price side, volume provenance and staleness. Dedicated gap/coverage and external feed-health verification remain pending.
 2. **Context memory** — session, volatility regime, trend/range state, higher-timeframe structure, mapped levels and event history, all timestamped and versioned.
 3. **Independent detectors** — market structure, liquidity interaction, Wyckoff hypotheses, auction/value-area behaviour, momentum/displacement, compression, volatility expansion, failed breakouts/traps, session effects, and news risk.
 4. **Evidence arbitration** — compare independent detector families, deduplicate correlated evidence, expose disagreement, and preserve uncertainty.
