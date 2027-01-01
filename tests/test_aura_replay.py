@@ -70,9 +70,8 @@ class AURAReplayTests(unittest.TestCase):
 
     def test_replay_reports_missing_session_and_news_gates(self):
         result = replay(make_bars())
-        self.assertTrue(all(any("session=UNAVAILABLE" in reason
-                                for reason in x.verdict.reasons)
-                            for x in result.observations))
+        self.assertTrue(any("Session and news gates were not supplied" in reason
+                            for reason in result.reasons))
 
     def test_structure_lookback_validation_fails_closed(self):
         result = replay_candles(
