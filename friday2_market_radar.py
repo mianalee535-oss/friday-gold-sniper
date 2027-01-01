@@ -20,6 +20,15 @@ def _stamp(value):
     return stamp
 
 
+def _finite_positive_number(value):
+    try:
+        return (not isinstance(value, bool)
+                and isinstance(value, (int, float))
+                and math.isfinite(value) and value > 0)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _valid_candle(c):
     try:
         values = (c.open, c.high, c.low, c.close)
@@ -49,8 +58,7 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
     for name, value in (("proximity_range_fraction", proximity_range_fraction),
                         ("compression_ratio", compression_ratio),
                         ("displacement_ratio", displacement_ratio)):
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or value <= 0 or value != value or abs(value) == float("inf")):
+        if not _finite_positive_number(value):
             raise ValueError(name + " must be a finite positive number")
 
     previous = None
@@ -107,14 +115,12 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
                                          level.get("provenance"),
                                          level.get("formed_at"))
         if (kind not in ("BUY_SIDE", "SELL_SIDE") or not source
-                or not provenance or isinstance(price, bool)
-                or not isinstance(price, (int, float)) or price <= 0
-                or not math.isfinite(price) or not formed_at):
+                or not provenance or not _finite_positive_number(price) or not formed_at):
             continue
         try:
             if _stamp(formed_at) > stamps[-1]:
                 continue
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if level.get("active", True) is not True:
             continue
