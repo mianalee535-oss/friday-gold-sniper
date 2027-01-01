@@ -134,12 +134,13 @@ class AURAReplayTests(unittest.TestCase):
 
     def test_archive_gap_limit_is_optional_for_session_closures(self):
         bars = make_bars(40)
-        bars[35]["open_time"] = (
-            datetime.fromisoformat(bars[34]["close_time"]) + timedelta(hours=48)
-        ).isoformat()
-        bars[35]["close_time"] = (
-            datetime.fromisoformat(bars[35]["open_time"]) + timedelta(minutes=15)
-        ).isoformat()
+        for index in range(35, len(bars)):
+            bars[index]["open_time"] = (
+                datetime.fromisoformat(bars[index]["open_time"]) + timedelta(hours=48)
+            ).isoformat()
+            bars[index]["close_time"] = (
+                datetime.fromisoformat(bars[index]["close_time"]) + timedelta(hours=48)
+            ).isoformat()
         result = replay_candles(
             bars, instrument="XAUUSD", interval="M15", price_side="MID",
             data_source_id="historical-feed-2027")
