@@ -264,22 +264,35 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
 
     valid_levels = 0
     seen_levels = set()
-    for level in levels:
+    for level_index, level in enumerate(levels):
         if not isinstance(level, dict):
-            continue
+            return {"status": "UNAVAILABLE",
+                    "reason": "Invalid level record at index " + str(level_index),
+                    "events": [], "research_only": True, "actionable": False}
         price, kind = level.get("price"), level.get("kind")
         source, provenance, formed_at = (level.get("source"),
                                          level.get("provenance"),
                                          level.get("formed_at"))
-        if (kind not in ("BUY_SIDE", "SELL_SIDE") or not source
-                or not provenance or not _finite_positive_number(price) or not formed_at):
-            continue
+        if (kind not in ("BUY_SIDE", "SELL_SIDE")
+                or not _finite_positive_number(price)
+                or not isinstance(source, str) or not source.strip()
+                or not isinstance(provenance, str) or not provenance.strip()
+                or not isinstance(formed_at, str) or not formed_at.strip()):
+            return {"status": "UNAVAILABLE",
+                    "reason": "Invalid level schema or provenance at index " + str(level_index),
+                    "events": [], "research_only": True, "actionable": False}
+        if "active" in level and not isinstance(level["active"], bool):
+            return {"status": "UNAVAILABLE",
+                    "reason": "Invalid level active flag at index " + str(level_index),
+                    "events": [], "research_only": True, "actionable": False}
         try:
             formed_stamp = _stamp(formed_at)
             if formed_stamp > stamps[-1]:
                 continue
         except (TypeError, ValueError, OverflowError):
-            continue
+            return {"status": "UNAVAILABLE",
+                    "reason": "Invalid level formation timestamp at index " + str(level_index),
+                    "events": [], "research_only": True, "actionable": False}
         if level.get("active", True) is not True:
             continue
         formed_at_utc = formed_stamp.astimezone(timezone.utc).isoformat()
