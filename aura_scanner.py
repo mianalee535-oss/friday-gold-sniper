@@ -78,7 +78,8 @@ def scan_research_batch(cycles: Iterable[Mapping], *, ledger_path=None,
                 "UNAVAILABLE", (), 0, len(cycles), "UNAVAILABLE",
                 ("Existing research ledger failed integrity checks; batch refused.",
                  *existing.issues))
-        existing_ids = {canonical_event_id(entry["instrument"], entry["occurred_at"])\n                        for entry in existing.entries}
+        existing_ids = {canonical_event_id(entry["instrument"], entry["occurred_at"])
+                        for entry in existing.entries}
 
     seen_ids = set()
     items = []
