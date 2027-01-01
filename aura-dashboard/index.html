@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="A.U.R.A. independent market research workspace.">
+  <title>A.U.R.A. — Research Workspace</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="AURA home">
+      <span class="brand-mark">A</span>
+      <span><strong>A.U.R.A.</strong><small>Autonomous Unified Reasoning Assistant</small></span>
+    </a>
+    <div class="top-status"><span class="status-dot"></span> RESEARCH MODE <span class="divider">/</span> OFFLINE</div>
+  </header>
+
+  <main id="overview" class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">INDEPENDENT MARKET INTELLIGENCE</p>
+        <h1>Research workspace</h1>
+        <p class="hero-copy">Evidence first. Uncertainty visible. No live trading connection.</p>
+      </div>
+      <div class="mode-card">
+        <span class="mode-label">SYSTEM MODE</span>
+        <strong>RESEARCH ONLY</strong>
+        <small>Actionable signals are disabled.</small>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">CONNECTION HEALTH</p><h2>Critical gates</h2></div><span class="muted">Live providers not connected</span></div>
+      <div class="gate-grid">
+        <article class="gate-card"><div class="gate-head"><span>Market data</span><b class="pill unavailable">UNAVAILABLE</b></div><p>No live or scheduled market feed is connected.</p></article>
+        <article class="gate-card"><div class="gate-head"><span>Trading session</span><b class="pill unavailable">UNAVAILABLE</b></div><p>Schedule validator is built; trusted calendar provider is not connected.</p></article>
+        <article class="gate-card"><div class="gate-head"><span>News risk</span><b class="pill unavailable">UNAVAILABLE</b></div><p>Blackout validator is built; trusted news provider is not connected.</p></article>
+        <article class="gate-card"><div class="gate-head"><span>Execution</span><b class="pill unavailable">UNAVAILABLE</b></div><p>No broker, spread or execution verification is connected.</p></article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">RESEARCH ENGINE</p><h2>Implemented intelligence layers</h2></div></div>
+      <div class="module-grid">
+        <article class="module-card"><span class="module-index">01</span><h3>Data integrity</h3><p>Closed candles, chronology, OHLC consistency, price side and volume provenance.</p><span class="pill ready">CODE + TESTED</span></article>
+        <article class="module-card"><span class="module-index">02</span><h3>Market context</h3><p>Independent timeframe context, EMA/ATR state, compression and structure.</p><span class="pill ready">CODE + TESTED</span></article>
+        <article class="module-card"><span class="module-index">03</span><h3>Structure & momentum</h3><p>Range breaks, sweep/reclaim observations and volatility expansion.</p><span class="pill ready">CODE + TESTED</span></article>
+        <article class="module-card"><span class="module-index">04</span><h3>Evidence arbitration</h3><p>Conflict handling and same-origin evidence deduplication.</p><span class="pill ready">CODE + TESTED</span></article>
+        <article class="module-card"><span class="module-index">05</span><h3>Risk gates</h3><p>Session and news schedule validators with fail-closed status mapping.</p><span class="pill ready">VALIDATORS ONLY</span></article>
+        <article class="module-card"><span class="module-index">06</span><h3>Replay & audit</h3><p>Causal candle-prefix replay, hash-chained ledger and strict CSV ingestion.</p><span class="pill ready">CODE + TESTED</span></article>
+      </div>
+    </section>
+
+    <section class="section split">
+      <article class="panel">
+        <p class="eyebrow">LATEST REPLAY</p>
+        <h2>No replay loaded</h2>
+        <p class="muted">Historical replay runs in the Python research engine. This static page does not execute the engine or fabricate market readings.</p>
+        <div class="empty-state"><span class="empty-icon">⌁</span><strong>Waiting for a validated dataset</strong><small>Instrument, interval, timezone and BID/ASK/MID side must be explicit.</small></div>
+      </article>
+      <article class="panel">
+        <p class="eyebrow">RESEARCH LEDGER</p>
+        <h2>Audit foundation ready</h2>
+        <div class="ledger-stat"><strong>SHA-256</strong><span>Hash-chained records</span></div>
+        <div class="ledger-stat"><strong>Atomic JSONL</strong><span>Single-writer file storage</span></div>
+        <div class="ledger-stat"><strong>Fail closed</strong><span>Corruption blocks append</span></div>
+        <p class="muted footnote">Automatic live scanner-to-ledger integration is not connected.</p>
+      </article>
+    </section>
+
+    <section class="warning" aria-label="Safety notice">
+      <span class="warning-mark">!</span>
+      <div><strong>No actionable trade signals</strong><p>All current outputs are research-only. Do not use this dashboard as a live trading terminal.</p></div>
+    </section>
+
+    <footer><span>A.U.R.A. Research Workspace</span><span>Independent from F.R.I.D.A.Y. Radar · Static preview</span></footer>
+  </main>
+</body>
+</html>
