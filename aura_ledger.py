@@ -50,7 +50,7 @@ def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
         raise ValueError("occurred_at must be timezone-aware ISO-8601")
     if not isinstance(instrument, str) or not instrument.strip():
         raise ValueError("instrument must be non-empty")
-    if state not in ALLOWED_STATES:
+    if not isinstance(state, str) or state not in ALLOWED_STATES:
         raise ValueError("state is not an allowed research-ledger state")
     if not isinstance(snapshot, Mapping):
         raise ValueError("snapshot must be a mapping")
@@ -81,7 +81,7 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
         if not isinstance(entry, Mapping) or set(entry) != _ENTRY_FIELDS:
             issues.append(f"Entry {index}: malformed schema.")
             break
-        if entry.get("sequence") != index or isinstance(entry.get("sequence"), bool):
+        if (not isinstance(entry.get("sequence"), int)\n                or isinstance(entry.get("sequence"), bool) or entry.get("sequence") != index):
             issues.append(f"Entry {index}: sequence is not contiguous.")
         event_id = entry.get("event_id")
         if not isinstance(event_id, str) or not event_id.strip() or event_id in seen_ids:
@@ -92,7 +92,7 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
             issues.append(f"Entry {index}: timestamp is invalid.")
         if not isinstance(entry.get("instrument"), str) or not entry["instrument"].strip():
             issues.append(f"Entry {index}: instrument is invalid.")
-        if entry.get("state") not in ALLOWED_STATES:
+        if not isinstance(entry.get("state"), str) or entry.get("state") not in ALLOWED_STATES:
             issues.append(f"Entry {index}: state is not permitted.")
         if not isinstance(entry.get("snapshot"), Mapping):
             issues.append(f"Entry {index}: snapshot is invalid.")
