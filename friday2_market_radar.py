@@ -122,6 +122,8 @@ def apply_swing_level_lifecycle(candles, levels, confirmation_closes=1):
                    "research_only": True, "actionable": False}
     if not isinstance(candles, list) or not isinstance(levels, list):
         return {**unavailable, "reason": "Candles and levels must be lists"}
+    if not candles:
+        return {**unavailable, "reason": "At least one candle is required"}
     if (isinstance(confirmation_closes, bool)
             or not isinstance(confirmation_closes, int)
             or confirmation_closes < 1):
