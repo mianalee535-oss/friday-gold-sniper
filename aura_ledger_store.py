@@ -60,6 +60,22 @@ def load_ledger_file(path: str | os.PathLike) -> LedgerStoreReport:
     return LedgerStoreReport("VERIFIED", tuple(entries))
 
 
+def _fsync_parent_directory(target: Path) -> bool:
+    """Persist the rename where directory fsync is supported by the platform."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    try:
+        directory_fd = os.open(str(target.parent), flags)
+    except OSError:
+        return False
+    try:
+        os.fsync(directory_fd)
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(directory_fd)
+
+
 def _atomic_commit(target: Path, entries: list[dict],
                    previous_entries: tuple[dict, ...]) -> LedgerStoreReport:
     temp_name = None
@@ -67,11 +83,11 @@ def _atomic_commit(target: Path, entries: list[dict],
         target.parent.mkdir(parents=True, exist_ok=True)
         fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.",
                                          suffix=".tmp", dir=str(target.parent))
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\\n") as handle:
             for record in entries:
                 handle.write(json.dumps(record, sort_keys=True,
                                         ensure_ascii=False, allow_nan=False))
-                handle.write("\n")
+                handle.write("\\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp_name, target)
@@ -85,7 +101,12 @@ def _atomic_commit(target: Path, entries: list[dict],
                 os.unlink(temp_name)
             except OSError:
                 pass
-    return LedgerStoreReport("VERIFIED", tuple(entries))
+    # The replacement is already committed atomically. If directory fsync is
+    # unsupported, retain VERIFIED integrity but explicitly downgrade durability.
+    durable = _fsync_parent_directory(target)
+    issues = (() if durable else
+              ("Ledger replaced atomically, but parent-directory fsync was unavailable.",))
+    return LedgerStoreReport("VERIFIED", tuple(entries), issues, durable)
 
 
 def append_ledger_batch(path: str | os.PathLike,
