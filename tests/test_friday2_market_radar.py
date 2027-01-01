@@ -86,6 +86,15 @@ class MarketRadarTests(unittest.TestCase):
         proximity = [e for e in out["events"] if e["event_type"] == "LEVEL_PROXIMITY"]
         self.assertEqual(len(proximity), 1)
 
+    def test_distinct_level_formation_times_have_distinct_event_ids(self):
+        rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
+        first = level(formed_at="2026-12-30T00:00:00+00:00")
+        second = level(formed_at="2026-12-31T00:00:00+00:00")
+        out = scan_market_events(candles(rows), [first, second])
+        proximity = [e for e in out["events"] if e["event_type"] == "LEVEL_PROXIMITY"]
+        self.assertEqual(len(proximity), 2)
+        self.assertEqual(len({e["event_id"] for e in proximity}), 2)
+
     def test_extreme_level_price_is_rejected_without_crash(self):
         out = scan_market_events(
             candles([(100,101,99,100)]*5), [level(price=10**1000)])
