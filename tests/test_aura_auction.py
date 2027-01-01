@@ -40,16 +40,19 @@ class AURAAuctionTests(unittest.TestCase):
         self.assertEqual(result.direction, "BULLISH")
 
     def test_two_closes_above_value_are_accepted_above(self):
-        result = observe(previous=102, close=103)
+        result = observe(previous=102, close=103, high=104, low=99.5)
+        self.assertEqual(result.state, "VERIFIED", result.reason)
         self.assertEqual(result.classification, "ACCEPTED_ABOVE_VALUE")
 
     def test_first_close_below_value_is_testing_below(self):
-        result = observe(previous=100, close=98)
+        result = observe(previous=100, close=98, high=100.5, low=97)
+        self.assertEqual(result.state, "VERIFIED", result.reason)
         self.assertEqual(result.classification, "TESTING_BELOW_VALUE")
         self.assertEqual(result.direction, "BEARISH")
 
     def test_two_closes_below_value_are_accepted_below(self):
-        result = observe(previous=98, close=97)
+        result = observe(previous=98, close=97, high=100.5, low=96.5)
+        self.assertEqual(result.state, "VERIFIED", result.reason)
         self.assertEqual(result.classification, "ACCEPTED_BELOW_VALUE")
 
     def test_upper_wick_rejection_is_bearish(self):
