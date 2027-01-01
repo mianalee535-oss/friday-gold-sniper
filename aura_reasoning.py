@@ -127,7 +127,8 @@ def reason_over_market(findings: Iterable, gates: dict,
     if unavailable:
         reasons.append("Some detector families are unavailable.")
     if gate_failures:
-        reasons.append("Critical gates not independently verified: " + ", ".join(gate_failures) + ".")
+        reasons.append("Critical gates not verified: " + ", ".join(
+            f"{name}={gates.get(name, 'UNAVAILABLE')}" for name in gate_failures) + ".")
         return AURAVerdict("RESEARCH_CANDIDATE", direction,
                            tuple(sorted(supporting)), (), unavailable, tuple(reasons))
     # Even complete gates do not make this first reasoning slice actionable:
