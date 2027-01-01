@@ -52,6 +52,11 @@ def verify_session_schedule(as_of: str, instrument: str,
         return SessionReport("UNAVAILABLE", instrument if isinstance(instrument, str) else None,
                              None, None, None, source_id if isinstance(source_id, str) else None,
                              "Schedule provenance is not independently marked verified.")
+    version = schedule.get("version")
+    if not isinstance(version, str) or not version.strip():
+        return SessionReport("UNAVAILABLE", instrument if isinstance(instrument, str) else None,
+                             None, None, None, source_id,
+                             "Schedule version is missing.")
     if not isinstance(instrument, str) or not instrument.strip() or schedule.get("instrument") != instrument:
         return SessionReport("UNAVAILABLE", instrument if isinstance(instrument, str) else None,
                              None, None, None, source_id, "Schedule instrument does not match.")
@@ -131,11 +136,13 @@ def verify_session_schedule(as_of: str, instrument: str,
             active.append(item["name"])
         elif start > end and current_time >= start:
             active.append(item["name"])
-    for item in parsed_sessions[previous_day]:
-        start = time.fromisoformat(item["open"])
-        end = time.fromisoformat(item["close"])
-        if start > end and current_time < end:
-            active.append(item["name"])
+    previous_date = local.date() - timedelta(days=1)
+    if first <= previous_date <= last:
+        for item in parsed_sessions[previous_day]:
+            start = time.fromisoformat(item["open"])
+            end = time.fromisoformat(item["close"])
+            if start > end and current_time < end:
+                active.append(item["name"])
     if len(active) > 1:
         return SessionReport("CONFLICT", instrument, None, None, local.isoformat(), source_id,
                              "Overlapping session windows require schedule review.")
