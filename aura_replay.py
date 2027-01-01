@@ -80,15 +80,16 @@ def replay_candles(bars: Sequence[Mapping], *, instrument: str, interval: str,
 
     observations = []
     for index in range(30, len(bars)):
-        prefix = bars[:index + 1]
-        current = prefix[-1]
+        current = bars[index]
         # The complete archive passed integrity validation once above. Each
-        # detector receives only its required trailing prefix window, keeping
-        # the replay linear-time while preserving causal inputs.
-        context = analyse_timeframe(prefix[-40:], interval)
-        structure_window = prefix[-(structure_lookback + 1):]
+        # detector receives only its required trailing window; no growing
+        # history prefix is copied or rescanned inside the replay loop.
+        context_window = bars[max(0, index - 39):index + 1]
+        structure_window = bars[max(0, index - structure_lookback):index + 1]
+        momentum_window = bars[max(0, index - 30):index + 1]
+        context = analyse_timeframe(context_window, interval)
         structure = detect_price_events(structure_window, lookback=structure_lookback)
-        momentum = detect_momentum_expansion(prefix[-31:])
+        momentum = detect_momentum_expansion(momentum_window)
         if (context is None or structure.state != "VERIFIED"
                 or momentum.state != "VERIFIED"):
             return AURAReplayReport(
