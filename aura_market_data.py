@@ -117,7 +117,7 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
         volume = candle.get("volume")
         if volume is not None and (isinstance(volume, bool)
                                    or not isinstance(volume, (int, float))
-                                   or not __import__("math").isfinite(volume)
+                                   or not math.isfinite(volume)
                                    or volume < 0):
             issues.append(f"Candle {index}: volume must be finite and non-negative.")
             continue
