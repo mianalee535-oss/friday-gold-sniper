@@ -49,6 +49,18 @@ me saaf DELIVERY BLOCKED wajah aati hai, chup chaap fail nahi hota.
 NO TRADE report bhi har run group me jata hai chart image ke saath
 (Ali bhai hukum 2027-01-01), purane bot ki tarah.
 
+OPPORTUNITY MODEL (Ali bhai hukum 2027-01-01, experiment live):
+detection aur permission alag — scanner har candidate record karta hai,
+gates baad me faisla karte hain, miss ghayab nahi hota. Do-tarfa jaal
+A sweep reversal / B flip continuation / C Asian range kinara, dual
+entry (aggressive live ledger, confirmed kagaz record alag), multiple
+candidates par arbitration (NO_TRADE takrao khatam, behtareen chuna,
+baqi arbitrated-out record), missed-move audit. Plan A fix: kill
+hadd 2, ATR 8.5 se upar reversal nahi, pos 0.35 se neeche A nahi
+(pos hadd December dekh kar chuni, overfit khatra, hisaab forward
+signals se hoga). Raw structural risk 11 se zyada ho to stop clip
+nahi, permission deny / WAIT_FOR_RETEST.
+
 DROP-IN BADLAAV (Ali bhai hukum 2027-01-01): setup jaise chal raha hai
 waisa hi chalega — workflow, GitHub Secrets, cron-job, group sab waisa
 hi. Sirf sniper.py file badalni hai. Keys purane environment naamon
@@ -78,6 +90,11 @@ SL_MIN_PTS = 4.5
 TP1_R = 1.4
 TP2_R = 2.5
 ATR_CHAOS = 9.5
+# Opportunity model Plan A fix (2027-01-01): reversal = momentum ke
+# khilaf trade, zyada saboot lazmi. B flip ko sakht nahi kiya.
+A_KILL_MAX = 2
+A_ATR_MAX = 8.5
+A_POS_MIN = 0.35  # December dekh kar chuni hadd, overfit khatra saaf
 NEWS_BLOCK_MIN = 30
 # Live default ON: code lagate hi confirmed signal WhatsApp group me
 # jaye. Sirf FRIDAY_SEND_ENABLED=0 set karne par band hoga.
@@ -432,7 +449,8 @@ def cluster_wall(cs, atr_val, direction, entry):
 # ---------------- 6. Filter (sab plans par ek jaanch) ----------------
 def filter_block(direction, entry, sl, tp1, atr_val, demand, supply,
                  wall, opp_zone, news_ok, atr_gate=ATR_CHAOS,
-                 cost_pts=COST_PTS, lot=LOT):
+                 cost_pts=COST_PTS, lot=LOT, raw_risk_pts=None,
+                 level=None):
     """Ek bhi jaanch fail = signal nahi. Flip par bhi maafi nahi.
     atr_gate sirf research counterfactual me badalta hai; asal gate
     ATR_CHAOS (9.5) hai. atr_gate=None matlab research model baghair
@@ -442,6 +460,12 @@ def filter_block(direction, entry, sl, tp1, atr_val, demand, supply,
     if atr_gate is not None and atr_val > atr_gate:
         return f"CHAOS: ATR {atr_val:.2f} hadd {atr_gate} se upar"
     risk = abs(entry - sl)
+    # Raw structural risk alag, final risk alag: raw 11 se zyada ho to
+    # stop ko kaat (clip) kar signal nahi banana — permission deny.
+    if raw_risk_pts is not None and raw_risk_pts > SL_MAX_PTS:
+        return (f"WAIT_FOR_RETEST raw risk: asal structural risk "
+                f"{raw_risk_pts:.2f} pts hadd {SL_MAX_PTS} se zyada, "
+                f"clip nahi hoga")
     # $15 risk cap alag BINDING check hai, SL points cap se independent:
     # lot ya contract badle to ye check phir bhi signal band karega.
     risk_usd = dollar_risk(entry, sl, lot)
@@ -457,31 +481,35 @@ def filter_block(direction, entry, sl, tp1, atr_val, demand, supply,
         if tp1_dist <= cost_pts * 4:
             return (f"cost gate: TP1 faasla {tp1_dist:.2f} pts cost "
                     f"{cost_pts} pts ke muqable bohat kam")
-        net_rr = (tp1_dist - cost_pts) / max(risk + cost_pts, 0.01)
-        if net_rr < 0.9:
+        net_rr = (tp1_dist - cost_pts) / max(risk, 0.01)
+        if net_rr < 1.0:
             return (f"cost gate: cost ke baad net RR {net_rr:.2f} hadd "
-                    f"0.9 se kam (cost {cost_pts} pts)")
+                    f"1.0 se kam (cost {cost_pts} pts)")
     if risk < SL_MIN_PTS:
         return f"risk: SL {risk:.2f} pts bohat chhota, noise me katega"
     span = max(supply - demand, 0.01)
     pos = (entry - demand) / span
-    if direction == "SELL" and pos < 0.35:
+    if direction == "SELL" and pos < 0.15:
         return f"location: SELL demand kinare par hai (pos {pos:.2f})"
-    if direction == "BUY" and pos > 0.65:
+    if direction == "BUY" and pos > 0.85:
         return f"location: BUY supply kinare par hai (pos {pos:.2f})"
+    if level is not None and abs(entry - level) > 1.2 * atr_val:
+        return (f"stale/chase: entry level {level:.2f} se "
+                f"{abs(entry - level):.2f} pts door hai (1.2ATR se zyada)")
     if opp_zone and opp_zone[0] <= entry <= opp_zone[1]:
         return (f"zone: entry mukhalif zone {opp_zone[0]:.2f}-{opp_zone[1]:.2f} "
                 f"ke andar hai")
     if wall is not None and tp1 is not None:
         gap = (wall - entry) if direction == "BUY" else (entry - wall)
-        if 0 < gap < min(0.75 * atr_val, abs(tp1 - entry)):
+        if 0 < gap < risk:  # deewar 1R ke andar, TP1 se pehle
             return (f"deewar: entry se {gap:.2f} pts par deewar {wall:.2f} hai, "
                     f"TP1 us ke paar hai")
     return None
 
 
 def build_trade(direction, entry, sl_anchor, atr_val, magnet, plan, setup,
-                score, limit_entry=False, tp1_cap=None):
+                score, limit_entry=False, tp1_cap=None, level=None,
+                src=None, mode="confirmed", fill_window=4):
     """SL wick/anchor ke peeche, hadd 11 pts; TP1 1.4R/magnet, TP2 2.5R."""
     entry = round(entry, 2)
     raw_risk = round(abs(entry - sl_anchor), 2)  # cap se pehle asal SL faasla
@@ -518,7 +546,12 @@ def build_trade(direction, entry, sl_anchor, atr_val, magnet, plan, setup,
             "risk_usd": dollar_risk(entry, sl), "risk_cap_usd": RISK_HADD_USD,
             "risk_note": risk_note(), "cost_pts": COST_PTS,
             "raw_risk_pts": raw_risk, "lot": LOT,
-            "limit_entry": limit_entry, "invalidation": inval}
+            "limit_entry": limit_entry or mode == "aggressive",
+            "invalidation": inval,
+            "type": {"A": "A_SWEEP", "B": "B_FLIP",
+                     "C": "C_RANGE"}.get(plan, plan),
+            "mode": mode, "level": round(level, 2) if level else None,
+            "src": src, "fill_window_candles": fill_window}
 
 
 # ---------------- 5. Teen independent plans ----------------
@@ -590,7 +623,7 @@ def _ctx(cs, news_ok=True, h1_candles=None, atr_gate=ATR_CHAOS):
         htf_bull += int(h4[-1]["c"] > calc_ema([c["c"] for c in h4], 20))
     return {"atr": atr_val, "supply": supply, "demand": demand,
             "asian_hi": asian_hi, "asian_lo": asian_lo, "pdh": pdh, "pdl": pdl,
-            "structure": st, "wait_for_retest": [],
+            "structure": st, "wait_for_retest": [], "detection": [],
             "liquidity": liq, "zones": zones, "htf_bull": htf_bull,
             "htf_bear": 3 - htf_bull, "news_ok": news_ok, "last": cs[-1],
             "h1_source": h1_source, "h4_source": "H4 aggregated M15 se",
@@ -598,21 +631,18 @@ def _ctx(cs, news_ok=True, h1_candles=None, atr_gate=ATR_CHAOS):
 
 
 def _walls(ctx, cs, direction, entry):
-    z = ctx["zones"]
-    def zv(name, idx):
-        return z[name]["zone"][idx] if z.get(name) else None
+    """Deewar sirf mazboot level: EQH/EQL, Asian kinara, PDH/PDL,
+    swing cluster (opportunity model gate, December test jaisa).
+    Supply/demand range kinara aur OB/FVG deewar nahi mane jate."""
     if direction == "BUY":
-        cand = [ctx["supply"], ctx["liquidity"]["eqh"], ctx["asian_hi"], ctx.get("pdh"),
-                zv("bear_ob", 0), zv("bear_fvg", 0),
+        cand = [ctx["liquidity"]["eqh"], ctx["asian_hi"], ctx.get("pdh"),
                 cluster_wall(cs, ctx["atr"], "BUY", entry)]
         cand = [w for w in cand if w and w > entry]
         return min(cand) if cand else None
-    cand = [ctx["demand"], ctx["liquidity"]["eql"], ctx["asian_lo"], ctx.get("pdl"),
-            zv("bull_ob", 1), zv("bull_fvg", 1),
+    cand = [ctx["liquidity"]["eql"], ctx["asian_lo"], ctx.get("pdl"),
             cluster_wall(cs, ctx["atr"], "SELL", entry)]
     cand = [w for w in cand if w and w < entry]
     return max(cand) if cand else None
-
 
 def _opp_zone(ctx, direction, entry):
     z = ctx["zones"]
@@ -623,76 +653,150 @@ def _opp_zone(ctx, direction, entry):
     return None
 
 
+
+def opportunity_kill(ctx, trade, wall):
+    """Opportunity model kill score (December test wala): HTF khilaf 2,
+    beech location 2, deewar 2, ATR garam 2. Kul 8+ gate, Plan A par
+    hadd 2 (fix)."""
+    d, entry = trade["direction"], trade["entry"]
+    span = max(ctx["supply"] - ctx["demand"], 0.01)
+    pos = (entry - ctx["demand"]) / span
+    kill = 0
+    if (d == "BUY" and ctx["htf_bear"] >= 2) or \
+            (d == "SELL" and ctx["htf_bull"] >= 2):
+        kill += 2
+    if 0.35 < pos < 0.65:
+        kill += 2
+    # Deewar sirf tab hamla hai jab TP1 se pehle ho (December test
+    # wala tareeqa), door wali supply/demand deewar nahi mani jati.
+    if wall is not None:
+        gap = (wall - entry) if d == "BUY" else (entry - wall)
+        if 0 < gap < abs(trade["tp1"] - entry):
+            kill += 2
+    if ctx["atr"] > 8:
+        kill += 2
+    return kill, round(pos, 2)
+
+
 def _finish(ctx, cs, trade):
-    """Filter laga kar trade ya block wajah do."""
+    """Detection record pehle, permission gates baad me. Har candidate
+    record hota hai chahe gate roke ya na roke — miss ghayab nahi."""
     wall = _walls(ctx, cs, trade["direction"], trade["entry"])
-    block = filter_block(trade["direction"], trade["entry"], trade["sl"],
-                         trade["tp1"], ctx["atr"], ctx["demand"], ctx["supply"],
-                         wall, _opp_zone(ctx, trade["direction"], trade["entry"]),
-                         ctx["news_ok"], atr_gate=ctx.get("atr_gate", ATR_CHAOS))
-    if block:
-        return None, block
+    kill, pos = opportunity_kill(ctx, trade, wall)
+    trade["kill_model"] = kill
+    trade["pos"] = pos
     trade["wall"] = wall
+    gates = []
+    block = filter_block(trade["direction"], trade["entry"], trade["sl"],
+                         trade["tp1"], ctx["atr"], ctx["demand"],
+                         ctx["supply"], wall,
+                         None,  # opp-zone gate model me nahi
+                         ctx["news_ok"],
+                         atr_gate=ctx.get("atr_gate", ATR_CHAOS),
+                         raw_risk_pts=trade.get("raw_risk_pts"),
+                         level=trade.get("level"))
+    if block:
+        gates.append(block)
+    if kill >= 8:
+        gates.append(f"KILL_8PLUS kill score {kill}")
+    # Plan A fix (2027-01-01): profit trades waisi hi, minus ki ghalti
+    # fix. B flip ko nahi chhera, wahi kamaai hai.
+    if trade["plan"] == "A":
+        if kill > A_KILL_MAX:
+            gates.append(f"A_KILL_SAKHT kill {kill} hadd {A_KILL_MAX} se zyada")
+        if ctx["atr"] > A_ATR_MAX:
+            gates.append(f"A_ATR_GARAM ATR {ctx['atr']:.2f} hadd "
+                         f"{A_ATR_MAX} se upar, reversal nahi")
+        if pos < A_POS_MIN:
+            gates.append(f"A_POS_DEEP pos {pos:.2f} hadd {A_POS_MIN} se "
+                         f"neeche, location/momentum khilaf")
+    ctx.setdefault("detection", []).append({
+        "plan": trade["plan"], "type": trade.get("type"),
+        "direction": trade["direction"], "mode": trade.get("mode"),
+        "level": trade.get("level"), "src": trade.get("src"),
+        "entry": trade["entry"], "sl": trade["sl"], "tp1": trade["tp1"],
+        "tp2": trade["tp2"], "score": trade["score"],
+        "raw_risk_pts": trade.get("raw_risk_pts"),
+        "risk_pts": trade["risk_pts"], "kill": kill, "pos": pos,
+        "atr": round(ctx["atr"], 2), "permitted": not gates,
+        "gates": gates, "setup": trade["setup"]})
+    if gates:
+        return None, "; ".join(gates)
     return trade, None
 
 
+def _jaal_levels(ctx):
+    """Liquidity levels priority ke saath: PDH/PDL 4, EQH/EQL 3,
+    Asian 2, supply/demand/swing 1. (price, kind, src, priority)"""
+    liq = ctx["liquidity"]
+    raw = [(ctx.get("pdh"), "high", "PDH", 4),
+           (ctx.get("pdl"), "low", "PDL", 4),
+           (liq["eqh"], "high", "EQH", 3), (liq["eql"], "low", "EQL", 3),
+           (ctx["asian_hi"], "high", "AsianHigh", 2),
+           (ctx["asian_lo"], "low", "AsianLow", 2),
+           (ctx["supply"], "high", "Range60High", 1),
+           (ctx["demand"], "low", "Range60Low", 1)]
+    raw += [(v, "high", "swing", 1) for _, v in liq["highs"][-8:]]
+    raw += [(v, "low", "swing", 1) for _, v in liq["lows"][-8:]]
+    out = []
+    for lvl, kind, src, pr in sorted(
+            [r for r in raw if r[0]], key=lambda x: -x[3]):
+        if not any(k == kind and abs(p0 - lvl) <= 0.5
+                   for p0, k, _, _ in out):
+            out.append((lvl, kind, src, pr))
+    return out
+
+
 def plan_a(ctx, cs):
-    """Plan A: supply/demand + structure. Sweep reversal ya zone reaction,
-    confirmation body simt lazmi. HTF khilaf ho to score kam, rok nahi
-    (trap reversal HTF bypass), location/deewar jaanch phir bhi lazmi."""
-    last, atr_val, liq, z = ctx["last"], ctx["atr"], ctx["liquidity"], ctx["zones"]
-    body = abs(last["c"] - last["o"])
-    rng = max(last["h"] - last["l"], 0.01)
-    strong_up = last["c"] > last["o"] and body >= atr_val * 0.45 and body / rng >= 0.52
-    strong_dn = last["c"] < last["o"] and body >= atr_val * 0.45 and body / rng >= 0.52
+    """Plan A sweep reversal: pichhli candle wick level paar + band
+    close andar, aakhri candle displacement strong close palat simt.
+    Dual entry: aggressive body-darmiyan limit, confirmed band close.
+    Akeli sweep entry nahi."""
+    atr_val = ctx["atr"]
+    s_c, c = cs[-2], cs[-1]
+    rng = max(c["h"] - c["l"], 0.01)
+    body = abs(c["c"] - c["o"])
     cands = []
-    if liq["sweep_buy"]:
-        cands.append(build_trade(
-            "BUY", last["c"], last["l"] - atr_val * 0.3, atr_val, liq["eqh"],
-            "A", f"liquidity sweep {liq['sweep_dn_lvl']:.2f} ke neeche + band close andar",
-            8 + int(ctx["structure"]["choch_up"])))
-    if liq["sweep_sell"]:
-        cands.append(build_trade(
-            "SELL", last["c"], last["h"] + atr_val * 0.3, atr_val, liq["eql"],
-            "A", f"liquidity sweep {liq['sweep_up_lvl']:.2f} ke upar + band close andar",
-            8 + int(ctx["structure"]["choch_dn"])))
-    for name in ("bull_ob", "bull_fvg"):
-        zz = z.get(name)
-        if zz and strong_up and last["l"] <= zz["zone"][1] + atr_val * 0.25 \
-                and last["c"] > zz["zone"][1]:
-            cands.append(build_trade(
-                "BUY", last["c"], min(last["l"], zz["zone"][0]) - atr_val * 0.3,
-                atr_val, liq["eqh"], "A",
-                f"{name.replace('_', ' ').upper()} {zz['zone'][0]:.2f}-{zz['zone'][1]:.2f} "
-                f"reaction + strong bullish close"
-                + (" (mitigated zone)" if zz["mitigated"] else ""), 7))
-    for name in ("bear_ob", "bear_fvg"):
-        zz = z.get(name)
-        if zz and strong_dn and last["h"] >= zz["zone"][0] - atr_val * 0.25 \
-                and last["c"] < zz["zone"][0]:
-            cands.append(build_trade(
-                "SELL", last["c"], max(last["h"], zz["zone"][1]) + atr_val * 0.3,
-                atr_val, liq["eql"], "A",
-                f"{name.replace('_', ' ').upper()} {zz['zone'][0]:.2f}-{zz['zone'][1]:.2f} "
-                f"reaction + strong bearish close"
-                + (" (mitigated zone)" if zz["mitigated"] else ""), 7))
-    if last["c"] <= ctx["demand"] + atr_val * 0.4 and strong_up:
-        cands.append(build_trade("BUY", last["c"], last["l"] - atr_val * 0.3,
-                                 atr_val, liq["eqh"], "A",
-                                 f"demand {ctx['demand']:.2f} bounce + confirmation", 7))
-    if last["c"] >= ctx["supply"] - atr_val * 0.4 and strong_dn:
-        cands.append(build_trade("SELL", last["c"], last["h"] + atr_val * 0.3,
-                                 atr_val, liq["eql"], "A",
-                                 f"supply {ctx['supply']:.2f} rejection + confirmation", 7))
+    for lvl, kind, src, pr in _jaal_levels(ctx):
+        if kind == "high" and s_c["h"] > lvl + 0.05 and s_c["c"] < lvl:
+            if c["c"] < c["o"] and body / rng >= 0.5 \
+                    and rng >= 0.55 * atr_val and c["c"] < s_c["c"]:
+                sc = 5 + pr + body / rng + (1 if ctx["htf_bear"] >= 2 else 0)
+                anchor = max(s_c["h"], c["h"]) + 0.3 * atr_val
+                setup = (f"{src} {lvl:.2f} sweep + displacement neeche "
+                         f"(sweep reversal)")
+                cands.append(build_trade(
+                    "SELL", (c["o"] + c["c"]) / 2, anchor, atr_val,
+                    ctx["liquidity"]["eql"], "A", setup, sc,
+                    level=lvl, src=src, mode="aggressive", fill_window=4))
+                cands.append(build_trade(
+                    "SELL", c["c"], anchor, atr_val,
+                    ctx["liquidity"]["eql"], "A", setup + " close", sc,
+                    level=lvl, src=src, mode="confirmed"))
+        if kind == "low" and s_c["l"] < lvl - 0.05 and s_c["c"] > lvl:
+            if c["c"] > c["o"] and body / rng >= 0.5 \
+                    and rng >= 0.55 * atr_val and c["c"] > s_c["c"]:
+                sc = 5 + pr + body / rng + (1 if ctx["htf_bull"] >= 2 else 0)
+                anchor = min(s_c["l"], c["l"]) - 0.3 * atr_val
+                setup = (f"{src} {lvl:.2f} sweep + displacement upar "
+                         f"(sweep reversal)")
+                cands.append(build_trade(
+                    "BUY", (c["o"] + c["c"]) / 2, anchor, atr_val,
+                    ctx["liquidity"]["eqh"], "A", setup, sc,
+                    level=lvl, src=src, mode="aggressive", fill_window=4))
+                cands.append(build_trade(
+                    "BUY", c["c"], anchor, atr_val,
+                    ctx["liquidity"]["eqh"], "A", setup + " close", sc,
+                    level=lvl, src=src, mode="confirmed"))
     return _pick(ctx, cs, cands)
 
 
 def _flip(cs, levels, want, atr_val):
-    """Breakout strong close paar, phir 20 candles andar retest rejection.
-    Retest body simt lazmi (2026-12-31 seekh)."""
+    """Breakout strong close paar, phir 20 candles andar retest
+    rejection. Retest body simt lazmi. levels: (price, src, pr)."""
     cur = cs[-1]
     crng = max(cur["h"] - cur["l"], 0.01)
-    for lvl in levels:
+    for lvl, src, pr in levels:
         if not lvl:
             continue
         for back in range(2, min(21, len(cs))):
@@ -704,107 +808,130 @@ def _flip(cs, levels, want, atr_val):
                 broke = br["c"] < lvl and br["o"] > lvl and strong
                 retest = (cur["h"] >= lvl - atr_val * 0.15
                           and cur["h"] <= lvl + atr_val * 0.6
-                          and cur["c"] < lvl and cur["c"] >= lvl - atr_val * 0.5
+                          and cur["c"] < lvl
+                          and cur["c"] >= lvl - atr_val * 0.5
                           and cur["c"] < cur["o"]
-                          and (cur["h"] - max(cur["o"], cur["c"])) >= crng * 0.4)
+                          and (cur["h"] - max(cur["o"], cur["c"]))
+                          >= crng * 0.4)
             else:
                 broke = br["c"] > lvl and br["o"] < lvl and strong
                 retest = (cur["l"] <= lvl + atr_val * 0.15
                           and cur["l"] >= lvl - atr_val * 0.6
-                          and cur["c"] > lvl and cur["c"] <= lvl + atr_val * 0.5
+                          and cur["c"] > lvl
+                          and cur["c"] <= lvl + atr_val * 0.5
                           and cur["c"] > cur["o"]
-                          and (min(cur["o"], cur["c"]) - cur["l"]) >= crng * 0.4)
+                          and (min(cur["o"], cur["c"]) - cur["l"])
+                          >= crng * 0.4)
             if broke and retest:
-                return lvl
+                return lvl, src, pr
     return None
 
 
 def plan_b(ctx, cs):
-    """Plan B: breakout/retest/swing. Flip retest rejection, ya fresh
-    displacement breakout par body-darmiyan LIMIT entry (chase nahi)."""
-    last, atr_val, liq, st = ctx["last"], ctx["atr"], ctx["liquidity"], ctx["structure"]
+    """Plan B flip continuation, dual entry: aggressive pre-mapped
+    limit flip level par (fresh strong close paar, fill window 20
+    candles), confirmed retest rejection band close. Chase nahi."""
+    last, atr_val = ctx["last"], ctx["atr"]
+    levels = _jaal_levels(ctx)
+    highs = [(p, src, pr) for p, k, src, pr in levels if k == "high"]
+    lows = [(p, src, pr) for p, k, src, pr in levels if k == "low"]
     cands = []
-    flip_sell = _flip(cs, [ctx["demand"], liq["eql"], ctx["asian_lo"], ctx.get("pdl")]
-                      + [v for _, v in liq["lows"][-8:]], "SELL", atr_val)
-    flip_buy = _flip(cs, [ctx["supply"], liq["eqh"], ctx["asian_hi"], ctx.get("pdh")]
-                     + [v for _, v in liq["highs"][-8:]], "BUY", atr_val)
-    if flip_sell:
-        cands.append(build_trade(
-            "SELL", last["c"], max(last["h"], flip_sell) + atr_val * 0.3,
-            atr_val, liq["eql"], "B",
-            f"breakout {flip_sell:.2f} neeche + retest rejection band close", 8))
-    if flip_buy:
-        cands.append(build_trade(
-            "BUY", last["c"], min(last["l"], flip_buy) - atr_val * 0.3,
-            atr_val, liq["eqh"], "B",
-            f"breakout {flip_buy:.2f} paar + retest rejection band close", 8))
-    # Fresh displacement breakout: market chase nahi, darmiyan limit.
     body = abs(last["c"] - last["o"])
     rng = max(last["h"] - last["l"], 0.01)
-    if st["bos_up"] and body >= atr_val * 0.7 and body / rng >= 0.6 \
-            and ctx["htf_bull"] >= 2:
-        mid = round((last["o"] + last["c"]) / 2, 2)
-        if SL_MIN_PTS <= mid - (last["l"] - atr_val * 0.3) <= SL_MAX_PTS:
-            cands.append(build_trade(
-                "BUY", mid, last["l"] - atr_val * 0.3, atr_val, liq["eqh"], "B",
-                f"BOS displacement {st['last_swing_high']:.2f} paar, limit entry "
-                f"body darmiyan, 4 candles me fill na ho to cancel", 7,
-                limit_entry=True))
-    if st["bos_dn"] and body >= atr_val * 0.7 and body / rng >= 0.6 \
-            and ctx["htf_bear"] >= 2:
-        mid = round((last["o"] + last["c"]) / 2, 2)
-        if SL_MIN_PTS <= (last["h"] + atr_val * 0.3) - mid <= SL_MAX_PTS:
-            cands.append(build_trade(
-                "SELL", mid, last["h"] + atr_val * 0.3, atr_val, liq["eql"], "B",
-                f"BOS displacement {st['last_swing_low']:.2f} neeche, limit entry "
-                f"body darmiyan, 4 candles me fill na ho to cancel", 7,
-                limit_entry=True))
+    # Aggressive: fresh flip strong body close level paar
+    if body / rng >= 0.5 and rng >= 0.8 * atr_val:
+        for lvl, src, pr in highs:
+            if last["o"] < lvl < last["c"]:
+                sc = 5 + pr + body / rng + (1 if ctx["htf_bull"] >= 2 else 0)
+                cands.append(build_trade(
+                    "BUY", lvl + 0.1, last["l"] - 0.3 * atr_val, atr_val,
+                    ctx["liquidity"]["eqh"], "B",
+                    f"{src} {lvl:.2f} flip strong close paar, limit entry "
+                    f"level par (pre-mapped jaal)", sc,
+                    level=lvl, src=src, mode="aggressive", fill_window=20))
+        for lvl, src, pr in lows:
+            if last["o"] > lvl > last["c"]:
+                sc = 5 + pr + body / rng + (1 if ctx["htf_bear"] >= 2 else 0)
+                cands.append(build_trade(
+                    "SELL", lvl - 0.1, last["h"] + 0.3 * atr_val, atr_val,
+                    ctx["liquidity"]["eql"], "B",
+                    f"{src} {lvl:.2f} flip strong close neeche, limit "
+                    f"entry level par (pre-mapped jaal)", sc,
+                    level=lvl, src=src, mode="aggressive", fill_window=20))
+    # Confirmed: flip retest rejection
+    fb = _flip(cs, highs, "BUY", atr_val)
+    if fb:
+        lvl, src, pr = fb
+        sc = 5 + pr + body / rng + (1 if ctx["htf_bull"] >= 2 else 0)
+        cands.append(build_trade(
+            "BUY", last["c"], min(last["l"], lvl) - 0.3 * atr_val,
+            atr_val, ctx["liquidity"]["eqh"], "B",
+            f"{src} {lvl:.2f} flip retest rejection band close", sc,
+            level=lvl, src=src, mode="confirmed"))
+    fs = _flip(cs, lows, "SELL", atr_val)
+    if fs:
+        lvl, src, pr = fs
+        sc = 5 + pr + body / rng + (1 if ctx["htf_bear"] >= 2 else 0)
+        cands.append(build_trade(
+            "SELL", last["c"], max(last["h"], lvl) + 0.3 * atr_val,
+            atr_val, ctx["liquidity"]["eql"], "B",
+            f"{src} {lvl:.2f} flip retest rejection band close", sc,
+            level=lvl, src=src, mode="confirmed"))
     return _pick(ctx, cs, cands)
 
 
 def plan_c(ctx, cs, now_dt):
-    """Plan C: Asia/Muscat session 8:00-12:00 range kinare rejection.
-    Range width kam az kam 2.5xATR, TP1 range mid, range toote to band."""
+    """Plan C Asian range kinara: sirf 8:00-12:00, range width
+    3xATR+, kinara rejection wick ke saath, TP1 range mid.
+    Range toote to C band, B on."""
     if now_dt is None or not (8 <= now_dt.hour < 12):
-        return None, "Plan C: Asia session (8:00-12:00) ke bahar"
+        return None, "Plan C: Asia session (8:00-12:00) ke bahar", []
     hi, lo = ctx["asian_hi"], ctx["asian_lo"]
     if not hi or not lo:
-        return None, "Plan C: Asian range abhi bana nahi"
+        return None, "Plan C: Asian range abhi bana nahi", []
     atr_val, last = ctx["atr"], ctx["last"]
-    if hi - lo < 2.5 * atr_val:
-        return None, f"Plan C: range width {hi - lo:.2f} pts 2.5xATR se kam"
-    body = abs(last["c"] - last["o"])
+    if hi - lo < 3 * atr_val:
+        return None, f"Plan C: range width {hi - lo:.2f} pts 3xATR se kam", []
     rng = max(last["h"] - last["l"], 0.01)
     mid = (hi + lo) / 2
     cands = []
-    if last["l"] <= lo + atr_val * 0.25 and last["c"] > lo \
-            and last["c"] > last["o"] and body / rng >= 0.45:
-        cands.append(build_trade("BUY", last["c"], last["l"] - atr_val * 0.3,
-                                 atr_val, None, "C",
-                                 f"Asian range neeche kinara {lo:.2f} rejection",
-                                 7, tp1_cap=mid))
-    if last["h"] >= hi - atr_val * 0.25 and last["c"] < hi \
-            and last["c"] < last["o"] and body / rng >= 0.45:
-        cands.append(build_trade("SELL", last["c"], last["h"] + atr_val * 0.3,
-                                 atr_val, None, "C",
-                                 f"Asian range upar kinara {hi:.2f} rejection",
-                                 7, tp1_cap=mid))
+    if last["l"] <= lo + 0.2 * atr_val and last["c"] > lo \
+            and last["c"] > last["o"] \
+            and (min(last["o"], last["c"]) - last["l"]) >= 0.4 * rng:
+        cands.append(build_trade(
+            "BUY", last["c"], last["l"] - 0.3 * atr_val, atr_val, None,
+            "C", f"Asian range neeche kinara {lo:.2f} rejection", 7,
+            tp1_cap=mid, level=lo, src="AsianLow", mode="confirmed"))
+    if last["h"] >= hi - 0.2 * atr_val and last["c"] < hi \
+            and last["c"] < last["o"] \
+            and (last["h"] - max(last["o"], last["c"])) >= 0.4 * rng:
+        cands.append(build_trade(
+            "SELL", last["c"], last["h"] + 0.3 * atr_val, atr_val, None,
+            "C", f"Asian range upar kinara {hi:.2f} rejection", 7,
+            tp1_cap=mid, level=hi, src="AsianHigh", mode="confirmed"))
     return _pick(ctx, cs, cands)
 
 
 def _pick(ctx, cs, cands):
-    """Plan ke andar behtareen score wala jo filter pass kare."""
-    blocks = []
-    passed = []
+    """Plan ke candidates detection record + gates se guzaro. Return
+    (behtareen passed, block wajah, saare passed) — arbitration
+    analyze_market me hoti hai."""
+    blocks, passed, seen = [], [], []
     for t in sorted(cands, key=lambda x: -x["score"]):
+        # Qareebi duplicate level candidate dobara record nahi
+        if any(u["plan"] == t["plan"] and u["direction"] == t["direction"]
+               and u.get("mode") == t.get("mode")
+               and t.get("level") and u.get("level")
+               and abs(u["level"] - t["level"]) <= 2 for u in seen):
+            continue
+        seen.append(t)
         trade, block = _finish(ctx, cs, t)
         if trade:
             passed.append(trade)
         else:
-            blocks.append(f"Plan {t['plan']} {t['direction']}: {block}")
-            # WAIT_FOR_RETEST: score 8+ setup sirf SL hadd (raw risk >11)
-            # se ruke to ye state record, chase bilkul nahi.
-            if t["score"] >= 8 and t.get("raw_risk_pts", 0) > SL_MAX_PTS:
+            blocks.append(f"Plan {t['plan']} {t['direction']} "
+                          f"({t.get('mode')}): {block}")
+            if t["score"] >= 7 and t.get("raw_risk_pts", 0) > SL_MAX_PTS:
                 ctx.setdefault("wait_for_retest", []).append({
                     "state": "WAIT_FOR_RETEST", "plan": t["plan"],
                     "direction": t["direction"], "entry": t["entry"],
@@ -813,11 +940,8 @@ def _pick(ctx, cs, cands):
                     "shart": "retest par entry level ke qareeb aaye aur "
                              "SL hadd 11 pts ke andar ho tab hi dobara jaanch"})
     if passed:
-        return passed[0], None
-    return None, ("; ".join(blocks) if blocks else None)
-
-
-
+        return passed[0], None, passed
+    return None, ("; ".join(blocks) if blocks else None), []
 
 # ---------------- Research candidates (alag ledger, mix nahi) ----------------
 def _research_trade(direction, entry, sl_anchor, atr_val, magnet, ledger,
@@ -1021,9 +1145,12 @@ def no_fill_audit(trade, future_candles):
 def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
                    htf_cache_ok=True, htf_cache_note="", m5=None,
                    h1_candles=None, news_status=None, research_mode=False,
-                   atr_gate=ATR_CHAOS):
-    """Teen plans independently, arbitration: mukhalif simt dono pass hon to
-    NO TRADE (takrao), ek simt ho to behtareen score. Score 7+ lazmi."""
+                   atr_gate=ATR_CHAOS, used_jaal=None):
+    """Opportunity model: detection record pehle, permission gates
+    baad me. Arbitration: multiple permitted candidates aayen to
+    NO_TRADE takrao nahi — aggressive ledger me behtareen score chuna
+    jata hai, baqi arbitrated-out record. Confirmed ledger kagaz
+    record alag rehta hai."""
     if len(cs) < 80:
         return {"direction": "NO TRADE", "reason": "candle data kam hai",
                 "plans": {}}
@@ -1042,12 +1169,13 @@ def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
         except Exception:
             now_dt = datetime.now(MUSCAT_TZ)
     results = {}
+    passed_all = []
     for name, fn in (("A", lambda: plan_a(ctx, cs)),
                      ("B", lambda: plan_b(ctx, cs)),
                      ("C", lambda: plan_c(ctx, cs, now_dt))):
-        trade, block = fn()
+        trade, block, passed = fn()
         results[name] = {"trade": trade, "block": block}
-    passed = [r["trade"] for r in results.values() if r["trade"]]
+        passed_all.extend(passed)
     base = {"atr": round(ctx["atr"], 2), "structure": {
                 "labels": ctx["structure"]["labels"],
                 "trend": ctx["structure"]["trend"],
@@ -1073,6 +1201,10 @@ def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
             "research_ledgers": {
                 "M5_RESEARCH": m5_research_candidate(m5, ctx),
                 "CONTINUATION_RESEARCH": continuation_research_candidate(ctx, cs)},
+            "detection": ctx.get("detection", []),
+            "detection_count": len(ctx.get("detection", [])),
+            "permitted_count": sum(1 for d in ctx.get("detection", [])
+                                   if d["permitted"]),
             "plans": {k: {"direction": v["trade"]["direction"] if v["trade"] else "NO TRADE",
                           "block": v["block"]} for k, v in results.items()}}
     if not news_verified and not research_mode:
@@ -1086,47 +1218,52 @@ def analyze_market(cs, now_dt=None, news_ok=True, news_note="",
         base.update({"direction": "NO TRADE", "reason": reason,
                      "missed_audit": missed_move_audit(cs, "NO TRADE", reason)})
         return base
-    if not passed:
+    # Arbitration: aggressive ledger live hai, confirmed kagaz record.
+    aggressive = [t for t in passed_all if t.get("mode") == "aggressive"]
+    confirmed = [t for t in passed_all if t.get("mode") != "aggressive"]
+    base["confirmed_candidates"] = [
+        {"plan": t["plan"], "direction": t["direction"],
+         "entry": t["entry"], "score": t["score"]} for t in confirmed]
+    used = set(used_jaal or [])
+    def jaal_key(t):
+        return "|".join([str(now_dt.date()), t["plan"], t["direction"],
+                         str(round(t.get("level") or t["entry"], 1)),
+                         t.get("mode") or "confirmed"])
+    fresh = [t for t in aggressive if jaal_key(t) not in used]
+    arbitrated = [{"plan": t["plan"], "direction": t["direction"],
+                   "mode": t.get("mode"), "entry": t["entry"],
+                   "score": t["score"],
+                   "wajah": "duplicate jaal, ek jaal ek dafa"}
+                  for t in aggressive if jaal_key(t) in used]
+    if not fresh:
         blocks = [v["block"] for v in results.values() if v["block"]]
+        if confirmed and not aggressive:
+            blocks.append("confirmed candidate record hai, aggressive "
+                          "ledger me permitted nahi")
+        if arbitrated:
+            blocks.append("permitted jaal pehle istemal ho chuka "
+                          "(ek jaal ek dafa)")
         reason = "; ".join(blocks) if blocks else \
-            "koi plan sharten poori nahi karta, khamoshi"
+            "koi opportunity gate pass nahi karti, khamoshi"
         if base["wait_for_retest"]:
             reason = "WAIT_FOR_RETEST: " + reason
+        base["arbitrated_out"] = arbitrated
         base.update({"direction": "NO TRADE", "reason": reason,
                      "missed_audit": missed_move_audit(cs, "NO TRADE", reason)})
         return base
-    dirs = {t["direction"] for t in passed}
-    if len(dirs) > 1:
-        reason = "plans ka takrao (BUY aur SELL dono), NO TRADE"
-        base.update({"direction": "NO TRADE", "reason": reason,
-                     "missed_audit": missed_move_audit(cs, "NO TRADE", reason)})
-        return base
-    best = max(passed, key=lambda t: t["score"])
-    if best["score"] < 7:
-        reason = f"score {best['score']}/10 hadd 7 se kam"
-        base.update({"direction": "NO TRADE", "reason": reason,
-                     "missed_audit": missed_move_audit(cs, "NO TRADE", reason)})
-        return base
-    # Baghair structure nishan signal nahi (seekh b)
-    st = ctx["structure"]
-    if not st["labels"] and not (st["bos_up"] or st["bos_dn"]
-                                 or st["choch_up"] or st["choch_dn"]):
-        reason = "structure nishan (HH/HL/LH/LL/BOS/CHoCH) nahi, signal nahi"
-        base.update({"direction": "NO TRADE", "reason": reason,
-                     "missed_audit": missed_move_audit(cs, "NO TRADE", reason)})
-        return base
-    kill = kill_check(ctx, best)
-    base["kill_check"] = kill
-    if kill["verdict"] == "KILL":
-        reason = f"kill jaanch KILL (kul {kill['total']}, {kill['attacks']}), signal nahi"
-        base.update({"direction": "NO TRADE", "reason": reason,
-                     "missed_audit": missed_move_audit(cs, "NO TRADE", reason)})
-        return base
+    fresh.sort(key=lambda t: -t["score"])
+    best = fresh[0]
+    arbitrated += [{"plan": t["plan"], "direction": t["direction"],
+                    "mode": t.get("mode"), "entry": t["entry"],
+                    "score": t["score"], "wajah": "arbitration: kam score"}
+                   for t in fresh[1:]]
+    base["arbitrated_out"] = arbitrated
+    base["kill_check"] = kill_check(ctx, best)
+    best["jaal_key"] = jaal_key(best)
     base.update({"direction": best["direction"], "trade": best,
                  "reason": best["setup"],
                  "missed_audit": missed_move_audit(cs, best["direction"], None)})
     return base
-
 
 # ---------------- 7. Signal message + WhatsApp delivery ----------------
 def format_signal(trade, time_str, price):
@@ -1274,6 +1411,9 @@ def format_report(result, now, price, news_note):
         f"📦 Demand {demand:.2f} — Supply {supply:.2f} | EQH {eqh or 'None'} | EQL {eql or 'None'} | PDH {result.get('pdh') or 'None'} | PDL {result.get('pdl') or 'None'}",
         f"🕯️ Chart reading: structure {st.get('trend')} {st.get('labels')}, agli candle simt {simt.get('simt')} — ghalat hadd {simt.get('ghalat_shart')}",
         f"🧭 Plans: {plan_line}",
+        f"🎯 Opportunity record: {result.get('detection_count', 0)} candidates, "
+        f"{result.get('permitted_count', 0)} permitted, "
+        f"{len(result.get('arbitrated_out') or [])} arbitrated out",
         f"🧭 Wajah: {result['reason']}",
         f"⚖️ Verdict: {verdict} | Size: 0.01 lot | Max loss: $15 (5% of $300)",
         f"📰 News: {news_note}",
@@ -1501,13 +1641,14 @@ def _simulate_outcome(trade, future):
     start = 0
     if trade.get("limit_entry"):
         filled_at = None
-        for j, c in enumerate(future[:4]):
+        for j, c in enumerate(future[:trade.get("fill_window_candles", 4)]):
             if c["l"] <= entry <= c["h"]:
                 filled_at = j
                 break
         if filled_at is None:
             return {"outcome": "NO_FILL", "r_multiple": 0.0, "pips": 0.0,
-                    "bars": min(4, len(future))}
+                    "bars": min(trade.get("fill_window_candles", 4),
+                                len(future))}
         start = filled_at
     tp1_dist = abs(trade["tp1"] - entry)
     tp2_dist = abs(trade["tp2"] - entry)
@@ -1663,11 +1804,13 @@ def analyze():
     m5 = get_candles("5min", 100)   # M5 research trigger alag ledger me
     h1_candles = get_candles("1h", 100)  # H1 bias asal candles se jab mile
     cache = htf_cache_status(now)
+    state = load_state()
     result = analyze_market(m15, now_dt=now, news_ok=news_ok,
                             news_note=news_note, news_status=news_status,
                             htf_cache_ok=cache["ok"],
                             htf_cache_note=cache["note"], m5=m5,
-                            h1_candles=h1_candles or None)
+                            h1_candles=h1_candles or None,
+                            used_jaal=state.get("used_jaal", []))
     # Har analysis hash-chain ledger me record (signal ho ya NO TRADE).
     ledger_append({"time_muscat": now.isoformat(),
                    "direction": result["direction"],
@@ -1678,13 +1821,26 @@ def analyze():
                    "send_enabled": SEND_ENABLED,
                    "delivery_missing": delivery_missing(),
                    "atr": result.get("atr"), "atr_gate": ATR_CHAOS,
+                   "detection": result.get("detection", []),
+                   "arbitrated_out": result.get("arbitrated_out", []),
+                   "confirmed_candidates":
+                       result.get("confirmed_candidates", []),
+                   "missed_audit": result.get("missed_audit"),
                    "h1_source": result.get("h1_source"),
                    "research_ledgers": {
                        k: ({"direction": v["direction"], "entry": v["entry"]}
                            if v else None)
                        for k, v in (result.get("research_ledgers") or {}).items()}})
-    state = load_state()
-    # Pending limit: fill check, 4 candles me fill na ho to no-fill audit
+    # Opportunity memory: har candidate record, miss ghayab nahi.
+    memory = state.setdefault("opportunity_memory", [])
+    for det in result.get("detection", []):
+        memory.append({"time_muscat": now.isoformat(), **det})
+    state["opportunity_memory"] = memory[-1000:]
+    state.setdefault("missed_audits", []).append(
+        {"time_muscat": now.isoformat(),
+         **(result.get("missed_audit") or {})})
+    state["missed_audits"] = state["missed_audits"][-200:]
+    # Pending limit: fill check, fill window me fill na ho to no-fill audit
     pending = state.get("pending_limit")
     if pending:
         pending["candles_waited"] = pending.get("candles_waited", 0) + 1
@@ -1694,7 +1850,8 @@ def analyze():
             state["open_trade"] = pending
             state["pending_limit"] = None
             print(f"Limit entry fill ho gayi {pending['entry']:.2f}")
-        elif pending["candles_waited"] >= 4:
+        elif pending["candles_waited"] >= pending.get(
+                "fill_window_candles", 4):
             audit = no_fill_audit(pending, pending["seen"])
             state.setdefault("no_fill_audits", []).append(
                 {**audit, "time_muscat": now.isoformat()})
@@ -1733,6 +1890,11 @@ def analyze():
         trade = result["trade"]
         sent = deliver(format_signal(trade, fmt12(now), m15[-1]["c"]))
         if sent:
+            if trade.get("jaal_key"):
+                used = state.setdefault("used_jaal", [])
+                if trade["jaal_key"] not in used:
+                    used.append(trade["jaal_key"])
+                state["used_jaal"] = used[-500:]
             rec = {**trade, "entry_zone": list(trade["entry_zone"]),
                    "opened_at": now.isoformat()}
             if trade.get("limit_entry"):
