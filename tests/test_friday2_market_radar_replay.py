@@ -157,6 +157,22 @@ class MarketRadarReplayTests(unittest.TestCase):
                             compression[1]["overlap_cluster_id"])
         self.assertEqual(result["overlap_diagnostics"]["cluster_count"], 2)
 
+    def test_overlap_clusters_report_exact_label_windows(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=3)
+        clusters = result["overlap_diagnostics"]["clusters"]
+        self.assertTrue(clusters)
+        for cluster in clusters:
+            self.assertLessEqual(cluster["start_decision_index"],
+                                 cluster["end_decision_index"])
+            self.assertEqual(cluster["event_count"], sum(
+                1 for event in result["events"]
+                if event["overlap_cluster_id"] == cluster["cluster_id"]))
+            self.assertTrue(cluster["label_start_time"])
+            self.assertTrue(cluster["label_end_time"])
+        self.assertTrue(all(event["label_start_time"] and event["label_end_time"]
+                            for event in result["events"]))
+
     def test_neutral_events_have_no_directional_excursion(self):
         result = replay_market_radar(
             make_candles([(100, 110, 90, 100)] * 8 + [(100, 100.2, 99.8, 100)] * 4), [], horizon=2)
