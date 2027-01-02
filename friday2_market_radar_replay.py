@@ -14,11 +14,13 @@ from friday2_market_radar import scan_market_events
 from friday2_transition_intelligence import analyze_transition_sequences
 from friday2_event_lifecycle import build_event_lifecycles
 from friday2_framework_intelligence import aggregate_framework_evidence
+from friday2_framework_adapters import adapt_framework_reports
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
                         max_gap_seconds=None, confirmation_closes=1,
-                        framework_observations=None):
+                        framework_observations=None, framework_reports=None,
+                        framework_metadata=None, framework_bars=None):
     """Replay every eligible candle prefix and label event excursions.
 
     levels must contain provenance and formed_at. Each event is generated
@@ -226,9 +228,34 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
     level_events = [event for event in records if all(
         key in event for key in ("level_price", "level_kind", "level_source", "level_provenance"))]
     event_lifecycle = build_event_lifecycles(level_events, as_of=candles[-1].time)
-    framework_intelligence = aggregate_framework_evidence(
-        [] if framework_observations is None else framework_observations,
-        as_of=candles[-1].time)
+    framework_adapter = None
+    if framework_reports is not None and framework_observations is not None:
+        framework_adapter = {"status": "UNAVAILABLE", "observations": [],
+                             "reason": "Supply normalized observations or framework reports, not both.",
+                             "research_only": True, "actionable": False}
+        framework_intelligence = {
+            "status": "UNAVAILABLE", "alignment": "INSUFFICIENT",
+            "direction": "UNRESOLVED", "frameworks": [], "observations": [],
+            "reason": framework_adapter["reason"],
+            "research_only": True, "actionable": False,
+        }
+    elif framework_reports is not None:
+        framework_adapter = adapt_framework_reports(
+            framework_reports, framework_metadata, framework_bars)
+        if framework_adapter.get("status") == "READY":
+            framework_intelligence = aggregate_framework_evidence(
+                framework_adapter["observations"], as_of=candles[-1].time)
+        else:
+            framework_intelligence = {
+                "status": "UNAVAILABLE", "alignment": "INSUFFICIENT",
+                "direction": "UNRESOLVED", "frameworks": [], "observations": [],
+                "reason": framework_adapter.get("reason", "Framework adapter unavailable."),
+                "research_only": True, "actionable": False,
+            }
+    else:
+        framework_intelligence = aggregate_framework_evidence(
+            [] if framework_observations is None else framework_observations,
+            as_of=candles[-1].time)
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
@@ -242,6 +269,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         "transition_summary": transition_summary,
         "event_lifecycle": event_lifecycle,
         "framework_intelligence": framework_intelligence,
+        "framework_adapter": framework_adapter,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
