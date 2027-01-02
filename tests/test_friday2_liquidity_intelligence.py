@@ -260,5 +260,46 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertTrue(any(event["kind"] == "BULLISH_STRUCTURE_BREAK" for event in events))
 
 
+
+    def test_zone_lifecycle_tracks_partial_fill_depth_and_touch_timestamps(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 10.2, 10.8, 9.6, 10.4),
+            Candle("2026-10-01T00:10:00+00:00", 10.1, 10.6, 9.2, 10.3),
+        ]
+        zone = Zone("BULL_FVG", 9.0, 11.0, "M5", rows[0].time,
+                    confirmed_at=rows[0].time)
+        result = _zone_lifecycle(rows, zone)
+        self.assertEqual(result["state"], "MITIGATED")
+        self.assertEqual(result["touches"], 2)
+        self.assertEqual(result["first_mitigation"], rows[1].time)
+        self.assertEqual(result["last_mitigation"], rows[2].time)
+        self.assertEqual(result["max_fill_ratio"], 0.9)
+        self.assertFalse(result["invalidated"])
+        self.assertEqual(result["lifecycle"], [{"event": "FIRST_TOUCH", "time": rows[1].time}])
+
+    def test_bearish_zone_fill_is_measured_from_its_proximal_edge(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 10.5, 11.4, 10.2, 11.0),
+        ]
+        zone = Zone("BEAR_OB", 10.0, 12.0, "M5", rows[0].time,
+                    confirmed_at=rows[0].time)
+        result = _zone_lifecycle(rows, zone)
+        self.assertEqual(result["max_fill_ratio"], 0.7)
+        self.assertEqual(result["state"], "MITIGATED")
+
+    def test_zone_invalidation_records_first_break_time(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 8.8, 9.5, 8.5, 8.7),
+        ]
+        zone = Zone("BULL_OB", 9.0, 10.0, "M5", rows[0].time,
+                    confirmed_at=rows[0].time)
+        result = _zone_lifecycle(rows, zone)
+        self.assertEqual(result["state"], "INVALIDATED")
+        self.assertEqual(result["invalidation_time"], rows[1].time)
+        self.assertTrue(result["invalidated"])
+
 if __name__ == "__main__":
     unittest.main()
