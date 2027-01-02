@@ -238,6 +238,29 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(mixed["status"], "DISAGREEMENT")
         self.assertEqual(mixed["bias"], "MIXED")
 
+    def test_bullish_break_after_bearish_structure_is_choch(self):
+        start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        rows = []
+        for i in range(17):
+            high, low, close = 11.0, 9.0, 10.0
+            if i == 4:
+                high = 15.0
+            if i == 6:
+                low = 8.0
+            if i == 9:
+                high = 14.0
+            if i == 11:
+                low = 7.0
+            if i == 16:
+                high, low, close = 16.0, 10.0, 15.0
+            rows.append(Candle((start + timedelta(minutes=5 * i)).isoformat(),
+                               10.0, high, low, close))
+        result = analyze_liquidity_structure({"M5": rows})
+        structure = result["timeframes"]["M5"]["structure"]
+        self.assertEqual(structure["prior_direction"], "BEARISH")
+        self.assertTrue(any(event["kind"] == "BULLISH_CHOCH"
+                            for event in structure["events"]))
+
     def test_close_beyond_latest_confirmed_swing_emits_choch_hypothesis(self):
         start = datetime(2026, 10, 1, tzinfo=timezone.utc)
         rows = []
