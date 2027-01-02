@@ -123,7 +123,7 @@ def _atomic_commit(target: Path, entries: list[dict],
     return LedgerStoreReport("VERIFIED", tuple(entries), issues, durable)
 
 
-def append_ledger_batch(path: str | os.PathLike,
+def _append_ledger_batch(path: str | os.PathLike,
                         records: list[Mapping] | tuple[Mapping, ...]) -> LedgerStoreReport:
     """Validate and atomically append a complete batch, or append nothing."""
     if not isinstance(records, (list, tuple)):
@@ -169,6 +169,17 @@ def append_ledger_batch(path: str | os.PathLike,
         if encoded_size > MAX_LEDGER_BYTES:
             return LedgerStoreReport("UNAVAILABLE", current.entries, (f"Append would exceed the {MAX_LEDGER_BYTES}-byte safety limit.",))
         return _atomic_commit(target, combined, current.entries)
+
+
+def append_ledger_batch(path: str | os.PathLike,
+                        records: list[Mapping] | tuple[Mapping, ...]) -> LedgerStoreReport:
+    """Fail closed if caller-supplied paths or mappings raise unexpectedly."""
+    try:
+        return _append_ledger_batch(path, records)
+    except Exception:
+        return LedgerStoreReport(
+            "UNAVAILABLE", (),
+            ("Ledger batch or path could not be inspected safely; no write was attempted.",))
 
 
 def append_ledger_file(path: str | os.PathLike, *, event_id: str,
