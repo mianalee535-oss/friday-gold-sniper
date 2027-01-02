@@ -21,6 +21,10 @@ class AURALedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             canonical_event_id("XAUUSD", "2027-01-01T10:00:00")
 
+    def test_canonical_event_id_rejects_timestamp_outside_utc_range(self):
+        with self.assertRaises(ValueError):
+            canonical_event_id("XAUUSD", "0001-01-01T00:00:00+14:00")
+
     def test_valid_single_entry_verifies(self):
         self.assertEqual(verify_ledger([self.first()]), (True, ()))
 
