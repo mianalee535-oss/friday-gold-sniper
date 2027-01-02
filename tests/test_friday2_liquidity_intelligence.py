@@ -162,6 +162,21 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(result["status"], "UNAVAILABLE")
         self.assertIn("timeframe-misaligned", result["reason"])
 
+    def test_eqh_cluster_lifecycle_begins_after_last_swing_confirmation(self):
+        start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        rows = []
+        for i in range(15):
+            high = 15.0 if i in (4, 10) else (16.0 if i == 13 else 11.0)
+            close = 14.5 if i == 13 else 10.0
+            rows.append(Candle((start + timedelta(minutes=5 * i)).isoformat(),
+                               10.0, high, 9.0, close))
+        result = analyze_liquidity_structure({"M5": rows})
+        eqh = [level for level in result["timeframes"]["M5"]["liquidity"]["levels"]
+               if level["source"] == "EQH_CLUSTER" and abs(level["price"] - 15.0) < 0.01]
+        self.assertTrue(eqh)
+        self.assertEqual(eqh[0]["confirmed_at"], rows[12].time)
+        self.assertEqual(eqh[0]["state"], "SWEPT_RECLAIMED")
+
 
 if __name__ == "__main__":
     unittest.main()
