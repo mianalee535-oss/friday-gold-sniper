@@ -41,13 +41,22 @@ def evaluate_research_cycle(*, findings: Iterable,
     gates = assemble_gate_statuses(
         market_data_report, session_report, news_report,
         execution_state=execution_state)
+    try:
+        event_id = canonical_event_id(instrument, occurred_at)
+    except (TypeError, ValueError, OverflowError):
+        verdict = AURAVerdict(
+            "UNAVAILABLE", "UNRESOLVED", (), (), (),
+            ("Cycle instrument or timestamp is invalid; evaluation refused.",))
+        return AURAPipelineReport(
+            verdict, tuple(sorted(gates.items())), "NOT_ATTEMPTED",
+            ("Cycle identity validation failed.",))
     verdict = reason_over_market(
         findings, gates, min_independent_families=min_independent_families)
     if ledger_path is None:
         return AURAPipelineReport(
             verdict, tuple(sorted(gates.items())), "NOT_CONFIGURED")
     recorded = record_research_verdict(
-        ledger_path, verdict, event_id=canonical_event_id(instrument, occurred_at),
+        ledger_path, verdict, event_id=event_id,
         occurred_at=occurred_at, instrument=instrument,
         detector_versions=detector_versions, market_snapshot=market_snapshot)
     return AURAPipelineReport(
