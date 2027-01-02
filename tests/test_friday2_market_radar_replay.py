@@ -301,10 +301,10 @@ class MarketRadarReplayTests(unittest.TestCase):
     def test_replay_preserves_cross_framework_agreement_without_scoring(self):
         observations = [
             {"framework": "AUCTION", "direction": "BULLISH", "observation_id": "a1",
-             "observed_at": "2027-01-01T00:20:00Z", "classification": "ABOVE_VALUE",
+             "observed_at": "2027-01-01T00:40:00Z", "classification": "ABOVE_VALUE",
              "source_id": "profile-1", "provenance": "VERIFIED_PROFILE_V1", "timeframe": "M15"},
             {"framework": "STRUCTURE", "direction": "BULLISH", "observation_id": "s1",
-             "observed_at": "2027-01-01T00:25:00Z", "classification": "BULLISH_BOS",
+             "observed_at": "2027-01-01T00:45:00Z", "classification": "BULLISH_BOS",
              "source_id": "ohlc-1", "provenance": "CLOSED_OHLC_V1", "timeframe": "M5"},
         ]
         rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 4
