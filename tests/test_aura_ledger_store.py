@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from aura_ledger_store import append_ledger_file, append_ledger_batch, load_ledger_file
+from aura_ledger_store import (append_ledger_file, append_ledger_batch, load_ledger_file,\n                               MAX_LEDGER_BYTES, MAX_LEDGER_RECORDS)
 
 
 class AURALedgerStoreTests(unittest.TestCase):
@@ -189,6 +189,39 @@ class AURALedgerStoreTests(unittest.TestCase):
         first = self.append()
         result = self.append("event-2", state="ACTIONABLE")
         self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertEqual(load_ledger_file(self.path).entries, first.entries)
+
+
+    def test_oversized_file_is_rejected(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_bytes(b" " * (MAX_LEDGER_BYTES + 1))
+        result = load_ledger_file(self.path)
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertIn("byte safety limit", result.issues[0])
+
+    def test_record_count_limit_is_enforced_during_load(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text("{}\\n" * (MAX_LEDGER_RECORDS + 1), encoding="utf-8")
+        result = load_ledger_file(self.path)
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertIn("record safety limit", result.issues[0])
+
+    def test_oversized_snapshot_is_rejected_without_file_creation(self):
+        result = append_ledger_file(
+            self.path, event_id="large", occurred_at="2027-01-01T10:00:00Z",
+            instrument="XAUUSD", state="NO_TRADE",
+            snapshot={"payload": "x" * (256 * 1024)})
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
+
+    def test_append_record_limit_preserves_existing_ledger(self):
+        with patch("aura_ledger_store.MAX_LEDGER_RECORDS", 1):
+            first = self.append("event-1")
+            second = append_ledger_file(
+                self.path, event_id="event-2", occurred_at="2027-01-01T10:15:00Z",
+                instrument="XAUUSD", state="NO_TRADE", snapshot={})
+        self.assertEqual(first.state, "VERIFIED")
+        self.assertEqual(second.state, "UNAVAILABLE")
         self.assertEqual(load_ledger_file(self.path).entries, first.entries)
 
 
