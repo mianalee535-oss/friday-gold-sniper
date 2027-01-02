@@ -402,5 +402,25 @@ class MarketRadarReplayTests(unittest.TestCase):
 
 
 
+
+    def test_replay_integrates_adaptive_evidence_weights_fail_closed_without_history(self):
+        rows = make_candles([(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 4)
+        reports = {"AUCTION": {"state": "VERIFIED", "direction": "BULLISH",
+                    "classification": "ACCEPTED_ABOVE_VALUE", "source_id": "profile-1"}}
+        metadata = {"AUCTION": {"source_status": "VERIFIED", "source_id": "profile-1",
+                    "provenance": "VERIFIED_PROFILE_V1", "timeframe": "M15",
+                    "observed_at": rows[-1].time}}
+        bars = {"AUCTION": [{"close_time": candle.time} for candle in rows]}
+        registry = {"profile-1": {"source_status": "VERIFIED",
+            "source_family": "profile", "input_ids": ["gold-profile-session-1"]}}
+        result = replay_market_radar(rows, [make_level()], horizon=2,
+            framework_reports=reports, framework_metadata=metadata,
+            framework_bars=bars, framework_source_registry=registry,
+            adaptive_evidence_history=[], adaptive_evidence_regime="RANGING",
+            adaptive_evidence_as_of=rows[-1].time)
+        self.assertEqual(result["adaptive_evidence_weights"]["status"], "INSUFFICIENT_HISTORY")
+        self.assertEqual(result["adaptive_evidence_weights"]["weights"], [])
+        self.assertFalse(result["adaptive_evidence_weights"]["actionable"])
+
 if __name__ == "__main__":
     unittest.main()
