@@ -107,7 +107,7 @@ class LiquidityStructureTests(unittest.TestCase):
         result = analyze_liquidity_structure({
             "M5": sample_candles(48),
             "M15": [Candle(c.time, c.open, c.high, c.low, c.close)
-                    for c in sample_candles(52)],
+                    for c in sample_candles(52, 15)],
         })
         self.assertEqual(result["status"], "READY")
         self.assertEqual(set(result["timeframes"]), {"M5", "M15"})
