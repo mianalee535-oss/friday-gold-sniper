@@ -24,6 +24,9 @@ def ranging_bars(n=80):
         price = 2000.0 + (0.4 if i % 2 else -0.4)
         stamp = (datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=i)).isoformat()
         rows.append(Candle(stamp, price, price + 0.1, price - 0.1, price))
+    for i in range(max(0, n - 10), n):
+        old = rows[i]
+        rows[i] = Candle(old.time, 2000.0, 2000.1, 1999.9, 2000.0)
     return rows
 
 
