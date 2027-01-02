@@ -158,11 +158,20 @@ def _zone_lifecycle(candles: list[Candle], zone: Zone) -> dict:
             invalidation_time = candle.time
             lifecycle.append({"event": "INVALIDATED", "time": candle.time})
             break
+    fill_status = ("INVALIDATED" if state == "INVALIDATED" else
+                   "UNTOUCHED" if touches == 0 else
+                   "FULLY_PENETRATED" if max_fill_ratio >= 1.0 else
+                   "PARTIALLY_FILLED")
+    bars_since_confirmation = sum(
+        1 for candle in candles if _time(candle.time) > _time(known)
+    )
     return {
         **asdict(zone),
         "invalidated": state == "INVALIDATED",
         "touches": touches,
         "state": state,
+        "fill_status": fill_status,
+        "bars_since_confirmation": bars_since_confirmation,
         "first_mitigation": first_mitigation,
         "last_mitigation": last_mitigation,
         "max_fill_ratio": round(max_fill_ratio, 4),
