@@ -289,3 +289,46 @@ test("rejects transition records with invalid direction, index or timestamps", (
     assert.equal(validateTransitionReplayPayload(value), false);
   }
 });
+
+
+function lifecycleFixture() {
+  return { status: "READY", research_only: true, actionable: false, lifecycle_count: 2,
+    as_of: "2027-01-01T00:30:00Z",
+    limitations: ["Repeated evidence is not statistical confirmation.", "Staleness is not invalidation."],
+    lifecycles: [
+      { level_price: 2000, level_kind: "BUY_SIDE", level_source: "EQH_CLUSTER",
+        level_provenance: "M15_SWING", first_seen: "2027-01-01T00:00:00Z",
+        last_seen: "2027-01-01T00:10:00Z", event_types: ["BUY_SIDE_SWEEP_REJECTION"],
+        observation_count: 2, directional_observations: ["DOWN", "DOWN"],
+        event_indices: [0, 1], state: "REPEATED_EVIDENCE", underlying_state: "REPEATED_EVIDENCE",
+        age_seconds: 1200, stale_after_seconds: 1800, outcome: "NOT_EVALUATED", probability: null },
+      { level_price: 1990, level_kind: "SELL_SIDE", level_source: "SWING_LOW",
+        level_provenance: "H1_SWING", first_seen: "2026-12-31T20:00:00Z",
+        last_seen: "2026-12-31T20:00:00Z", event_types: ["SELL_SIDE_SWEEP_REJECTION"],
+        observation_count: 1, directional_observations: ["UP"], event_indices: [2],
+        state: "STALE", underlying_state: "DEVELOPING", age_seconds: 16200,
+        stale_after_seconds: 1800, outcome: "NOT_EVALUATED", probability: null }
+    ] };
+}
+test("accepts valid lifecycle evidence with repeated and stale states", () => {
+  assert.equal(validateEventLifecyclePayload(lifecycleFixture()), true);
+  assert.equal(validateEventLifecyclePayload({ event_lifecycle: lifecycleFixture(),
+    status: "REPLAYED", research_only: true, trade_metrics_available: false }), true);
+});
+test("rejects actionable, inconsistent or unsafe lifecycle evidence", () => {
+  const base = lifecycleFixture();
+  assert.equal(validateEventLifecyclePayload({ ...base, actionable: true }), false);
+  const count = structuredClone(base); count.lifecycle_count = 3;
+  assert.equal(validateEventLifecyclePayload(count), false);
+  const outcome = structuredClone(base); outcome.lifecycles[0].outcome = "WIN";
+  assert.equal(validateEventLifecyclePayload(outcome), false);
+  const probability = structuredClone(base); probability.lifecycles[0].probability = 0.8;
+  assert.equal(validateEventLifecyclePayload(probability), false);
+  const stale = structuredClone(base); stale.lifecycles[1].state = "DEVELOPING";
+  assert.equal(validateEventLifecyclePayload(stale), false);
+  const conflict = structuredClone(base); conflict.lifecycles[0].directional_observations = ["UP", "DOWN"];
+  assert.equal(validateEventLifecyclePayload(conflict), false);
+  const unavailable = { status: "UNAVAILABLE", reason: "bad source", lifecycles: [],
+    research_only: true, actionable: false };
+  assert.equal(validateEventLifecyclePayload(unavailable), true);
+});
