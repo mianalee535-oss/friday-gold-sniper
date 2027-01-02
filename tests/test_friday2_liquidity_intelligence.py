@@ -146,6 +146,15 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertIn("PREVIOUS_UTC_DAY_HIGH", sources)
         self.assertIn("PREVIOUS_UTC_DAY_LOW", sources)
 
+    def test_one_atr_unready_timeframe_blocks_partial_top_level_ready(self):
+        result = analyze_liquidity_structure({
+            "M5": sample_candles(48),
+            "H1": sample_candles(12, 60),
+        })
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertFalse(result["actionable"])
+        self.assertIn("partial alignment is not asserted", result["reason"])
+
     def test_all_supported_timeframes_are_kept_separate(self):
         result = analyze_liquidity_structure({
             "M5": sample_candles(48),
