@@ -8,6 +8,7 @@ on:
       - "friday2_liquidity_cli.py"
       - "friday2_liquidity_intelligence.py"
       - "market-radar-dashboard/**"
+      - "tests/test_market_radar_dashboard.cjs"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -44,8 +45,10 @@ jobs:
           chrome-version: stable
           install-dependencies: true
 
-      - name: Validate dashboard JavaScript syntax
-        run: node --check market-radar-dashboard/app.js
+      - name: Validate dashboard JavaScript and research schema tests
+        run: |
+          node --check market-radar-dashboard/app.js
+          node --test tests/test_market_radar_dashboard.cjs
 
       - name: Download previously verified historical archive
         uses: actions/download-artifact@v8.0.2
