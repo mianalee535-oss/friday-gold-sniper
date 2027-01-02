@@ -65,8 +65,8 @@ test("accepts a valid research-only liquidity intelligence snapshot", () => {
         ] },
       structure: { events: [{ kind: "BULLISH_CHOCH", level: 2001,
         time: "2027-01-01T00:15:00+00:00" }] },
-      zones: [{ kind: "BULL_OB", low: 1998, high: 2000, state: "MITIGATED",
-        touches: 2, max_fill_ratio: 0.65,
+      zones: [{ kind: "BULL_OB", low: 1998, high: 2000, state: "MITIGATED", fill_status: "PARTIALLY_FILLED",
+        bars_since_confirmation: 12, touches: 2, max_fill_ratio: 0.65,
         first_mitigation: "2027-01-01T00:20:00+00:00",
         last_mitigation: "2027-01-01T00:25:00+00:00",
         invalidation_time: null,
@@ -130,8 +130,8 @@ test("rejects zone lifecycle diagnostics outside valid bounds", () => {
     timeframes: { M5: { status: "READY", last_closed_candle: "t",
       liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
       structure: { events: [] },
-      zones: [{ kind: "BULL_FVG", low: 10, high: 12, state: "MITIGATED",
-        touches: 1, max_fill_ratio: 0.5, first_mitigation: "t",
+      zones: [{ kind: "BULL_FVG", low: 10, high: 12, state: "MITIGATED", fill_status: "PARTIALLY_FILLED",
+        bars_since_confirmation: 4, touches: 1, max_fill_ratio: 0.5, first_mitigation: "t",
         last_mitigation: "t", invalidation_time: null,
         lifecycle: [{ event: "FIRST_TOUCH", time: "t" }] }],
       trap_hypotheses: [] } } };
@@ -142,4 +142,26 @@ test("rejects zone lifecycle diagnostics outside valid bounds", () => {
   const missingLifecycle = structuredClone(base);
   delete missingLifecycle.timeframes.M5.zones[0].lifecycle;
   assert.equal(validateLiquidityPayload(missingLifecycle), false);
+});
+
+test("rejects invalid zone freshness classifications and negative age", () => {
+  const base = { status: "READY", research_only: true, actionable: false,
+    multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
+      timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
+    timeframes: { M5: { status: "READY", last_closed_candle: "t",
+      liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
+      structure: { events: [] },
+      zones: [{ kind: "BULL_FVG", low: 10, high: 12, state: "MITIGATED",
+        fill_status: "PARTIALLY_FILLED", bars_since_confirmation: 2,
+        touches: 1, max_fill_ratio: 0.5, first_mitigation: "t",
+        last_mitigation: "t", invalidation_time: null,
+        lifecycle: [{ event: "FIRST_TOUCH", time: "t" }] }],
+      trap_hypotheses: [] } } };
+  assert.equal(validateLiquidityPayload(base), true);
+  const badStatus = structuredClone(base);
+  badStatus.timeframes.M5.zones[0].fill_status = "GREAT";
+  assert.equal(validateLiquidityPayload(badStatus), false);
+  const badAge = structuredClone(base);
+  badAge.timeframes.M5.zones[0].bars_since_confirmation = -1;
+  assert.equal(validateLiquidityPayload(badAge), false);
 });
