@@ -5,7 +5,7 @@ solely for descriptive excursion labels and never enter the decision snapshot.
 """
 from __future__ import annotations
 
-from friday2_liquidity_intelligence import _valid_candles, analyze_liquidity_structure
+from friday2_liquidity_intelligence import _valid_timeframe_candles, analyze_liquidity_structure
 
 
 def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 30,
@@ -28,7 +28,7 @@ def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 30,
             return {"status": "UNAVAILABLE", "research_only": True,
                     "reason": "Replay candle limit exceeded for " + str(timeframe),
                     "snapshots": []}
-        if not _valid_candles(candles):
+        if not _valid_timeframe_candles(candles, timeframe):
             return {"status": "UNAVAILABLE", "research_only": True,
                     "reason": "Invalid closed-candle archive for " + str(timeframe),
                     "snapshots": []}
