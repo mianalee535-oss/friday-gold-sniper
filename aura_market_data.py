@@ -29,6 +29,13 @@ class MarketDataReport:
     research_only: bool = True
 
 
+def _is_finite_number(value):
+    try:
+        return math.isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _parse_time(value):
     if not isinstance(value, str) or not value.strip():
         return None
@@ -116,7 +123,7 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
             issues.append(f"Candle {index}: OHLC values must be numeric.")
             continue
         o, h, l, c = values
-        if not all(math.isfinite(v) for v in values):
+        if not all(_is_finite_number(v) for v in values):
             issues.append(f"Candle {index}: OHLC values must be finite.")
             continue
         if l > min(o, c) or h < max(o, c) or l > h:
@@ -125,7 +132,7 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
         volume = candle.get("volume")
         if volume is not None and (isinstance(volume, bool)
                                    or not isinstance(volume, (int, float))
-                                   or not math.isfinite(volume)
+                                   or not _is_finite_number(volume)
                                    or volume < 0):
             issues.append(f"Candle {index}: volume must be finite and non-negative.")
             continue
