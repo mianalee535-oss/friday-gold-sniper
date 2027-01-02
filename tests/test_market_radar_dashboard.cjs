@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, validateFrameworkIntelligencePayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
+const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, validateFrameworkIntelligencePayload, validateFrameworkSourceAuditPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
 
 test("accepts a valid research-only Radar scan", () => {
   assert.equal(validateScanPayload({
@@ -408,4 +408,39 @@ test("rejects duplicate framework observation references and malformed limitatio
   const badNote = structuredClone(frameworkFixture());
   badNote.limitations = [null];
   assert.equal(validateFrameworkIntelligencePayload(badNote), false);
+});
+
+function sourceAuditFixture() {
+  return { status: "READY", research_only: true, actionable: false,
+    independent_source_groups: 1,
+    groups: [{ group_id: 1, source_families: ["chart", "ohlc"],
+      frameworks: ["AUCTION", "STRUCTURE"], shared_input_ids: ["gold-m5-1"] }],
+    frameworks: [
+      { framework: "AUCTION", source_families: ["chart"], independence_state: "SHARED_INPUTS" },
+      { framework: "STRUCTURE", source_families: ["ohlc"], independence_state: "SHARED_INPUTS" }
+    ], unknown_frameworks: [], shared_source_families: [],
+    overlap_pairs: [{ source_families: ["chart", "ohlc"], shared_input_ids: ["gold-m5-1"] }],
+    limitations: ["Attested source links do not prove statistical independence."]
+  };
+}
+test("accepts valid framework source dependence audit and replay envelope", () => {
+  const fixture = sourceAuditFixture();
+  assert.equal(validateFrameworkSourceAuditPayload(fixture), true);
+  assert.equal(validateFrameworkSourceAuditPayload({ framework_source_audit: fixture }), true);
+});
+test("rejects source audit with inconsistent groups, missing input IDs or invented independence", () => {
+  const badGroup = structuredClone(sourceAuditFixture());
+  badGroup.independent_source_groups = 2;
+  assert.equal(validateFrameworkSourceAuditPayload(badGroup), false);
+  const badOverlap = structuredClone(sourceAuditFixture());
+  badOverlap.overlap_pairs[0].shared_input_ids = [];
+  assert.equal(validateFrameworkSourceAuditPayload(badOverlap), false);
+  const badState = structuredClone(sourceAuditFixture());
+  badState.frameworks[0].independence_state = "INDEPENDENT";
+  assert.equal(validateFrameworkSourceAuditPayload(badState), false);
+});
+test("keeps unavailable source independence explicitly unknown", () => {
+  assert.equal(validateFrameworkSourceAuditPayload({ status: "UNAVAILABLE",
+    reason: "Registry missing.", independent_source_groups: null,
+    research_only: true, actionable: false }), true);
 });
