@@ -6,7 +6,7 @@ fetch feeds, poll markets, or emit actionable signals.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from collections.abc import Mapping
 from typing import Any, Iterable
 
@@ -47,9 +47,13 @@ def _valid_timestamp(value: Any) -> bool:
         return False
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return False
+        # Canonical UTC conversion can overflow for extreme offset/year pairs.
+        parsed.astimezone(timezone.utc)
+        return True
+    except (ValueError, OverflowError):
         return False
-    return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
 def scan_research_batch(cycles: Iterable[Mapping], *, ledger_path=None,
