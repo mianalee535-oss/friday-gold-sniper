@@ -65,7 +65,12 @@ test("accepts a valid research-only liquidity intelligence snapshot", () => {
         ] },
       structure: { events: [{ kind: "BULLISH_CHOCH", level: 2001,
         time: "2027-01-01T00:15:00+00:00" }] },
-      zones: [{ kind: "BULL_OB", low: 1998, high: 2000, state: "MITIGATED" }],
+      zones: [{ kind: "BULL_OB", low: 1998, high: 2000, state: "MITIGATED",
+        touches: 2, max_fill_ratio: 0.65,
+        first_mitigation: "2027-01-01T00:20:00+00:00",
+        last_mitigation: "2027-01-01T00:25:00+00:00",
+        invalidation_time: null,
+        lifecycle: [{ event: "FIRST_TOUCH", time: "2027-01-01T00:20:00+00:00" }] }],
       trap_hypotheses: [{ kind: "BEARISH_TRAP", level: 2000,
         time: "2027-01-01T00:15:00+00:00" }]
     } }
@@ -116,4 +121,25 @@ test("restricts read-only liquidity preview to safe local JSON filenames", () =>
   assert.equal(isSafeLiquidityPreviewFilename("../secrets.json"), false);
   assert.equal(isSafeLiquidityPreviewFilename("https://example.com/data.json"), false);
   assert.equal(isSafeLiquidityPreviewFilename("report.json?x=1"), false);
+});
+
+test("rejects zone lifecycle diagnostics outside valid bounds", () => {
+  const base = { status: "READY", research_only: true, actionable: false,
+    multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
+      timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
+    timeframes: { M5: { status: "READY", last_closed_candle: "t",
+      liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
+      structure: { events: [] },
+      zones: [{ kind: "BULL_FVG", low: 10, high: 12, state: "MITIGATED",
+        touches: 1, max_fill_ratio: 0.5, first_mitigation: "t",
+        last_mitigation: "t", invalidation_time: null,
+        lifecycle: [{ event: "FIRST_TOUCH", time: "t" }] }],
+      trap_hypotheses: [] } } };
+  assert.equal(validateLiquidityPayload(base), true);
+  const overfilled = structuredClone(base);
+  overfilled.timeframes.M5.zones[0].max_fill_ratio = 1.01;
+  assert.equal(validateLiquidityPayload(overfilled), false);
+  const missingLifecycle = structuredClone(base);
+  delete missingLifecycle.timeframes.M5.zones[0].lifecycle;
+  assert.equal(validateLiquidityPayload(missingLifecycle), false);
 });
