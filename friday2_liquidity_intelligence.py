@@ -17,10 +17,21 @@ from friday2_core import (
 
 
 def _time(value: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("timestamp must be a string")
     stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if stamp.tzinfo is None or stamp.utcoffset() is None:
         raise ValueError("timestamps must be timezone-aware")
     return stamp.astimezone(timezone.utc)
+
+
+def _finite_number(value: Any) -> bool:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 def _valid_candles(candles: Any) -> bool:
@@ -31,8 +42,7 @@ def _valid_candles(candles: Any) -> bool:
         if not isinstance(candle, Candle):
             return False
         values = (candle.open, candle.high, candle.low, candle.close)
-        if any(not isinstance(v, (int, float)) or isinstance(v, bool)
-               or not isfinite(v) or v <= 0 for v in values):
+        if any(not _finite_number(v) or v <= 0 for v in values):
             return False
         if candle.low > min(candle.open, candle.close) or candle.high < max(candle.open, candle.close):
             return False
