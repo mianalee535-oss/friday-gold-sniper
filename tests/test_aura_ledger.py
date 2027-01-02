@@ -4,7 +4,7 @@ from collections.abc import Mapping
 import unittest
 from unittest import mock
 
-from aura_ledger import build_ledger_entry, verify_ledger, GENESIS_HASH, canonical_event_id
+from aura_ledger import build_ledger_entry, verify_ledger, GENESIS_HASH, canonical_event_id, MAX_LEDGER_BYTES
 
 
 class AURALedgerTests(unittest.TestCase):
@@ -152,6 +152,11 @@ class AURALedgerTests(unittest.TestCase):
         entry = self.first()
         entry["snapshot"] = {"payload": "x" * (256 * 1024)}
         self.assertFalse(verify_ledger([entry])[0])
+    def test_total_ledger_byte_limit_is_enforced(self):
+        with mock.patch("aura_ledger.MAX_LEDGER_BYTES", 100):
+            valid, issues = verify_ledger([self.first()])
+        self.assertFalse(valid)
+        self.assertIn("byte safety limit", issues[0])
 
 if __name__ == "__main__":
     unittest.main()
