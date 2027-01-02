@@ -201,6 +201,13 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Setup Chrome for dashboard screenshot
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2.2.0
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
       - name: Capture Jarvis dashboard with historical liquidity snapshot
         continue-on-error: true
         run: |
@@ -287,13 +294,6 @@ jobs:
       - name: Run bounded Plan A/B/C OHLC exit samples
         run: |
           python friday2_plan_performance_cli.py replay_xauusd.json --year 2026 --days "$PLAN_SAMPLE_DAYS" --output plan-separated-replay.json
-
-      - name: Setup Chrome for dashboard screenshot
-        id: setup-chrome
-        uses: browser-actions/setup-chrome@v2.2.0
-        with:
-          chrome-version: stable
-          install-dependencies: true
 
       - name: Upload historical data and replay provenance
         if: always()
