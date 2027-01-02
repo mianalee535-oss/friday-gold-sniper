@@ -128,6 +128,7 @@ function validateLiquidityPayload(payload) {
           Number.isInteger(item.liquidity[name]) && item.liquidity[name] >= 0)
         || !isRecord(item.structure) || !Array.isArray(item.structure.events)
         || !Array.isArray(item.zones) || item.zones.length > 100
+        || !Array.isArray(item.zone_relationships) || item.zone_relationships.length > 5000
         || !Array.isArray(item.trap_hypotheses) || item.trap_hypotheses.length > 500) return false;
     const validLevels = item.liquidity.levels.every(level => isRecord(level)
       && ["BUY_SIDE", "SELL_SIDE"].includes(level.kind)
@@ -152,6 +153,17 @@ function validateLiquidityPayload(payload) {
       && zone.lifecycle.every(event => isRecord(event)
         && ["FIRST_TOUCH", "INVALIDATED"].includes(event.event)
         && typeof event.time === "string"));
+    const validRelationships = item.zone_relationships.every(link => isRecord(link)
+      && Number.isInteger(link.left_zone_index) && link.left_zone_index >= 0
+      && link.left_zone_index < item.zones.length
+      && Number.isInteger(link.right_zone_index) && link.right_zone_index > link.left_zone_index
+      && link.right_zone_index < item.zones.length
+      && ["BULLISH_CONFLUENCE", "BEARISH_CONFLUENCE", "DIRECTIONAL_CONFLICT"].includes(link.relationship)
+      && typeof link.overlap_low === "number" && Number.isFinite(link.overlap_low)
+      && typeof link.overlap_high === "number" && Number.isFinite(link.overlap_high)
+      && link.overlap_low < link.overlap_high
+      && typeof link.overlap_ratio === "number" && Number.isFinite(link.overlap_ratio)
+      && link.overlap_ratio > 0 && link.overlap_ratio <= 1);
     const validStructure = item.structure.events.every(event => isRecord(event)
       && typeof event.kind === "string" && typeof event.time === "string"
       && typeof event.level === "number" && Number.isFinite(event.level));
@@ -165,7 +177,7 @@ function validateLiquidityPayload(payload) {
     };
     const countsMatch = Object.keys(actualCounts).every(name =>
       actualCounts[name] === item.liquidity[name]);
-    return validLevels && validZones && validStructure && validTraps && countsMatch;
+    return validLevels && validZones && validRelationships && validStructure && validTraps && countsMatch;
   });
 }
 
@@ -217,6 +229,15 @@ function renderLiquidity(payload, root) {
       row.append(element("span", "", zone.low.toFixed(2) + "–" + zone.high.toFixed(2)
         + " · " + zone.fill_status + " · " + (zone.max_fill_ratio * 100).toFixed(0)
         + "% fill · " + zone.touches + " touches · " + zone.bars_since_confirmation + " bars old"));
+      events.append(row);
+    });
+    item.zone_relationships.slice(0, 12).forEach(link => {
+      const left = item.zones[link.left_zone_index];
+      const right = item.zones[link.right_zone_index];
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", link.relationship));
+      row.append(element("span", "", left.kind + " + " + right.kind + " · "
+        + link.overlap_low.toFixed(2) + "–" + link.overlap_high.toFixed(2)));
       events.append(row);
     });
     if (!events.childNodes.length) events.append(element("p", "empty-hint", "No additional confirmed events in this snapshot."));
