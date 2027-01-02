@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from aura_scanner import scan_research_batch
-from aura_ledger_store import load_ledger_file
+from aura_ledger_store import load_ledger_file, append_ledger_file, LedgerStoreReport
 
 
 def cycle(stamp="2027-01-04T10:02:00Z", instrument="XAUUSD"):
@@ -104,6 +104,40 @@ class AURAScannerTests(unittest.TestCase):
         result = scan_research_batch([item])
         self.assertEqual(result.items[0].state, "UNAVAILABLE")
         self.assertEqual(result.processed, 0)
+
+    def test_partial_batch_write_can_resume_without_duplicate_records(self):
+        first_cycle = cycle("2027-01-04T10:02:00Z")
+        second_cycle = cycle("2027-01-04T10:17:00Z")
+        original_append = append_ledger_file
+        calls = {"count": 0}
+
+        def fail_second_append(*args, **kwargs):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return original_append(*args, **kwargs)
+            return LedgerStoreReport(
+                "UNAVAILABLE", (), ("Simulated write interruption.",), durable=False)
+
+        with patch("aura_research_recorder.append_ledger_file",
+                   side_effect=fail_second_append):
+            interrupted = scan_research_batch(
+                [first_cycle, second_cycle], ledger_path=self.path)
+        self.assertEqual(interrupted.state, "PARTIAL")
+        self.assertEqual(interrupted.processed, 2)
+        self.assertEqual(interrupted.ledger_state, "UNAVAILABLE")
+        self.assertEqual(len(load_ledger_file(self.path).entries), 1)
+
+        resumed = scan_research_batch(
+            [first_cycle, second_cycle], ledger_path=self.path)
+        self.assertEqual(resumed.state, "PARTIAL")
+        self.assertEqual(resumed.processed, 1)
+        self.assertEqual(resumed.rejected, 1)
+        self.assertEqual(resumed.ledger_state, "VERIFIED")
+        entries = load_ledger_file(self.path).entries
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(
+            [entry["occurred_at"] for entry in entries],
+            ["2027-01-04T10:02:00Z", "2027-01-04T10:17:00Z"])
 
     def test_batch_reports_degraded_ledger_durability(self):
         report = SimpleNamespace(
