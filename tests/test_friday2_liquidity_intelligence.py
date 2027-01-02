@@ -119,6 +119,20 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(analyze_liquidity_structure({"M5": rows})["status"],
                          "UNAVAILABLE")
 
+    def test_huge_integer_prices_fail_closed_without_overflow(self):
+        rows = sample_candles()
+        rows[9] = Candle(rows[9].time, 10 ** 1000, rows[9].high,
+                         rows[9].low, rows[9].close)
+        self.assertEqual(analyze_liquidity_structure({"M5": rows})["status"],
+                         "UNAVAILABLE")
+
+    def test_non_string_timestamp_fails_closed(self):
+        rows = sample_candles()
+        rows[9] = Candle(123, rows[9].open, rows[9].high,
+                         rows[9].low, rows[9].close)
+        self.assertEqual(analyze_liquidity_structure({"M5": rows})["status"],
+                         "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
