@@ -40,3 +40,4 @@
 .transition-stage.is-observed span { color: var(--text, #e6edf5); }
 
 .lifecycle-import-panel{grid-column:1/-1}.lifecycle-import-panel .import-results{max-height:none;overflow:visible}
+\n.framework-import-panel{grid-column:1/-1}.framework-import-panel .import-results{max-height:none;overflow:visible}\n
