@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateScanPayload, validateAuditPayload, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
+const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
 
 test("accepts a valid research-only Radar scan", () => {
   assert.equal(validateScanPayload({
@@ -45,4 +45,35 @@ test("rejects invalid outcome labels, negative counts and actionable reports", (
 
 test("keeps the local import size bounded", () => {
   assert.equal(MAX_IMPORT_BYTES, 10 * 1024 * 1024);
+});
+
+test("accepts a valid research-only liquidity intelligence snapshot", () => {
+  assert.equal(validateLiquidityPayload({
+    status: "READY", research_only: true, actionable: false,
+    timeframes: { M5: {
+      status: "READY", last_closed_candle: "2027-01-01T00:00:00+00:00",
+      liquidity: { active_count: 1, swept_count: 1, accepted_break_count: 0,
+        levels: [{ kind: "BUY_SIDE", price: 2000, source: "EQH_CLUSTER",
+          state: "SWEPT_RECLAIMED", formed_at: "2027-01-01T00:00:00+00:00",
+          confirmed_at: "2027-01-01T00:10:00+00:00" }] },
+      structure: { events: [{ kind: "BULLISH_CHOCH", level: 2001,
+        time: "2027-01-01T00:15:00+00:00" }] },
+      zones: [{ kind: "BULL_OB", low: 1998, high: 2000, state: "MITIGATED" }],
+      trap_hypotheses: [{ kind: "BEARISH_TRAP", level: 2000,
+        time: "2027-01-01T00:15:00+00:00" }]
+    } }
+  }), true);
+});
+
+test("rejects actionable or malformed liquidity intelligence snapshots", () => {
+  const base = { status: "READY", research_only: true, actionable: false,
+    timeframes: { M5: { status: "READY", last_closed_candle: "t",
+      liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
+      structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
+  assert.equal(validateLiquidityPayload({ ...base, actionable: true }), false);
+  assert.equal(validateLiquidityPayload({ ...base, timeframes: { M1: base.timeframes.M5 } }), false);
+  assert.equal(validateLiquidityPayload({ ...base, timeframes: { M5: { ...base.timeframes.M5,
+    liquidity: { levels: [{ kind: "BUY_SIDE", price: NaN }] } } } }), false);
+  assert.equal(validateLiquidityPayload({ ...base, timeframes: { M5: { ...base.timeframes.M5,
+    zones: [{ kind: "BULL_OB", low: 2010, high: 2000, state: "ACTIVE" }] } } }), false);
 });
