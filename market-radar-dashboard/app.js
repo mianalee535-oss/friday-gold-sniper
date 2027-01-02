@@ -104,9 +104,89 @@ async function importJsonFile(file, statusNode, validate, render, resultNode, la
   }
 }
 
+function validateLiquidityPayload(payload) {
+  if (!isRecord(payload) || payload.status !== "READY"
+      || payload.research_only !== true || payload.actionable !== false
+      || !isRecord(payload.timeframes)) return false;
+  const keys = Object.keys(payload.timeframes);
+  if (!keys.length || keys.length > 4 || keys.some(key => !["M5", "M15", "H1", "H4"].includes(key))) return false;
+  return keys.every(key => {
+    const item = payload.timeframes[key];
+    if (!isRecord(item) || item.status !== "READY"
+        || typeof item.last_closed_candle !== "string"
+        || !isRecord(item.liquidity) || !Array.isArray(item.liquidity.levels)
+        || item.liquidity.levels.length > 500
+        || !isRecord(item.structure) || !Array.isArray(item.structure.events)
+        || !Array.isArray(item.zones) || item.zones.length > 100
+        || !Array.isArray(item.trap_hypotheses) || item.trap_hypotheses.length > 500) return false;
+    const validLevels = item.liquidity.levels.every(level => isRecord(level)
+      && ["BUY_SIDE", "SELL_SIDE"].includes(level.kind)
+      && typeof level.price === "number" && Number.isFinite(level.price) && level.price > 0
+      && typeof level.source === "string" && typeof level.state === "string"
+      && ["ACTIVE", "SWEPT_RECLAIMED", "BROKEN_ACCEPTED"].includes(level.state)
+      && typeof level.formed_at === "string" && typeof level.confirmed_at === "string");
+    const validZones = item.zones.every(zone => isRecord(zone)
+      && typeof zone.kind === "string" && typeof zone.low === "number"
+      && Number.isFinite(zone.low) && typeof zone.high === "number"
+      && Number.isFinite(zone.high) && zone.low <= zone.high
+      && ["ACTIVE", "MITIGATED", "INVALIDATED"].includes(zone.state));
+    const validStructure = item.structure.events.every(event => isRecord(event)
+      && typeof event.kind === "string" && typeof event.time === "string"
+      && typeof event.level === "number" && Number.isFinite(event.level));
+    const validTraps = item.trap_hypotheses.every(event => isRecord(event)
+      && typeof event.kind === "string" && typeof event.time === "string"
+      && typeof event.level === "number" && Number.isFinite(event.level));
+    return validLevels && validZones && validStructure && validTraps;
+  });
+}
+
+function renderLiquidity(payload, root) {
+  root.replaceChildren();
+  Object.keys(payload.timeframes).sort().forEach(timeframe => {
+    const item = payload.timeframes[timeframe];
+    const card = element("article", "liquidity-timeframe");
+    const head = element("div", "liquidity-timeframe-head");
+    head.append(element("strong", "", timeframe));
+    head.append(element("span", "result-meta", item.last_closed_candle));
+    card.append(head);
+    const metrics = element("div", "liquidity-metrics");
+    [
+      ["Active levels", item.liquidity.active_count],
+      ["Swept", item.liquidity.swept_count],
+      ["Accepted breaks", item.liquidity.accepted_break_count],
+      ["Zones", item.zones.length],
+      ["Structure shifts", item.structure.events.length],
+      ["Trap hypotheses", item.trap_hypotheses.length]
+    ].forEach(([label, value]) => {
+      const tile = element("div", "liquidity-metric");
+      tile.append(element("span", "", label), element("b", "", value));
+      metrics.append(tile);
+    });
+    card.append(metrics);
+    const events = element("div", "liquidity-events");
+    item.liquidity.levels.slice(-8).reverse().forEach(level => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", level.source + " · " + level.kind));
+      row.append(element("span", "", level.price.toFixed(2) + " · " + level.state));
+      events.append(row);
+    });
+    item.structure.events.forEach(event => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", event.kind));
+      row.append(element("span", "", event.level.toFixed(2) + " · " + event.time));
+      events.append(row);
+    });
+    if (!events.childNodes.length) events.append(element("p", "empty-hint", "No additional confirmed events in this snapshot."));
+    card.append(events);
+    card.append(element("p", "liquidity-footnote", "OHLC-derived research hypotheses · not actionable"));
+    root.append(card);
+  });
+}
+
 if (typeof document !== "undefined") {
   const scanInput = document.getElementById("scan-file");
   const auditInput = document.getElementById("audit-file");
+  const liquidityInput = document.getElementById("liquidity-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -117,8 +197,14 @@ if (typeof document !== "undefined") {
       document.getElementById("audit-status"), validateAuditPayload,
       renderAudit, document.getElementById("audit-summary"), "audit"));
   }
+  if (liquidityInput) {
+    liquidityInput.addEventListener("change", () => importJsonFile(
+      liquidityInput.files && liquidityInput.files[0],
+      document.getElementById("liquidity-status"), validateLiquidityPayload,
+      renderLiquidity, document.getElementById("liquidity-summary"), "liquidity"));
+  }
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, MAX_IMPORT_BYTES };
 }
