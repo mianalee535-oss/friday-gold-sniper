@@ -17,6 +17,7 @@ from friday2_framework_intelligence import aggregate_framework_evidence
 from friday2_framework_adapters import adapt_framework_reports
 from friday2_source_independence import audit_framework_source_independence
 from friday2_regime_conditioned_framework_validation import validate_frameworks_by_regime
+from friday2_adaptive_evidence_weighting import derive_adaptive_evidence_weights
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
@@ -24,7 +25,8 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                         framework_observations=None, framework_reports=None,
                         framework_metadata=None, framework_bars=None,
                         framework_source_registry=None, framework_snapshots=None,
-                        framework_timeframe=None):
+                        framework_timeframe=None, adaptive_evidence_history=None,
+                        adaptive_evidence_regime=None, adaptive_evidence_as_of=None):
     """Replay every eligible candle prefix and label event excursions.
 
     levels must contain provenance and formed_at. Each event is generated
@@ -286,6 +288,23 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
             regime_conditioned_validation = validate_frameworks_by_regime(
                 candles, framework_snapshots, framework_timeframe, horizon=horizon,
                 max_gap_seconds=max_gap_seconds)
+    adaptive_evidence_weights = None
+    if (adaptive_evidence_history is not None or adaptive_evidence_regime is not None
+            or adaptive_evidence_as_of is not None):
+        if (adaptive_evidence_history is None or adaptive_evidence_regime is None
+                or adaptive_evidence_as_of is None or framework_source_audit is None):
+            adaptive_evidence_weights = {
+                "status": "UNAVAILABLE",
+                "reason": "Historical evidence, regime, as_of and a verified source audit are all required.",
+                "regime": adaptive_evidence_regime if isinstance(adaptive_evidence_regime, str) else "UNRESOLVED",
+                "weights": [], "sample_count": 0, "research_only": True,
+                "actionable": False, "probabilities_available": False,
+            }
+        else:
+            adaptive_evidence_weights = derive_adaptive_evidence_weights(
+                adaptive_evidence_history, framework_source_audit,
+                adaptive_evidence_as_of, adaptive_evidence_regime)
+
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
@@ -302,6 +321,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         "framework_adapter": framework_adapter,
         "framework_source_audit": framework_source_audit,
         "regime_conditioned_framework_validation": regime_conditioned_validation,
+        "adaptive_evidence_weights": adaptive_evidence_weights,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
