@@ -12,12 +12,11 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from threading import RLock
 
 
 MAX_LEDGER_BYTES = 10 * 1024 * 1024
 MAX_LEDGER_RECORDS = 100_000
-from threading import RLock
-
 from aura_ledger import build_ledger_entry, verify_ledger
 
 
@@ -57,9 +56,9 @@ def load_ledger_file(path: str | os.PathLike) -> LedgerStoreReport:
                                      (f"Blank ledger line at {line_number}.",))
         try:
             item = json.loads(line)
-        except (json.JSONDecodeError, TypeError, ValueError):
+        except (json.JSONDecodeError, TypeError, ValueError, RecursionError):
             return LedgerStoreReport("UNAVAILABLE", tuple(entries),
-                                     (f"Malformed JSON at line {line_number}.",))
+                                     (f"Malformed or excessively nested JSON at line {line_number}.",))
         if not isinstance(item, dict):
             return LedgerStoreReport("UNAVAILABLE", tuple(entries),
                                      (f"Ledger line {line_number} is not an object.",))
