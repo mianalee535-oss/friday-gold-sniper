@@ -285,23 +285,61 @@ function validateTransitionReplayPayload(payload) {
   const allowed = new Set(["SWEEP_ONLY", "DISPLACEMENT_ONLY",
     "STRUCTURE_SHIFT_CONFIRMED", "RETEST_PENDING",
     "RETEST_REJECTION_CONFIRMED", "RETEST_FAILED"]);
+  const time = value => typeof value === "string" && value.length > 0
+    && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
   const counts = {};
   for (const sequence of payload.transition_sequences.sequences) {
     if (!isRecord(sequence) || !allowed.has(sequence.status)
         || !["BULLISH", "BEARISH"].includes(sequence.direction)
         || !Number.isInteger(sequence.level_index) || sequence.level_index < 0
         || typeof sequence.level_price !== "number" || !Number.isFinite(sequence.level_price)
-        || typeof sequence.sweep_at !== "string" || !sequence.sweep_at) return false;
+        || time(sequence.sweep_at) === null) return false;
+    const sweep = time(sequence.sweep_at);
+    let confirmed = null;
     if (sequence.structure_reference !== undefined) {
       const ref = sequence.structure_reference;
+      const pivot = isRecord(ref) ? time(ref.pivot_time) : null;
+      confirmed = isRecord(ref) ? time(ref.confirmed_at) : null;
       if (!isRecord(ref) || typeof ref.price !== "number" || !Number.isFinite(ref.price)
-          || typeof ref.pivot_time !== "string" || typeof ref.confirmed_at !== "string") return false;
+          || pivot === null || confirmed === null || pivot > confirmed || confirmed >= sweep) return false;
     }
+    let displacement = null;
+    if (sequence.displacement_at !== undefined) {
+      displacement = time(sequence.displacement_at);
+      if (displacement === null || displacement <= sweep || confirmed === null) return false;
+    }
+    let shift = null;
     if (sequence.structure_shift !== undefined) {
-      const shift = sequence.structure_shift;
-      if (!isRecord(shift) || typeof shift.level !== "number" || !Number.isFinite(shift.level)
-          || typeof shift.time !== "string" || shift.close_confirmed !== true) return false;
+      const item = sequence.structure_shift;
+      shift = isRecord(item) ? time(item.time) : null;
+      if (!isRecord(item) || typeof item.level !== "number" || !Number.isFinite(item.level)
+          || shift === null || item.close_confirmed !== true || displacement === null
+          || shift < displacement) return false;
     }
+    let retest = null;
+    if (sequence.retest_at !== undefined) {
+      retest = time(sequence.retest_at);
+      if (retest === null || shift === null || retest <= shift) return false;
+    }
+    const rejection = sequence.rejection_at === undefined ? null : time(sequence.rejection_at);
+    const failure = sequence.failure_at === undefined ? null : time(sequence.failure_at);
+    if ((sequence.rejection_at !== undefined && rejection === null)
+        || (sequence.failure_at !== undefined && failure === null)
+        || (rejection !== null && failure !== null)
+        || (rejection !== null && (retest === null || rejection <= retest))
+        || (failure !== null && (retest === null || failure <= retest))) return false;
+    if (sequence.status === "SWEEP_ONLY"
+        && (shift !== null || retest !== null || rejection !== null || failure !== null)) return false;
+    if (sequence.status === "DISPLACEMENT_ONLY"
+        && (displacement === null || shift !== null || retest !== null)) return false;
+    if (sequence.status === "STRUCTURE_SHIFT_CONFIRMED"
+        && (shift === null || retest !== null)) return false;
+    if (sequence.status === "RETEST_PENDING"
+        && (retest === null || rejection !== null || failure !== null)) return false;
+    if (sequence.status === "RETEST_REJECTION_CONFIRMED"
+        && (retest === null || rejection === null || failure !== null)) return false;
+    if (sequence.status === "RETEST_FAILED"
+        && (retest === null || failure === null || rejection !== null)) return false;
     counts[sequence.status] = (counts[sequence.status] || 0) + 1;
   }
   const keys = Object.keys(payload.transition_summary);
