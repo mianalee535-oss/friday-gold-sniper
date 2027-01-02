@@ -112,6 +112,18 @@ class AURAPipelineTests(unittest.TestCase):
         self.assertTrue(result.ledger_issues)
 
 
+    def test_invalid_cycle_timestamp_is_unavailable_without_ledger(self):
+        market, session, news = reports()
+        result = evaluate_research_cycle(
+            findings=[finding("structure", "origin-a")],
+            market_data_report=market, session_report=session, news_report=news,
+            instrument="XAUUSD", occurred_at="not-a-timestamp",
+            detector_versions={"structure": "0.1"},
+            market_snapshot={"timeframe": "M15"})
+        self.assertEqual(result.verdict.state, "UNAVAILABLE")
+        self.assertEqual(result.ledger_state, "NOT_ATTEMPTED")
+        self.assertFalse(result.actionable)
+
     def test_bad_snapshot_causes_ledger_failure_but_preserves_verdict(self):
         market, session, news = reports()
         result = evaluate_research_cycle(
