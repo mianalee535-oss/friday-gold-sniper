@@ -108,8 +108,14 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
         if not isinstance(candle, Mapping):
             issues.append(f"Candle {index}: record is not a mapping.")
             continue
-        opened = _parse_time(candle.get("open_time"))
-        closed = _parse_time(candle.get("close_time"))
+        try:
+            opened = _parse_time(candle.get("open_time"))
+            closed = _parse_time(candle.get("close_time"))
+            values = [candle.get(k) for k in ("open", "high", "low", "close")]
+            volume = candle.get("volume")
+        except Exception:
+            issues.append(f"Candle {index}: record fields are not readable.")
+            continue
         if opened is None or closed is None:
             issues.append(f"Candle {index}: invalid or timezone-naive timestamp.")
             continue
@@ -127,7 +133,6 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
             issues.append(f"Candle {index}: duplicate open_time.")
             continue
         seen.add(key)
-        values = [candle.get(k) for k in ("open", "high", "low", "close")]
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in values):
             issues.append(f"Candle {index}: OHLC values must be numeric.")
             continue
@@ -138,7 +143,6 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
         if l > min(o, c) or h < max(o, c) or l > h:
             issues.append(f"Candle {index}: OHLC relationships are inconsistent.")
             continue
-        volume = candle.get("volume")
         if volume is not None and (isinstance(volume, bool)
                                    or not isinstance(volume, (int, float))
                                    or not _is_finite_number(volume)
