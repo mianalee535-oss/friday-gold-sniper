@@ -66,6 +66,16 @@ class AURAMarketDataTests(unittest.TestCase):
         result = validate([candle(close=float("nan"))])
         self.assertEqual(result.state, "UNAVAILABLE")
 
+    def test_extremely_large_integer_ohlc_fails_closed_without_crashing(self):
+        result = validate([candle(close=10 ** 1000)])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("finite" in issue for issue in result.issues))
+
+    def test_extremely_large_integer_volume_fails_closed_without_crashing(self):
+        result = validate([candle(volume=10 ** 1000)])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("volume" in issue for issue in result.issues))
+
     def test_wrong_interval_duration_rejected(self):
         result = validate([candle(close_time="2027-01-01T08:05:00+04:00")])
         self.assertEqual(result.state, "UNAVAILABLE")
