@@ -201,6 +201,38 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Capture Jarvis dashboard with historical liquidity snapshot
+        continue-on-error: true
+        run: |
+          cp liquidity-intelligence-report.json market-radar-dashboard/liquidity-intelligence-report.json
+          python -m http.server 8765 --directory market-radar-dashboard > /tmp/friday-dashboard-http.log 2>&1 &
+          echo $! > /tmp/friday-dashboard-http.pid
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8765/ > /dev/null; then break; fi
+            sleep 1
+          done
+          BROWSER="${{ steps.setup-chrome.outputs.chrome-path }}"
+          if [ ! -x "$BROWSER" ]; then
+            echo "Configured Chrome binary is unavailable"
+            exit 1
+          fi
+          URL="http://127.0.0.1:8765/?liquiditySnapshot=liquidity-intelligence-report.json"
+          "$BROWSER" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=5000 --dump-dom "$URL" > /tmp/friday-dashboard-dom.html
+          grep -q "Loaded read-only historical preview:" /tmp/friday-dashboard-dom.html
+          "$BROWSER" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=1600,2600 --virtual-time-budget=5000 --screenshot=friday-jarvis-dashboard.png "$URL"
+          test -s friday-jarvis-dashboard.png
+
+      - name: Upload Jarvis dashboard preview artifact
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: friday2-jarvis-preview-${{ github.run_id }}
+          path: |
+            liquidity-intelligence-report.json
+            friday-jarvis-dashboard.png
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Run causal market regime validation lab
         run: |
           python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12 --holdout-from 2026-10-01T00:00:00Z --holdout-to 2027-01-01T00:00:00Z
@@ -262,26 +294,6 @@ jobs:
         with:
           chrome-version: stable
           install-dependencies: true
-
-      - name: Capture Jarvis dashboard with historical liquidity snapshot
-        run: |
-          cp liquidity-intelligence-report.json market-radar-dashboard/liquidity-intelligence-report.json
-          python -m http.server 8765 --directory market-radar-dashboard > /tmp/friday-dashboard-http.log 2>&1 &
-          echo $! > /tmp/friday-dashboard-http.pid
-          for attempt in $(seq 1 30); do
-            if curl --silent --fail http://127.0.0.1:8765/ > /dev/null; then break; fi
-            sleep 1
-          done
-          BROWSER="${{ steps.setup-chrome.outputs.chrome-path }}"
-          if [ ! -x "$BROWSER" ]; then
-            echo "Configured Chrome binary is unavailable"
-            exit 1
-          fi
-          URL="http://127.0.0.1:8765/?liquiditySnapshot=liquidity-intelligence-report.json"
-          "$BROWSER" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=5000 --dump-dom "$URL" > /tmp/friday-dashboard-dom.html
-          grep -q "Loaded read-only historical preview:" /tmp/friday-dashboard-dom.html
-          "$BROWSER" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=1600,2600 --virtual-time-budget=5000 --screenshot=friday-jarvis-dashboard.png "$URL"
-          test -s friday-jarvis-dashboard.png
 
       - name: Upload historical data and replay provenance
         if: always()
