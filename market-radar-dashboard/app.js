@@ -126,6 +126,8 @@ function validateLiquidityPayload(payload) {
         || item.liquidity.levels.length > 500
         || !["active_count", "swept_count", "accepted_break_count"].every(name =>
           Number.isInteger(item.liquidity[name]) && item.liquidity[name] >= 0)
+        || (item.liquidity.failed_break_count !== undefined
+          && (!Number.isInteger(item.liquidity.failed_break_count) || item.liquidity.failed_break_count < 0))
         || !isRecord(item.structure) || !Array.isArray(item.structure.events)
         || !Array.isArray(item.zones) || item.zones.length > 100
         || !Array.isArray(item.zone_relationships) || item.zone_relationships.length > 5000
@@ -134,7 +136,7 @@ function validateLiquidityPayload(payload) {
       && ["BUY_SIDE", "SELL_SIDE"].includes(level.kind)
       && typeof level.price === "number" && Number.isFinite(level.price) && level.price > 0
       && typeof level.source === "string" && typeof level.state === "string"
-      && ["ACTIVE", "SWEPT_RECLAIMED", "BROKEN_ACCEPTED"].includes(level.state)
+      && ["ACTIVE", "SWEPT_RECLAIMED", "BROKEN_ACCEPTED", "BREAK_RECLAIMED"].includes(level.state)
       && typeof level.formed_at === "string" && typeof level.confirmed_at === "string");
     const validZones = item.zones.every(zone => isRecord(zone)
       && typeof zone.kind === "string" && typeof zone.low === "number"
@@ -175,6 +177,9 @@ function validateLiquidityPayload(payload) {
       swept_count: item.liquidity.levels.filter(level => level.state === "SWEPT_RECLAIMED").length,
       accepted_break_count: item.liquidity.levels.filter(level => level.state === "BROKEN_ACCEPTED").length
     };
+    if (item.liquidity.failed_break_count !== undefined) {
+      actualCounts.failed_break_count = item.liquidity.levels.filter(level => level.state === "BREAK_RECLAIMED").length;
+    }
     const countsMatch = Object.keys(actualCounts).every(name =>
       actualCounts[name] === item.liquidity[name]);
     return validLevels && validZones && validRelationships && validStructure && validTraps && countsMatch;
@@ -201,6 +206,7 @@ function renderLiquidity(payload, root) {
       ["Active levels", item.liquidity.active_count],
       ["Swept", item.liquidity.swept_count],
       ["Accepted breaks", item.liquidity.accepted_break_count],
+      ...(item.liquidity.failed_break_count === undefined ? [] : [["Failed breaks", item.liquidity.failed_break_count]]),
       ["Zones", item.zones.length],
       ["Structure shifts", item.structure.events.length],
       ["Trap hypotheses", item.trap_hypotheses.length]
@@ -217,6 +223,18 @@ function renderLiquidity(payload, root) {
       row.append(element("span", "", level.price.toFixed(2) + " · " + level.state));
       events.append(row);
     });
+    const protectedSwings = item.structure.protected_swings;
+    if (isRecord(protectedSwings)) {
+      ["protected_high", "protected_low"].forEach(key => {
+        const level = protectedSwings[key];
+        if (isRecord(level) && typeof level.price === "number" && Number.isFinite(level.price)) {
+          const row = element("div", "liquidity-row");
+          row.append(element("strong", "", key.replaceAll("_", " ").toUpperCase()));
+          row.append(element("span", "", level.price.toFixed(2) + " · confirmed " + level.confirmed_at));
+          events.append(row);
+        }
+      });
+    }
     item.structure.events.forEach(event => {
       const row = element("div", "liquidity-row");
       row.append(element("strong", "", event.kind));
@@ -238,6 +256,12 @@ function renderLiquidity(payload, root) {
       row.append(element("strong", "", link.relationship));
       row.append(element("span", "", left.kind + " + " + right.kind + " · "
         + link.overlap_low.toFixed(2) + "–" + link.overlap_high.toFixed(2)));
+      events.append(row);
+    });
+    item.trap_hypotheses.forEach(event => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", event.kind));
+      row.append(element("span", "", event.level.toFixed(2) + " · " + event.time));
       events.append(row);
     });
     if (!events.childNodes.length) events.append(element("p", "empty-hint", "No additional confirmed events in this snapshot."));
