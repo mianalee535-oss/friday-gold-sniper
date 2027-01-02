@@ -103,7 +103,7 @@ jobs:
           URL="http://127.0.0.1:8765/?liquiditySnapshot=liquidity-intelligence-report.json"
           "$CHROME_PATH" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=5000 --dump-dom "$URL" > /tmp/friday-dashboard-dom.html
           grep -q "Loaded read-only historical preview:" /tmp/friday-dashboard-dom.html
-          "$CHROME_PATH" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=1600,2600 --virtual-time-budget=5000 --screenshot=friday-jarvis-dashboard.png "$URL"
+          "$CHROME_PATH" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=1600,4000 --virtual-time-budget=5000 --screenshot=friday-jarvis-dashboard.png "$URL"
           test -s friday-jarvis-dashboard.png
 
       - name: Upload screenshot and research snapshot
