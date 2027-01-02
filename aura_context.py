@@ -36,6 +36,13 @@ class MultiTimeframeContext:
     research_only: bool = True
 
 
+def _finite_number(value) -> bool:
+    try:
+        return isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _valid_bars(bars: Sequence[Mapping]) -> bool:
     if not isinstance(bars, (list, tuple)) or len(bars) < 30:
         return False
@@ -45,7 +52,7 @@ def _valid_bars(bars: Sequence[Mapping]) -> bool:
             return False
         values = [bar.get(k) for k in ("open", "high", "low", "close")]
         if any(isinstance(v, bool) or not isinstance(v, (int, float))
-               or not isfinite(v) for v in values):
+               or not _finite_number(v) for v in values):
             return False
         o, h, l, c = values
         if l > min(o, c) or h < max(o, c) or l > h:
