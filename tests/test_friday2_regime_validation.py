@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
+from friday2_regime import classify_market_regime
 from friday2_regime_validation import validate_market_regime
 
 
@@ -100,6 +101,15 @@ class RegimeValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_market_regime(
                 bars(), "M5", start_after="2027-01-01T00:00:00")
+
+    def test_walk_forward_classifier_uses_only_last_60_prefix_bars(self):
+        rows = bars(100)
+        result = validate_market_regime(rows, "M5", horizon=5, warmup=60, step=30)
+        expected = classify_market_regime(rows[30:90], "M5")
+        sample = next(item for item in result["samples"]
+                      if item["decision_time"] == rows[89].time)
+        self.assertEqual(sample["predicted_regime"], expected.regime)
+        self.assertEqual(sample["predicted_direction"], expected.direction)
 
 
 if __name__ == "__main__":
