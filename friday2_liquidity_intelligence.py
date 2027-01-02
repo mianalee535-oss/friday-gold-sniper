@@ -95,21 +95,32 @@ def _level_lifecycle(candles: list[Candle], level: dict, tolerance: float) -> di
         overlaps = candle.low <= price + tolerance and candle.high >= price - tolerance
         if overlaps:
             tests += 1
+        if state == "BROKEN_ACCEPTED":
+            # A later close back through the level classifies a failed break.
+            # The original break timestamp is retained for an auditable chain.
+            reclaimed = ((kind == "BUY_SIDE" and candle.close < price - tolerance)
+                         or (kind != "BUY_SIDE" and candle.close > price + tolerance))
+            if reclaimed:
+                state = "BREAK_RECLAIMED"
+                break_event["reclaimed_at"] = candle.time
+                break_event["outcome"] = "FAILED_BREAK_RECLAIMED"
+                break
+            continue
         if kind == "BUY_SIDE":
             if candle.high > price + tolerance and candle.close < price:
                 state, sweep = "SWEPT_RECLAIMED", {
                     "time": candle.time, "extreme": round(candle.high, 2)}
             elif candle.close > price + tolerance:
-                state, break_event = "BROKEN_ACCEPTED", {"time": candle.time}
+                state, break_event = "BROKEN_ACCEPTED", {
+                    "time": candle.time, "outcome": "AWAITING_FOLLOW_THROUGH"}
         else:
             if candle.low < price - tolerance and candle.close > price:
                 state, sweep = "SWEPT_RECLAIMED", {
                     "time": candle.time, "extreme": round(candle.low, 2)}
             elif candle.close < price - tolerance:
-                state, break_event = "BROKEN_ACCEPTED", {"time": candle.time}
-        if state != "ACTIVE":
-            # Keep the first decisive lifecycle transition; later bars must
-            # not rewrite the historical event into a different state.
+                state, break_event = "BROKEN_ACCEPTED", {
+                    "time": candle.time, "outcome": "AWAITING_FOLLOW_THROUGH"}
+        if state == "SWEPT_RECLAIMED":
             break
     return {**level, "state": state, "tests": tests,
             "sweep": sweep, "break": break_event}
@@ -352,6 +363,7 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
         active = [x for x in lifecycle if x["state"] == "ACTIVE"]
         sweeps = [x for x in lifecycle if x["state"] == "SWEPT_RECLAIMED"]
         broken = [x for x in lifecycle if x["state"] == "BROKEN_ACCEPTED"]
+        reclaimed_breaks = [x for x in lifecycle if x["state"] == "BREAK_RECLAIMED"]
 
         # Structure uses the latest confirmed swing as the protected reference.
         # BOS/CHoCH labels are conditional OHLC descriptions, not order-flow facts.
@@ -401,14 +413,20 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
                           "time": event["sweep"]["time"],
                           "basis": "Wick-through then close back across confirmed level"})
         for event in broken:
-            traps.append({"kind": "ACCEPTED_BREAK_NOT_TRAP", "level": event["price"],
+            traps.append({"kind": "ACCEPTED_BREAK_PENDING_FOLLOW_THROUGH", "level": event["price"],
                           "time": event["break"]["time"],
-                          "basis": "Close beyond level; follow-through not inferred"})
+                          "basis": "One close beyond level; sustained acceptance not established"})
+        for event in reclaimed_breaks:
+            traps.append({"kind": "FAILED_BREAK_RECLAIMED", "level": event["price"],
+                          "time": event["break"]["time"],
+                          "reclaimed_at": event["break"]["reclaimed_at"],
+                          "basis": "A later close returned back across the broken level"})
         output[timeframe] = {
             "status": "READY", "last_closed_candle": last.time,
             "atr14_sma": round(current_atr, 5),
             "liquidity": {"levels": lifecycle, "active_count": len(active),
-                          "swept_count": len(sweeps), "accepted_break_count": len(broken)},
+                          "swept_count": len(sweeps), "accepted_break_count": len(broken),
+                          "failed_break_count": len(reclaimed_breaks)},
             "structure": {"prior_direction": previous_direction,
                           "latest_confirmed_swing_high": round(latest_high[1], 2) if latest_high else None,
                           "latest_confirmed_swing_low": round(latest_low[1], 2) if latest_low else None,
