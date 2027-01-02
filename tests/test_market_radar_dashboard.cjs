@@ -78,6 +78,27 @@ test("accepts a valid research-only liquidity intelligence snapshot", () => {
   }), true);
 });
 
+test("accepts protected swing levels and failed-break lifecycle evidence", () => {
+  const level = { kind: "BUY_SIDE", price: 2000, source: "TEST",
+    state: "BREAK_RECLAIMED", formed_at: "t0", confirmed_at: "t1",
+    break: { time: "t2", reclaimed_at: "t3", outcome: "FAILED_BREAK_RECLAIMED" } };
+  const payload = {
+    status: "READY", research_only: true, actionable: false,
+    multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
+      timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
+    timeframes: { M5: { status: "READY", last_closed_candle: "t3",
+      liquidity: { levels: [level], active_count: 0, swept_count: 0,
+        accepted_break_count: 0, failed_break_count: 1 },
+      structure: { prior_direction: "BULLISH", events: [],
+        protected_swings: { direction: "BULLISH", status: "READY",
+          protected_low: { price: 1990, formed_at: "t0", confirmed_at: "t1" },
+          protected_high: null } },
+      zones: [], zone_relationships: [],
+      trap_hypotheses: [{ kind: "FAILED_BREAK_RECLAIMED", level: 2000, time: "t2" }] } }
+  };
+  assert.equal(validateLiquidityPayload(payload), true);
+});
+
 test("rejects actionable or malformed liquidity intelligence snapshots", () => {
   const base = { status: "READY", research_only: true, actionable: false,
     multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
