@@ -7,7 +7,7 @@ orders, institutional intent, or trade instructions.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Mapping
 
@@ -35,7 +35,7 @@ def _aware(value):
     try:
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             return None
-        return parsed
+        return parsed.astimezone(timezone.utc)
     except (ValueError, OverflowError):
         return None
 
