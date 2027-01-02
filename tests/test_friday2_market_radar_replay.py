@@ -31,6 +31,8 @@ class MarketRadarReplayTests(unittest.TestCase):
                             for e in result["events"]))
         self.assertEqual(result["transition_sequences"]["status"], "READY")
         self.assertIn("SWEEP_ONLY", result["transition_summary"])
+        self.assertEqual(result["event_lifecycle"]["status"], "READY")
+        self.assertFalse(result["event_lifecycle"]["actionable"])
 
     def test_bounded_window_is_equivalent_to_full_causal_prefix(self):
         rows = [(100, 101, 99, 100), (100, 102, 99, 101),
