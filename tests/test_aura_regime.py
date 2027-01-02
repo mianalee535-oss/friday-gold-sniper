@@ -1,5 +1,6 @@
 """Market-regime classifier causal, numeric and fail-closed tests."""
 import unittest
+from datetime import datetime, timedelta, timezone
 from aura_regime import classify_regime, classify_multi_timeframe
 
 
@@ -14,7 +15,7 @@ def make_bars(n=80, step=0.2, amplitude=0.25):
             "high": max(prior, price) + amplitude,
             "low": min(prior, price) - amplitude,
             "close": price,
-            "close_time": f"2027-01-01T00:{i:02d}:00+00:00",
+            "close_time": (datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=i)).isoformat(),
         })
     return rows
 
@@ -60,7 +61,7 @@ class RegimeTests(unittest.TestCase):
         before = classify_regime(rows, "M5")
         later = rows + [{
             "open": 116.0, "high": 117.0, "low": 115.5, "close": 116.5,
-            "close_time": "2027-01-01T01:20:00+00:00",
+            "close_time": (datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=80)).isoformat(),
         }]
         self.assertEqual(before, classify_regime(rows[:], "M5"))
         self.assertNotEqual(before.close, classify_regime(later, "M5").close)
@@ -84,7 +85,7 @@ class RegimeTests(unittest.TestCase):
     def test_zero_range_and_zero_atr_unavailable(self):
         rows = [{
             "open": 100.0, "high": 100.0, "low": 100.0, "close": 100.0,
-            "close_time": f"2027-01-01T00:{i:02d}:00+00:00",
+            "close_time": (datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=i)).isoformat(),
         } for i in range(80)]
         self.assertEqual(classify_regime(rows, "M15").state, "UNAVAILABLE")
 
