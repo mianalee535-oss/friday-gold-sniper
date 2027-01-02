@@ -157,6 +157,13 @@ class AURALedgerTests(unittest.TestCase):
             valid, issues = verify_ledger([self.first()])
         self.assertFalse(valid)
         self.assertIn("byte safety limit", issues[0])
+    def test_hostile_ledger_sequence_fails_closed_without_raising(self):
+        class BrokenList(list):
+            def __iter__(self):
+                raise RuntimeError("cannot iterate")
+        valid, issues = verify_ledger(BrokenList())
+        self.assertFalse(valid)
+        self.assertIn("could not be inspected safely", issues[0])
 
 if __name__ == "__main__":
     unittest.main()
