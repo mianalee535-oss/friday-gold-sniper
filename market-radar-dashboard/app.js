@@ -114,6 +114,8 @@ function validateLiquidityPayload(payload) {
   if (!isRecord(alignment) || !["ALIGNED", "DISAGREEMENT", "INSUFFICIENT"].includes(alignment.status)
       || !["BULLISH", "BEARISH", "MIXED", "UNAVAILABLE"].includes(alignment.bias)
       || !isRecord(alignment.timeframe_directions)
+      || !Number.isInteger(alignment.timeframes_observed)
+      || alignment.timeframes_observed !== keys.length
       || Object.keys(alignment.timeframe_directions).length !== keys.length
       || keys.some(key => !["BULLISH", "BEARISH", "NEUTRAL"].includes(alignment.timeframe_directions[key]))) return false;
   return keys.every(key => {
