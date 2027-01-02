@@ -1,0 +1,124 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from friday2_core import Candle
+from friday2_liquidity_intelligence import analyze_liquidity_structure, _level_lifecycle
+
+
+def sample_candles(count=48):
+    rows = []
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    for i in range(count):
+        # Deterministic alternating swings with valid OHLC and a mild drift.
+        center = 2000.0 + (i % 8 - 4) * 1.7 + i * 0.08
+        rows.append(Candle(
+            (start + timedelta(minutes=5 * i)).isoformat(),
+            center - 0.25, center + 1.0 + (i % 3) * 0.15,
+            center - 1.0 - (i % 4) * 0.12, center + (0.3 if i % 2 else -0.2),
+        ))
+    return rows
+
+
+class LiquidityStructureTests(unittest.TestCase):
+    def test_integrated_engine_returns_research_only_timeframe_intelligence(self):
+        result = analyze_liquidity_structure({"M5": sample_candles()})
+        self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["research_only"])
+        self.assertFalse(result["actionable"])
+        item = result["timeframes"]["M5"]
+        self.assertEqual(item["status"], "READY")
+        self.assertIn("liquidity", item)
+        self.assertIn("structure", item)
+        self.assertIn("zones", item)
+        self.assertIn("trap_hypotheses", item)
+
+    def test_missing_or_empty_archive_fails_closed(self):
+        for payload in ({}, None, {"M5": []}):
+            with self.subTest(payload=payload):
+                result = analyze_liquidity_structure(payload)
+                self.assertEqual(result["status"], "UNAVAILABLE")
+                self.assertTrue(result["research_only"])
+
+    def test_unknown_timeframe_fails_closed(self):
+        result = analyze_liquidity_structure({"M1": sample_candles()})
+        self.assertEqual(result["status"], "UNAVAILABLE")
+
+    def test_out_of_order_and_duplicate_candles_fail_closed(self):
+        rows = sample_candles()
+        for bad in (list(reversed(rows)), rows + [rows[-1]]):
+            with self.subTest(length=len(bad)):
+                self.assertEqual(analyze_liquidity_structure({"M5": bad})["status"],
+                                 "UNAVAILABLE")
+
+    def test_boolean_and_nonfinite_prices_fail_closed(self):
+        rows = sample_candles()
+        rows[10] = Candle(rows[10].time, True, rows[10].high,
+                          rows[10].low, rows[10].close)
+        self.assertEqual(analyze_liquidity_structure({"M5": rows})["status"],
+                         "UNAVAILABLE")
+        rows = sample_candles()
+        rows[10] = Candle(rows[10].time, rows[10].open, float("inf"),
+                          rows[10].low, rows[10].close)
+        self.assertEqual(analyze_liquidity_structure({"M5": rows})["status"],
+                         "UNAVAILABLE")
+
+    def test_level_lifecycle_ignores_pre_confirmation_wicks(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 12, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 10, 13, 9, 10),
+            Candle("2026-10-01T00:10:00+00:00", 10, 11, 9, 10),
+        ]
+        level = {"kind": "BUY_SIDE", "price": 11.0, "source": "TEST",
+                 "timeframe": "M5", "formed_at": rows[0].time,
+                 "confirmed_at": rows[2].time}
+        result = _level_lifecycle(rows, level, 0.1)
+        self.assertEqual(result["state"], "ACTIVE")
+        self.assertIsNone(result["sweep"])
+
+    def test_level_lifecycle_detects_wick_sweep_and_reclaim(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:10:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:15:00+00:00", 10, 12, 9.5, 10.5),
+        ]
+        level = {"kind": "BUY_SIDE", "price": 11.0, "source": "TEST",
+                 "timeframe": "M5", "formed_at": rows[0].time,
+                 "confirmed_at": rows[2].time}
+        result = _level_lifecycle(rows, level, 0.1)
+        self.assertEqual(result["state"], "SWEPT_RECLAIMED")
+        self.assertEqual(result["sweep"]["time"], rows[3].time)
+
+    def test_level_lifecycle_detects_accepted_close_break(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:10:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:15:00+00:00", 11.2, 12, 11, 11.8),
+        ]
+        level = {"kind": "BUY_SIDE", "price": 11.0, "source": "TEST",
+                 "timeframe": "M5", "formed_at": rows[0].time,
+                 "confirmed_at": rows[2].time}
+        result = _level_lifecycle(rows, level, 0.1)
+        self.assertEqual(result["state"], "BROKEN_ACCEPTED")
+        self.assertIsNotNone(result["break"])
+
+    def test_timeframe_outputs_are_independent(self):
+        result = analyze_liquidity_structure({
+            "M5": sample_candles(48),
+            "M15": [Candle(c.time, c.open, c.high, c.low, c.close)
+                    for c in sample_candles(52)],
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(set(result["timeframes"]), {"M5", "M15"})
+
+    def test_invalid_timestamp_fails_closed(self):
+        rows = sample_candles()
+        rows[12] = Candle("not-a-time", rows[12].open, rows[12].high,
+                          rows[12].low, rows[12].close)
+        self.assertEqual(analyze_liquidity_structure({"M5": rows})["status"],
+                         "UNAVAILABLE")
+
+
+if __name__ == "__main__":
+    unittest.main()
