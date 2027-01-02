@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/friday2-history-backtest.yml"
       - "market-radar-dashboard/app.js"
+      - "friday2_liquidity_intelligence.py"
       - "friday2_core.py"
       - "friday2_regime.py"
       - "friday2_regime_validation.py"
