@@ -71,6 +71,7 @@ test("accepts a valid research-only liquidity intelligence snapshot", () => {
         last_mitigation: "2027-01-01T00:25:00+00:00",
         invalidation_time: null,
         lifecycle: [{ event: "FIRST_TOUCH", time: "2027-01-01T00:20:00+00:00" }] }],
+      zone_relationships: [],
       trap_hypotheses: [{ kind: "BEARISH_TRAP", level: 2000,
         time: "2027-01-01T00:15:00+00:00" }]
     } }
@@ -83,7 +84,7 @@ test("rejects actionable or malformed liquidity intelligence snapshots", () => {
       timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
     timeframes: { M5: { status: "READY", last_closed_candle: "t",
       liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
-      structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
+      structure: { events: [] }, zones: [], zone_relationships: [], trap_hypotheses: [] } } };
   assert.equal(validateLiquidityPayload({ ...base, actionable: true }), false);
   assert.equal(validateLiquidityPayload({ ...base, multi_timeframe_alignment: {
     ...base.multi_timeframe_alignment, timeframes_observed: 2 } }), false);
@@ -102,7 +103,7 @@ test("rejects liquidity snapshots whose summary counts disagree with level state
       liquidity: { levels: [{ kind: "BUY_SIDE", price: 2000, source: "TEST",
         state: "ACTIVE", formed_at: "t", confirmed_at: "t" }],
         active_count: 0, swept_count: 1, accepted_break_count: 0 },
-      structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
+      structure: { events: [] }, zones: [], zone_relationships: [], trap_hypotheses: [] } } };
   assert.equal(validateLiquidityPayload(base), false);
 });
 
@@ -110,7 +111,7 @@ test("rejects liquidity snapshots with missing summary counters", () => {
   const base = { status: "READY", research_only: true, actionable: false,
     timeframes: { M5: { status: "READY", last_closed_candle: "t",
       liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
-      structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
+      structure: { events: [] }, zones: [], zone_relationships: [], trap_hypotheses: [] } } };
   const broken = structuredClone(base);
   delete broken.timeframes.M5.liquidity.swept_count;
   assert.equal(validateLiquidityPayload(broken), false);
@@ -134,6 +135,7 @@ test("rejects zone lifecycle diagnostics outside valid bounds", () => {
         bars_since_confirmation: 4, touches: 1, max_fill_ratio: 0.5, first_mitigation: "t",
         last_mitigation: "t", invalidation_time: null,
         lifecycle: [{ event: "FIRST_TOUCH", time: "t" }] }],
+      zone_relationships: [],
       trap_hypotheses: [] } } };
   assert.equal(validateLiquidityPayload(base), true);
   const overfilled = structuredClone(base);
@@ -164,4 +166,34 @@ test("rejects invalid zone freshness classifications and negative age", () => {
   const badAge = structuredClone(base);
   badAge.timeframes.M5.zones[0].bars_since_confirmation = -1;
   assert.equal(validateLiquidityPayload(badAge), false);
+});
+
+test("validates zone relationship references and overlap evidence", () => {
+  const base = { status: "READY", research_only: true, actionable: false,
+    multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
+      timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
+    timeframes: { M5: { status: "READY", last_closed_candle: "t",
+      liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
+      structure: { events: [] },
+      zones: [
+        { kind: "DEMAND", low: 10, high: 12, state: "ACTIVE",
+          fill_status: "UNTOUCHED", bars_since_confirmation: 3, touches: 0,
+          max_fill_ratio: 0, first_mitigation: null, last_mitigation: null,
+          invalidation_time: null, lifecycle: [] },
+        { kind: "BULL_FVG", low: 11, high: 13, state: "MITIGATED",
+          fill_status: "PARTIALLY_FILLED", bars_since_confirmation: 2, touches: 1,
+          max_fill_ratio: 0.5, first_mitigation: "t", last_mitigation: "t",
+          invalidation_time: null, lifecycle: [{ event: "FIRST_TOUCH", time: "t" }] }
+      ],
+      zone_relationships: [{ left_zone_index: 0, right_zone_index: 1,
+        relationship: "BULLISH_CONFLUENCE", overlap_low: 11, overlap_high: 12,
+        overlap_ratio: 0.5 }],
+      trap_hypotheses: [] } } };
+  assert.equal(validateLiquidityPayload(base), true);
+  const badIndex = structuredClone(base);
+  badIndex.timeframes.M5.zone_relationships[0].right_zone_index = 8;
+  assert.equal(validateLiquidityPayload(badIndex), false);
+  const badOverlap = structuredClone(base);
+  badOverlap.timeframes.M5.zone_relationships[0].overlap_low = 13;
+  assert.equal(validateLiquidityPayload(badOverlap), false);
 });
