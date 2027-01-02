@@ -1,6 +1,7 @@
 """Tests for AURA's tamper-evident research ledger primitives."""
 import copy
 import unittest
+from unittest import mock
 
 from aura_ledger import build_ledger_entry, verify_ledger, GENESIS_HASH, canonical_event_id
 
@@ -108,6 +109,20 @@ class AURALedgerTests(unittest.TestCase):
 
     def test_non_list_ledger_fails_closed(self):
         self.assertFalse(verify_ledger(None)[0])
+
+
+    def test_oversized_snapshot_is_rejected(self):
+        with self.assertRaises(ValueError):
+            build_ledger_entry(
+                sequence=1, event_id="evt-large", occurred_at="2027-01-01T10:00:00Z",
+                instrument="XAUUSD", state="NO_TRADE",
+                snapshot={"payload": "x" * (256 * 1024)})
+
+    def test_ledger_record_limit_is_enforced(self):
+        with mock.patch("aura_ledger.MAX_LEDGER_RECORDS", 0):
+            valid, issues = verify_ledger([self.first()])
+        self.assertFalse(valid)
+        self.assertIn("record safety limit", issues[0])
 
 
 if __name__ == "__main__":
