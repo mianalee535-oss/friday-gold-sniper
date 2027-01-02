@@ -104,6 +104,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                 mfe = mae = None
             records.append({
                 **event, "decision_index": index, "horizon_bars": horizon,
+                "label_start_time": future[0].time,
                 "label_end_time": future[-1].time,
                 "directional_hypothesis": direction,
                 "directional_mfe_points": None if mfe is None else round(mfe, 5),
@@ -125,9 +126,25 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         cluster_for_index[decision_index] = cluster_id
         previous_index = decision_index
     cluster_sizes = defaultdict(int)
+    cluster_bounds = {}
     for record in records:
-        record["overlap_cluster_id"] = cluster_for_index[record["decision_index"]]
-        cluster_sizes[record["overlap_cluster_id"]] += 1
+        cluster_id = cluster_for_index[record["decision_index"]]
+        record["overlap_cluster_id"] = cluster_id
+        cluster_sizes[cluster_id] += 1
+        bounds = cluster_bounds.setdefault(cluster_id, {
+            "start_decision_index": record["decision_index"],
+            "end_decision_index": record["decision_index"],
+            "label_start_time": record["label_start_time"],
+            "label_end_time": record["label_end_time"],
+        })
+        bounds["start_decision_index"] = min(
+            bounds["start_decision_index"], record["decision_index"])
+        bounds["end_decision_index"] = max(
+            bounds["end_decision_index"], record["decision_index"])
+        if record["label_start_time"] < bounds["label_start_time"]:
+            bounds["label_start_time"] = record["label_start_time"]
+        if record["label_end_time"] > bounds["label_end_time"]:
+            bounds["label_end_time"] = record["label_end_time"]
 
     grouped = defaultdict(list)
     for record in records:
@@ -152,6 +169,11 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
+            "clusters": [
+                {"cluster_id": cluster_id, **cluster_bounds[cluster_id],
+                 "event_count": cluster_sizes[cluster_id]}
+                for cluster_id in sorted(cluster_bounds)
+            ],
             "definition": "Decision candles are clustered when forward-label windows overlap",
             "clusters_are_independent": False,
         },
