@@ -311,7 +311,8 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
         except (ValueError, OverflowError):
             return unavailable_level("Level formation timestamp cannot be normalized to UTC at index "
                                      + str(level_index))
-        identity = (str(price), kind, str(source), str(provenance), formed_at_utc)
+        # Numeric representations such as 100 and 100.0 identify the same level.
+        identity = (float(price), kind, str(source), str(provenance), formed_at_utc)
         if identity in seen_levels:
             continue
         seen_levels.add(identity)
