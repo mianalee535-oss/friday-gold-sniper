@@ -51,12 +51,17 @@ def build_scenarios(context: Any) -> ScenarioMap:
             or bars_used < 30 or atr <= 0 or high <= low
             or not low <= close <= high):
         return ScenarioMap("UNAVAILABLE", None, None, "Context values failed validation.")
+    bullish_targets = (high + atr, high + 1.5 * atr)
+    bearish_targets = (low - 1.5 * atr, low - atr)
+    if not all(_finite_number(value) for value in (*bullish_targets, *bearish_targets)):
+        return ScenarioMap("UNAVAILABLE", None, None,
+                           "Derived target levels are non-finite.")
     bullish = ConditionalScenario(
         "BULLISH", "A fully closed candle closes above the mapped range high.",
-        high, low, (high + atr, high + 1.5 * atr), "WAITING_FOR_TRIGGER",
+        high, low, bullish_targets, "WAITING_FOR_TRIGGER",
         "Upside continuation is only considered after a close-confirmed range break.")
     bearish = ConditionalScenario(
         "BEARISH", "A fully closed candle closes below the mapped range low.",
-        low, high, (low - 1.5 * atr, low - atr), "WAITING_FOR_TRIGGER",
+        low, high, bearish_targets, "WAITING_FOR_TRIGGER",
         "Downside continuation is only considered after a close-confirmed range break.")
     return ScenarioMap("VERIFIED", bullish, bearish)
