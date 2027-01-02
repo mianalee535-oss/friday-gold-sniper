@@ -209,7 +209,7 @@ class MarketRadarTests(unittest.TestCase):
         item = level(formed_at="0001-01-01T00:00:00+14:00")
         out = scan_market_events(candles([(100,101,99,100)]*5), [item])
         self.assertEqual(out["status"], "UNAVAILABLE")
-        self.assertIn("normalize to UTC", out["reason"])
+        self.assertIn("normalized to UTC", out["reason"])
         self.assertEqual(out["events"], [])
 
     def test_invalid_chronology_fails_closed(self):
