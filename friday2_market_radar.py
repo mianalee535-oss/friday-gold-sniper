@@ -147,6 +147,7 @@ def apply_swing_level_lifecycle(candles, levels, confirmation_closes=1):
         previous = stamp
 
     output = []
+    invalidated_this_scan = 0
     for raw in levels:
         if not isinstance(raw, dict):
             return {**unavailable, "reason": "Invalid level record"}
@@ -188,12 +189,13 @@ def apply_swing_level_lifecycle(candles, levels, confirmation_closes=1):
                 "Consecutive closed candles accepted above BUY_SIDE level"
                 if kind == "BUY_SIDE" else
                 "Consecutive closed candles accepted below SELL_SIDE level")
+            invalidated_this_scan += 1
         else:
             item["active"] = True
         output.append(item)
     return {"status": "EVALUATED", "levels": output,
             "active_count": sum(1 for item in output if item.get("active") is True),
-            "invalidated_count": sum(1 for item in output if item.get("active") is False),
+            "invalidated_count": invalidated_this_scan,
             "confirmation_closes": confirmation_closes,
             "research_only": True, "actionable": False}
 
