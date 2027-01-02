@@ -162,7 +162,7 @@ jobs:
 
       - name: Run causal market regime validation lab
         run: |
-          python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12
+          python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12 --holdout-from 2026-10-01T00:00:00Z --holdout-to 2027-01-01T00:00:00Z
           python - <<'PY'
           import json
           report = json.load(open("regime-validation-report.json", encoding="utf-8"))
@@ -177,6 +177,16 @@ jobs:
               "status": "RESEARCH_ONLY",
               "method": "causal walk-forward; future bars used only for labels",
               "timeframes": summary,
+              "multitimeframe_alignment": report["multitimeframe_alignment"],
+              "temporal_holdout": {
+                  timeframe: {
+                      "status": result["status"],
+                      "sample_count": result.get("sample_count", 0),
+                      "metrics": result.get("summary", {}),
+                  }
+                  for timeframe, result in report["temporal_holdout"].items()
+              },
+              "multitimeframe_holdout_alignment": report["multitimeframe_holdout_alignment"],
               "probabilities_available": False,
               "trade_metrics_available": False,
           }, indent=2))
