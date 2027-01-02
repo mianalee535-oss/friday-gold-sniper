@@ -354,6 +354,44 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertEqual(result["framework_adapter"]["status"], "UNAVAILABLE")
         self.assertEqual(result["framework_intelligence"]["status"], "UNAVAILABLE")
 
+    def test_replay_reports_attested_framework_source_overlap(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 4
+        reports = {
+            "AUCTION": {"state": "VERIFIED", "direction": "BULLISH",
+                        "classification": "ACCEPTED_ABOVE_VALUE", "source_id": "profile-1"},
+            "STRUCTURE": {"state": "VERIFIED", "events": [
+                {"index": 10, "event": "DOWNSWEEP_RECLAIM"}]},
+        }
+        metadata = {
+            "AUCTION": {"source_status": "VERIFIED", "source_id": "profile-1",
+                        "provenance": "VERIFIED_PROFILE_V1", "timeframe": "M15",
+                        "observed_at": "2027-01-01T00:45:00Z"},
+            "STRUCTURE": {"source_status": "VERIFIED", "source_id": "ohlc-1",
+                          "provenance": "CLOSED_OHLC_V1", "timeframe": "M5"},
+        }
+        bars = {"STRUCTURE": [{"close_time": candle.time} for candle in make_candles(rows)]}
+        registry = {
+            "profile-1": {"source_status": "VERIFIED", "source_family": "profile",
+                          "input_ids": ["gold-m5-session-1"]},
+            "ohlc-1": {"source_status": "VERIFIED", "source_family": "ohlc",
+                       "input_ids": ["gold-m5-session-1"]},
+        }
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=2,
+            framework_reports=reports, framework_metadata=metadata,
+            framework_bars=bars, framework_source_registry=registry)
+        self.assertEqual(result["framework_source_audit"]["status"], "READY")
+        self.assertEqual(len(result["framework_source_audit"]["overlap_pairs"]), 1)
+
+    def test_source_audit_fails_closed_when_framework_reports_unavailable(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 4
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=2,
+            framework_reports={"AUCTION": {"state": "UNAVAILABLE"}},
+            framework_metadata={"AUCTION": {"source_status": "VERIFIED",
+                "source_id": "p", "provenance": "P1", "timeframe": "M15"}},
+            framework_source_registry={})
+        self.assertEqual(result["framework_source_audit"]["status"], "UNAVAILABLE")
+        self.assertIsNone(result["framework_source_audit"]["independent_source_groups"])
+
 
 if __name__ == "__main__":
     unittest.main()
