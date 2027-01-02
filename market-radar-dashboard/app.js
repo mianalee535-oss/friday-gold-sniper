@@ -1,4 +1,5 @@
 "use strict";
+// Dashboard schema regressions are exercised by the screenshot workflow before capture.
 // Local-only evidence viewer. It never creates quotes, signals or predictions.
 if (typeof document !== "undefined") {
   document.documentElement.dataset.radarMode = "research-only";
