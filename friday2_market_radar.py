@@ -265,34 +265,35 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
     valid_levels = 0
     seen_levels = set()
     for level_index, level in enumerate(levels):
+        def unavailable_level(reason):
+            return {"status": "UNAVAILABLE", "reason": reason,
+                    "as_of": current.time, "valid_level_count": 0,
+                    "event_count": 0, "events": [],
+                    "research_only": True, "actionable": False}
         if not isinstance(level, dict):
-            return {"status": "UNAVAILABLE",
-                    "reason": "Invalid level record at index " + str(level_index),
-                    "events": [], "research_only": True, "actionable": False}
+            return unavailable_level("Invalid level record at index " + str(level_index))
         price, kind = level.get("price"), level.get("kind")
         source, provenance, formed_at = (level.get("source"),
                                          level.get("provenance"),
                                          level.get("formed_at"))
+        # A numerically invalid price is an unusable observation, not a schema
+        # ambiguity; exclude it while preserving the scan's other valid levels.
+        if not _finite_positive_number(price):
+            continue
         if (kind not in ("BUY_SIDE", "SELL_SIDE")
-                or not _finite_positive_number(price)
                 or not isinstance(source, str) or not source.strip()
-                or not isinstance(provenance, str) or not provenance.strip()
-                or not isinstance(formed_at, str) or not formed_at.strip()):
-            return {"status": "UNAVAILABLE",
-                    "reason": "Invalid level schema or provenance at index " + str(level_index),
-                    "events": [], "research_only": True, "actionable": False}
+                or not isinstance(provenance, str) or not provenance.strip()):
+            return unavailable_level("Invalid level schema or provenance at index " + str(level_index))
         if "active" in level and not isinstance(level["active"], bool):
-            return {"status": "UNAVAILABLE",
-                    "reason": "Invalid level active flag at index " + str(level_index),
-                    "events": [], "research_only": True, "actionable": False}
+            return unavailable_level("Invalid level active flag at index " + str(level_index))
+        if not isinstance(formed_at, str) or not formed_at.strip():
+            return unavailable_level("Invalid level formation timestamp at index " + str(level_index))
         try:
             formed_stamp = _stamp(formed_at)
             if formed_stamp > stamps[-1]:
                 continue
         except (TypeError, ValueError, OverflowError):
-            return {"status": "UNAVAILABLE",
-                    "reason": "Invalid level formation timestamp at index " + str(level_index),
-                    "events": [], "research_only": True, "actionable": False}
+            return unavailable_level("Invalid level formation timestamp at index " + str(level_index))
         if level.get("active", True) is not True:
             continue
         formed_at_utc = formed_stamp.astimezone(timezone.utc).isoformat()
