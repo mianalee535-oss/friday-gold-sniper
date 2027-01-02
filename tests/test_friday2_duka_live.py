@@ -4,6 +4,7 @@ import subprocess
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import Mock
+from pathlib import Path
 
 from friday2_duka_live import fetch_dukascopy_payloads
 
@@ -113,6 +114,22 @@ class DukascopyLiveTests(unittest.TestCase):
             fetch_dukascopy_payloads(
                 datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc), runner=runner
             )
+
+
+    def test_node_adapter_uses_stable_historical_endpoint(self):
+        script = Path(__file__).resolve().parents[1] / "friday2_duka_live.mjs"
+        source = script.read_text(encoding="utf-8")
+        self.assertIn('import { getHistoricalRates }', source)
+        self.assertNotIn("getRealTimeRates", source)
+        self.assertNotIn("last: spec.", source)
+        self.assertIn("dates: { from, to }", source)
+
+    def test_node_adapter_retries_empty_provider_windows(self):
+        script = Path(__file__).resolve().parents[1] / "friday2_duka_live.mjs"
+        source = script.read_text(encoding="utf-8")
+        self.assertIn("retryCount: 3", source)
+        self.assertIn("retryOnEmpty: true", source)
+        self.assertIn("failAfterRetryCount: true", source)
 
 
 if __name__ == "__main__":
