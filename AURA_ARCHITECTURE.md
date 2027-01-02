@@ -50,6 +50,7 @@ These modules are research components, not production/live integrations:
 - `aura_reasoning.py`: independent-family evidence arbitration; returns research-only hypotheses, conflict, no-trade, or unavailable.
 - `aura_market_data.py`: closed-candle, interval, OHLC, chronology, duplicate, price-side, volume-provenance, and optional maximum-gap validation.
 - `aura_context.py`: causal EMA/ATR trend, volatility, structure, and compression context for each supplied timeframe. It does not implicitly resample timeframes.
+- `aura_regime.py`: causal market-regime classification (trending up/down, ranging, compression, transition, mixed) plus volatility state and multi-timeframe conflict reporting. Uses only supplied closed-candle archives; thresholds are transparent research heuristics, not calibrated probabilities.
 - `aura_structure.py`: prior-range break and wick-sweep/reclaim observations. These are OHLC hypotheses, not proof of actual stop runs or order-book liquidity.
 - `aura_wyckoff.py`: Spring, Upthrust, Sign of Strength, and Sign of Weakness hypotheses against prior-only ranges. These labels do not prove accumulation, distribution, institutional activity, or future direction.
 - `aura_momentum.py`: closed-bar directional displacement and range expansion with causal prior-only baselines; price-only, not order flow.
@@ -70,7 +71,7 @@ These modules are research components, not production/live integrations:
 
 ## Latest recorded verification
 
-At the latest recorded AURA pull-request workflow run on the documented development head, Python unit tests reported **270 passed**, dashboard JavaScript syntax validation passed, and dashboard Node tests reported **6 passed / 0 failed**. The corresponding F.R.I.D.A.Y. core push and pull-request workflows each reported **695 tests passed**. These results verify the tested code paths only; they do not establish market edge, provider reliability, feed completeness, or live readiness. Re-run CI after subsequent code changes.
+Historical counts above are superseded by the latest workflow run attached to the current development head. Always verify the exact commit's Actions result before treating a change as complete.
 
 ## Explicitly not implemented / remaining
 
@@ -79,7 +80,7 @@ At the latest recorded AURA pull-request workflow run on the documented developm
 - No authenticated external news or trading-session provider; current modules validate supplied reports only.
 - No live bid/ask execution model or verified broker spread, slippage, commission, swap, fill, rejection, and financing model.
 - No live order-book/depth feed or internally calculated, provider-verified volume profile.
-- No calibrated probability model, complete strategy backtest with realistic fills/costs, or regime-aware out-of-sample performance evidence.
+- No calibrated probability model, complete strategy backtest with realistic fills/costs, or regime-aware out-of-sample performance evidence. The regime classifier is a deterministic research heuristic and has not yet been validated for predictive value or tuned on out-of-sample data.
 - No actionable/live signal state, broker integration, trade execution, notification delivery, voice assistant, or hosted dashboard.
 - No automatic live-feed-to-scanner-to-ledger integration. The current pipeline/scanner are caller-driven research tools.
 - Cloudflare hosting remains deferred until a tested dashboard bundle and deployment checks are ready.
