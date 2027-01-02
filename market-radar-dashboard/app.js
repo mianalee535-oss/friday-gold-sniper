@@ -697,7 +697,7 @@ function validateAdaptiveEvidenceWeightingPayload(payload) {
         || item.unsuccessful_count < 0
         || item.direction_match_count + item.unsuccessful_count !== item.completed_independent_blocks
         || typeof item.smoothed_reliability !== "number"
-        || item.smoothed_reliability < 0.5 || item.smoothed_reliability > 1) return false;
+        || item.smoothed_reliability < 0 || item.smoothed_reliability > 1) return false;
     seen.add(item.source_group_id);
     total += item.weight;
   }
