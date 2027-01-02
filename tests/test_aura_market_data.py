@@ -126,5 +126,21 @@ class AURAMarketDataTests(unittest.TestCase):
         self.assertEqual(result.state, "UNAVAILABLE")
 
 
+    def test_oversized_generator_is_bounded_and_fails_closed(self):
+        rows = (candle(f"2027-01-01T08:{minute:02d}:00+04:00")
+                for minute in range(0, 60, 15))
+        result = validate(rows, max_candles=3,
+                          as_of="2027-01-01T09:00:00+04:00")
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("exceeds the 3-candle limit" in issue
+                            for issue in result.issues))
+        self.assertLessEqual(result.accepted_candles, 3)
+
+    def test_invalid_candle_limit_fails_closed(self):
+        result = validate([candle()], max_candles=True)
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("max_candles" in issue for issue in result.issues))
+
+
 if __name__ == "__main__":
     unittest.main()
