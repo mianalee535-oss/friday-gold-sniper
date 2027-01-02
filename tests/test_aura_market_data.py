@@ -35,6 +35,14 @@ class AURAMarketDataTests(unittest.TestCase):
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertTrue(any("not closed" in x for x in result.issues))
 
+    def test_timestamp_that_overflows_utc_normalization_fails_closed(self):
+        result = validate(
+            [candle("0001-01-01T00:00:00+14:00")],
+            as_of="2027-01-01T08:30:00+04:00")
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("invalid or timezone-naive timestamp" in issue
+                            for issue in result.issues))
+
     def test_naive_timestamp_rejected(self):
         result = validate([candle("2027-01-01T08:00:00")])
         self.assertEqual(result.state, "UNAVAILABLE")
