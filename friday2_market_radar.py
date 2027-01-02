@@ -262,14 +262,15 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
             "research_only": True, "actionable": False,
         })
 
+    def unavailable_level(reason):
+        return {"status": "UNAVAILABLE", "reason": reason,
+                "as_of": current.time, "valid_level_count": 0,
+                "event_count": 0, "events": [],
+                "research_only": True, "actionable": False}
+
     valid_levels = 0
     seen_levels = set()
     for level_index, level in enumerate(levels):
-        def unavailable_level(reason):
-            return {"status": "UNAVAILABLE", "reason": reason,
-                    "as_of": current.time, "valid_level_count": 0,
-                    "event_count": 0, "events": [],
-                    "research_only": True, "actionable": False}
         if not isinstance(level, dict):
             return unavailable_level("Invalid level record at index " + str(level_index))
         price, kind = level.get("price"), level.get("kind")
