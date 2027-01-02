@@ -400,3 +400,12 @@ test("rejects stale and future-dated framework observations when their state is 
   stale.observations[0].state = "STALE";
   assert.equal(validateFrameworkIntelligencePayload(stale), false);
 });
+
+test("rejects duplicate framework observation references and malformed limitations", () => {
+  const duplicate = structuredClone(frameworkFixture());
+  duplicate.frameworks[0].observation_ids = ["a1", "a1"];
+  assert.equal(validateFrameworkIntelligencePayload(duplicate), false);
+  const badNote = structuredClone(frameworkFixture());
+  badNote.limitations = [null];
+  assert.equal(validateFrameworkIntelligencePayload(badNote), false);
+});
