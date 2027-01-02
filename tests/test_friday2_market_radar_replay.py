@@ -56,6 +56,22 @@ class MarketRadarReplayTests(unittest.TestCase):
         features_b = [(e["event_id"], e["evidence"], e["interpretation"]) for e in b["events"] if e["decision_index"] <= 8]
         self.assertEqual(features_a, features_b)
 
+    def test_level_is_not_used_by_replay_before_its_formation_time(self):
+        rows = [(100, 101, 99, 100)] * 14
+        data = make_candles(rows)
+        level = make_level()
+        level["price"] = 100.5
+        level["formed_at"] = data[8].time
+        result = replay_market_radar(data, [level], horizon=3)
+        self.assertEqual(result["status"], "REPLAYED")
+        sweep_events = [event for event in result["events"]
+                        if event["event_type"] == "BUY_SIDE_SWEEP_REJECTION"]
+        self.assertTrue(sweep_events)
+        self.assertTrue(all(event["decision_index"] >= 8
+                            for event in sweep_events))
+        self.assertTrue(all(event["time"] >= data[8].time
+                            for event in sweep_events))
+
     def test_future_changes_excursion_labels_only(self):
         prefix = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)]
         a = replay_market_radar(make_candles(prefix + [(99, 100, 97, 98)] * 4),
