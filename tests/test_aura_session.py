@@ -106,6 +106,12 @@ class AURASessionTests(unittest.TestCase):
             schedule(weekly_sessions=weekly, valid_from="2027-01-04"))
         self.assertFalse(result.is_open)
 
+    def test_extreme_timestamp_timezone_conversion_fails_closed(self):
+        result = verify_session_schedule(
+            "0001-01-01T00:00:00+00:00", "XAUUSD",
+            schedule(timezone="Pacific/Kiritimati"))
+        self.assertEqual(result.state, "UNAVAILABLE")
+
     def test_invalid_session_time_fails_closed(self):
         weekly = {str(i): [] for i in range(7)}
         weekly["0"] = [{"name": "BAD", "open": "25:00", "close": "02:00"}]
