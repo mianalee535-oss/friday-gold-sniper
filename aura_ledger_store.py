@@ -12,6 +12,10 @@ import json
 import os
 from pathlib import Path
 import tempfile
+
+
+MAX_LEDGER_BYTES = 10 * 1024 * 1024
+MAX_LEDGER_RECORDS = 100_000
 from threading import RLock
 
 from aura_ledger import build_ledger_entry, verify_ledger
@@ -35,13 +39,19 @@ def load_ledger_file(path: str | os.PathLike) -> LedgerStoreReport:
         target = Path(path)
         if not target.exists():
             return LedgerStoreReport("VERIFIED", ())
-        raw = target.read_text(encoding="utf-8")
+        with target.open("rb") as handle:
+            payload = handle.read(MAX_LEDGER_BYTES + 1)
+        if len(payload) > MAX_LEDGER_BYTES:
+            return LedgerStoreReport("UNAVAILABLE", (), (f"Ledger exceeds the {MAX_LEDGER_BYTES}-byte safety limit.",))
+        raw = payload.decode("utf-8")
     except (OSError, UnicodeError, TypeError, ValueError):
         return LedgerStoreReport("UNAVAILABLE", (), ("Ledger file could not be read.",))
     if not raw:
         return LedgerStoreReport("VERIFIED", ())
     entries = []
     for line_number, line in enumerate(raw.splitlines(), start=1):
+        if line_number > MAX_LEDGER_RECORDS:
+            return LedgerStoreReport("UNAVAILABLE", tuple(entries), (f"Ledger exceeds the {MAX_LEDGER_RECORDS}-record safety limit.",))
         if not line.strip():
             return LedgerStoreReport("UNAVAILABLE", tuple(entries),
                                      (f"Blank ledger line at {line_number}.",))
@@ -131,6 +141,8 @@ def append_ledger_batch(path: str | os.PathLike,
                                       *current.issues))
         if not records:
             return current
+        if len(current.entries) + len(records) > MAX_LEDGER_RECORDS:
+            return LedgerStoreReport("UNAVAILABLE", current.entries, (f"Append would exceed the {MAX_LEDGER_RECORDS}-record safety limit.",))
         combined = list(current.entries)
         previous_hash = (combined[-1]["record_hash"] if combined else "0" * 64)
         for offset, record in enumerate(records, start=1):
@@ -151,6 +163,12 @@ def append_ledger_batch(path: str | os.PathLike,
         valid, issues = verify_ledger(combined)
         if not valid:
             return LedgerStoreReport("UNAVAILABLE", current.entries, issues)
+        try:
+            encoded_size = sum(len(json.dumps(entry, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf-8")) + 1 for entry in combined)
+        except (TypeError, ValueError, OverflowError):
+            return LedgerStoreReport("UNAVAILABLE", current.entries, ("Ledger batch cannot be serialized safely.",))
+        if encoded_size > MAX_LEDGER_BYTES:
+            return LedgerStoreReport("UNAVAILABLE", current.entries, (f"Append would exceed the {MAX_LEDGER_BYTES}-byte safety limit.",))
         return _atomic_commit(target, combined, current.entries)
 
 
