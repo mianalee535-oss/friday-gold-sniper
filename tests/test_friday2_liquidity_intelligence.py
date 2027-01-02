@@ -143,8 +143,8 @@ class LiquidityStructureTests(unittest.TestCase):
                                center + 1.0, center - 1.0, center + 0.1))
         result = analyze_liquidity_structure({"M5": rows})
         sources = {level["source"] for level in result["timeframes"]["M5"]["liquidity"]["levels"]}
-        self.assertIn("PDH", sources)
-        self.assertIn("PDL", sources)
+        self.assertIn("PREVIOUS_UTC_DAY_HIGH", sources)
+        self.assertIn("PREVIOUS_UTC_DAY_LOW", sources)
 
     def test_all_supported_timeframes_are_kept_separate(self):
         result = analyze_liquidity_structure({
