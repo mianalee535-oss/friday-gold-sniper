@@ -445,6 +445,38 @@ test("keeps unavailable source independence explicitly unknown", () => {
     research_only: true, actionable: false }), true);
 });
 
+function adaptiveEvidenceFixture() {
+  return { status: "READY", as_of: "2027-01-02T00:00:00+00:00",
+    regime: "TRENDING_UP", sample_count: 20, eligible_source_group_count: 1,
+    excluded_source_group_count: 1, research_only: true, actionable: false,
+    probabilities_available: false,
+    weights: [{ source_group_id: 1, frameworks: ["AUCTION", "STRUCTURE"],
+      weight: 1, completed_independent_blocks: 20, direction_match_count: 15,
+      unsuccessful_count: 5, smoothed_reliability: 0.75 }],
+    methodology: ["Only completed labels at or before as_of are used."] };
+}
+test("accepts normalized adaptive source-group evidence weights", () => {
+  const fixture = adaptiveEvidenceFixture();
+  assert.equal(validateAdaptiveEvidenceWeightingPayload(fixture), true);
+  assert.equal(validateAdaptiveEvidenceWeightingPayload({ adaptive_evidence_weights: fixture }), true);
+});
+test("rejects unnormalized, duplicate or actionable adaptive weights", () => {
+  const badTotal = structuredClone(adaptiveEvidenceFixture());
+  badTotal.weights[0].weight = 0.8;
+  assert.equal(validateAdaptiveEvidenceWeightingPayload(badTotal), false);
+  const badFlag = structuredClone(adaptiveEvidenceFixture());
+  badFlag.actionable = true;
+  assert.equal(validateAdaptiveEvidenceWeightingPayload(badFlag), false);
+  const badCount = structuredClone(adaptiveEvidenceFixture());
+  badCount.weights[0].unsuccessful_count = 9;
+  assert.equal(validateAdaptiveEvidenceWeightingPayload(badCount), false);
+});
+test("accepts unavailable adaptive weights without inventing fallbacks", () => {
+  assert.equal(validateAdaptiveEvidenceWeightingPayload({ status: "INSUFFICIENT_HISTORY",
+    reason: "No group meets minimum sample count.", weights: [], sample_count: 0,
+    research_only: true, actionable: false, probabilities_available: false }), true);
+});
+
 function regimeConditionedFixture() {
   return { status: "READY", timeframe: "M5", horizon_bars: 12,
     research_only: true, probabilities_available: false, trade_metrics_available: false,
