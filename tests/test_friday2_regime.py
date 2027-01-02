@@ -1,5 +1,6 @@
 """F.R.I.D.A.Y. 2.0 regime intelligence tests."""
 import unittest
+import math
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle
@@ -21,14 +22,10 @@ def make_bars(n=80, step=0.2, amplitude=0.25):
 def ranging_bars(n=80):
     rows = []
     for i in range(n):
-        price = 2000.0 + (0.4 if i % 2 else -0.4)
+        price = 2000.0 + 0.5 * math.sin(i * 2.0 * math.pi / 12.0)
         stamp = (datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=i)).isoformat()
         rows.append(Candle(stamp, price, price + 0.1, price - 0.1, price))
-    for i in range(max(0, n - 10), n):
-        old = rows[i]
-        rows[i] = Candle(old.time, 2000.0, 2000.1, 1999.9, 2000.0)
     return rows
-
 
 class Friday2RegimeTests(unittest.TestCase):
     def test_bullish_trend(self):
