@@ -20,6 +20,7 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 - Conservative OHLC trade-path evaluator: stop-first when stop and target overlap within one candle; partial exits are accounted for in R multiples.
 - Walk-forward backtest runner (`friday2_backtest.py`) that only uses higher-timeframe candles after they have closed, prevents overlapping simulated trades, and reports win rate, expectancy, total R and drawdown.
 - Signal validation, 15-minute expiry, and deterministic duplicate IDs.
+- `friday2_regime.py`: causal market-regime intelligence for trend, range, volatility, compression, transition and multi-timeframe disagreement. Informational only; never a standalone trade signal or hard filter. Requires 60 validated closed candles per supplied timeframe and does not resample or fill gaps.
 - Multi-timeframe XAUUSD setup candidate engine:
   - H1 and M15 EMA20 bias must agree.
   - M5 needs a fresh liquidity sweep or breakout/retest confirmation.
