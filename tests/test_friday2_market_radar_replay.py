@@ -145,6 +145,18 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertTrue(all("overlap_cluster_count" in item
                             for item in result["summary"].values()))
 
+    def test_non_overlapping_forward_horizons_start_new_clusters(self):
+        wide = (100, 105, 95, 100)
+        narrow = (100, 100.5, 99.5, 100)
+        rows = [wide] * 4 + [narrow] + [wide] * 3 + [narrow] + [wide] * 3
+        result = replay_market_radar(make_candles(rows), [], horizon=3)
+        compression = [event for event in result["events"]
+                       if event["event_type"] == "RANGE_COMPRESSION"]
+        self.assertEqual([event["decision_index"] for event in compression], [4, 8])
+        self.assertNotEqual(compression[0]["overlap_cluster_id"],
+                            compression[1]["overlap_cluster_id"])
+        self.assertEqual(result["overlap_diagnostics"]["cluster_count"], 2)
+
     def test_neutral_events_have_no_directional_excursion(self):
         result = replay_market_radar(
             make_candles([(100, 110, 90, 100)] * 8 + [(100, 100.2, 99.8, 100)] * 4), [], horizon=2)
