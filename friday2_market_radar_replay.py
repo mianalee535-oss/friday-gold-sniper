@@ -221,7 +221,9 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                 if measured else None),
         }
     transition_replay = analyze_transition_sequences(candles, levels)
-    event_lifecycle = build_event_lifecycles(records, as_of=candles[-1].time)
+    level_events = [event for event in records if all(
+        key in event for key in ("level_price", "level_kind", "level_source", "level_provenance"))]
+    event_lifecycle = build_event_lifecycles(level_events, as_of=candles[-1].time)
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
