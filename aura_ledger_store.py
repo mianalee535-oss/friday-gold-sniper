@@ -73,7 +73,12 @@ def _fsync_parent_directory(target: Path) -> bool:
     except OSError:
         return False
     finally:
-        os.close(directory_fd)
+        try:
+            os.close(directory_fd)
+        except OSError:
+            # The atomic replace may already be committed. A descriptor-close
+            # failure must downgrade durability, not escape as a failed append.
+            return False
 
 
 def _atomic_commit(target: Path, entries: list[dict],
