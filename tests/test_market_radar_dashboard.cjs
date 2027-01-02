@@ -89,6 +89,8 @@ test("rejects actionable or malformed liquidity intelligence snapshots", () => {
 
 test("rejects liquidity snapshots whose summary counts disagree with level states", () => {
   const base = { status: "READY", research_only: true, actionable: false,
+    multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
+      timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
     timeframes: { M5: { status: "READY", last_closed_candle: "t",
       liquidity: { levels: [{ kind: "BUY_SIDE", price: 2000, source: "TEST",
         state: "ACTIVE", formed_at: "t", confirmed_at: "t" }],
