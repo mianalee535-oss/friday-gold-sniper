@@ -297,7 +297,10 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
             return unavailable_level("Invalid level formation timestamp at index " + str(level_index))
         try:
             formed_stamp = _stamp(formed_at)
-            if formed_stamp > stamps[-1]:
+            # A level confirmed at the current candle's close was not
+            # knowable during that candle's earlier high/low excursion.
+            # First permit it on a strictly later decision candle.
+            if formed_stamp >= stamps[-1]:
                 continue
         except (TypeError, ValueError, OverflowError):
             return unavailable_level("Invalid level formation timestamp at index " + str(level_index))
