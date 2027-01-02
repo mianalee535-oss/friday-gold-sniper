@@ -73,6 +73,8 @@ def _forward_labels(prefix, future):
     net = closes[-1] - closes[0]
     efficiency = abs(net) / path if path > 0 else 0.0
     displacement = abs(net) / baseline_atr
+    if not all(_finite(value) for value in (path, net, efficiency, displacement)):
+        return None
     if displacement >= 1.0 and efficiency >= 0.55:
         direction_label = "BULLISH" if net > 0 else "BEARISH"
         regime_label = "TRENDING_UP" if net > 0 else "TRENDING_DOWN"
@@ -89,6 +91,8 @@ def _forward_labels(prefix, future):
                              abs(candle.low - previous_close)))
         previous_close = candle.close
     realized_ratio = (sum(future_tr) / len(future_tr)) / baseline_atr
+    if not _finite(realized_ratio):
+        return None
     volatility_label = ("HIGH" if realized_ratio >= 1.5 else
                         "LOW" if realized_ratio <= 0.7 else "NORMAL")
 
