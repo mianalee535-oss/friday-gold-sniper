@@ -77,3 +77,13 @@ test("rejects actionable or malformed liquidity intelligence snapshots", () => {
   assert.equal(validateLiquidityPayload({ ...base, timeframes: { M5: { ...base.timeframes.M5,
     zones: [{ kind: "BULL_OB", low: 2010, high: 2000, state: "ACTIVE" }] } } }), false);
 });
+
+test("rejects liquidity snapshots with missing summary counters", () => {
+  const base = { status: "READY", research_only: true, actionable: false,
+    timeframes: { M5: { status: "READY", last_closed_candle: "t",
+      liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
+      structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
+  const broken = structuredClone(base);
+  delete broken.timeframes.M5.liquidity.swept_count;
+  assert.equal(validateLiquidityPayload(broken), false);
+});
