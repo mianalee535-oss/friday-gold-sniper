@@ -72,7 +72,7 @@ def adapt_framework_reports(reports, metadata, bars_by_framework=None):
                 or not isinstance(meta.get("provenance"), str) or not meta["provenance"].strip()
                 or not isinstance(meta.get("timeframe"), str) or not meta["timeframe"].strip()):
             return {**unavailable, "reason": framework + " source metadata is not verified."}
-        state = _get(report, "state")
+        state = _get(report, "state", _get(report, "status"))
         if state not in ("VERIFIED", "SCANNED"):
             skipped.append(framework)
             continue
