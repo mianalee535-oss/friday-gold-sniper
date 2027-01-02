@@ -347,3 +347,56 @@ test("rejects lifecycle timestamps, age and duplicate event-index inconsistencie
   delete missingAsOf.as_of;
   assert.equal(validateEventLifecyclePayload(missingAsOf), false);
 });
+
+
+function frameworkFixture() {
+  const asOf = "2027-01-01T00:22:00Z";
+  return { status: "READY", as_of: asOf, alignment: "ALIGNED_BULLISH",
+    direction: "BULLISH", framework_count: 2, directional_framework_count: 2,
+    research_only: true, actionable: false,
+    limitations: ["Agreement is not statistical independence."],
+    frameworks: [
+      { framework: "AUCTION", state: "DIRECTIONAL", direction: "BULLISH",
+        observation_count: 1, active_count: 1, stale_count: 0,
+        directions: ["BULLISH"], observation_ids: ["a1"] },
+      { framework: "STRUCTURE", state: "DIRECTIONAL", direction: "BULLISH",
+        observation_count: 1, active_count: 1, stale_count: 0,
+        directions: ["BULLISH"], observation_ids: ["s1"] }
+    ],
+    observations: [
+      { framework: "AUCTION", direction: "BULLISH", observation_id: "a1",
+        observed_at: "2027-01-01T00:20:00Z", classification: "ABOVE_VALUE",
+        source_id: "profile-1", provenance: "PROFILE_V1", timeframe: "M15",
+        age_seconds: 120, stale_after_seconds: 1800, state: "ACTIVE" },
+      { framework: "STRUCTURE", direction: "BULLISH", observation_id: "s1",
+        observed_at: "2027-01-01T00:21:00Z", classification: "BULLISH_BOS",
+        source_id: "ohlc-1", provenance: "OHLC_V1", timeframe: "M5",
+        age_seconds: 60, stale_after_seconds: 1800, state: "ACTIVE" }
+    ] };
+}
+test("accepts valid multi-framework agreement and replay envelope", () => {
+  const value = frameworkFixture();
+  assert.equal(validateFrameworkIntelligencePayload(value), true);
+  assert.equal(validateFrameworkIntelligencePayload({ framework_intelligence: value,
+    status: "REPLAYED", research_only: true }), true);
+});
+test("rejects cross-framework count, direction, provenance and actionable mismatches", () => {
+  const base = frameworkFixture();
+  assert.equal(validateFrameworkIntelligencePayload({ ...base, actionable: true }), false);
+  const wrongCount = structuredClone(base); wrongCount.framework_count = 3;
+  assert.equal(validateFrameworkIntelligencePayload(wrongCount), false);
+  const badSource = structuredClone(base); badSource.observations[0].provenance = "";
+  assert.equal(validateFrameworkIntelligencePayload(badSource), false);
+  const badDirection = structuredClone(base); badDirection.alignment = "ALIGNED_BEARISH";
+  assert.equal(validateFrameworkIntelligencePayload(badDirection), false);
+  const duplicate = structuredClone(base); duplicate.observations[1].observation_id = "a1";
+  assert.equal(validateFrameworkIntelligencePayload(duplicate), false);
+});
+test("rejects stale and future-dated framework observations when their state is inconsistent", () => {
+  const future = structuredClone(frameworkFixture());
+  future.observations[0].observed_at = "2027-01-01T00:23:00Z";
+  assert.equal(validateFrameworkIntelligencePayload(future), false);
+  const stale = structuredClone(frameworkFixture());
+  stale.observations[0].state = "STALE";
+  assert.equal(validateFrameworkIntelligencePayload(stale), false);
+});
