@@ -1,0 +1,117 @@
+name: F.R.I.D.A.Y. Jarvis Dashboard Screenshot
+
+on:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - ".github/workflows/friday2-jarvis-screenshot.yml"
+      - "friday2_liquidity_cli.py"
+      - "friday2_liquidity_intelligence.py"
+      - "market-radar-dashboard/**"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful historical workflow run containing historical_xauusd.json"
+        required: true
+        default: "53284693662"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || '53284693662' }}
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: friday-2.0-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Setup Chrome
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2.2.0
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
+      - name: Download previously verified historical archive
+        uses: actions/download-artifact@v7.0.2
+        with:
+          name: friday2-xauusd-backtest-${{ env.SOURCE_RUN_ID }}
+          run-id: ${{ env.SOURCE_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: source
+
+      - name: Build latest bounded liquidity snapshot
+        run: |
+          python - <<'PY'
+          import json, os
+          raw = json.load(open("source/historical_xauusd.json", encoding="utf-8"))
+          archive = {}
+          for timeframe in ("M5", "M15", "H1", "H4"):
+              rows = raw.get(timeframe, [])[-500:]
+              if len(rows) < 15:
+                  raise SystemExit(f"Insufficient {timeframe} history in source archive")
+              archive[timeframe] = [{
+                  "time": row["datetime"],
+                  "open": row["open"], "high": row["high"],
+                  "low": row["low"], "close": row["close"],
+              } for row in rows]
+          with open("liquidity-input.json", "w", encoding="utf-8") as stream:
+              json.dump(archive, stream, allow_nan=False)
+          PY
+          python friday2_liquidity_cli.py --input liquidity-input.json --output liquidity-intelligence-report.json
+          python - <<'PY'
+          import json, os
+          path = "liquidity-intelligence-report.json"
+          report = json.load(open(path, encoding="utf-8"))
+          report["snapshot_provenance"] = {
+              "source": "Dukascopy XAUUSD BID historical archive",
+              "source_workflow_run_id": int(os.environ["SOURCE_RUN_ID"]),
+              "bars_per_timeframe": 500,
+              "historical_only": True,
+          }
+          with open(path, "w", encoding="utf-8") as stream:
+              json.dump(report, stream, indent=2, allow_nan=False)
+              stream.write("\\n")
+          PY
+
+      - name: Serve local dashboard
+        run: |
+          cp liquidity-intelligence-report.json market-radar-dashboard/liquidity-intelligence-report.json
+          python -m http.server 8765 --directory market-radar-dashboard > /tmp/friday-dashboard-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8765/ > /dev/null; then break; fi
+            sleep 1
+          done
+
+      - name: Capture real dashboard screenshot
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          test -x "$CHROME_PATH"
+          URL="http://127.0.0.1:8765/?liquiditySnapshot=liquidity-intelligence-report.json"
+          "$CHROME_PATH" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=5000 --dump-dom "$URL" > /tmp/friday-dashboard-dom.html
+          grep -q "Loaded read-only historical preview:" /tmp/friday-dashboard-dom.html
+          "$CHROME_PATH" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=1600,2600 --virtual-time-budget=5000 --screenshot=friday-jarvis-dashboard.png "$URL"
+          test -s friday-jarvis-dashboard.png
+
+      - name: Upload screenshot and research snapshot
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: friday2-jarvis-dashboard-${{ github.run_id }}
+          path: |
+            friday-jarvis-dashboard.png
+            liquidity-intelligence-report.json
+          if-no-files-found: error
+          retention-days: 14
