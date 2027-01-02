@@ -410,6 +410,8 @@ function validateEventLifecyclePayload(payload) {
       || data.limitations.some(item => typeof item !== "string" || !item.length)) return false;
   const parse = value => typeof value === "string" && Number.isFinite(Date.parse(value))
     ? Date.parse(value) : null;
+  const asOf = parse(data.as_of);
+  if (asOf === null) return false;
   const seen = new Set();
   for (const item of data.lifecycles) {
     if (!isRecord(item) || !["DETECTED", "DEVELOPING", "REPEATED_EVIDENCE", "CONFLICTED", "STALE"].includes(item.state)
@@ -430,7 +432,9 @@ function validateEventLifecyclePayload(payload) {
         || typeof item.stale_after_seconds !== "number" || !Number.isFinite(item.stale_after_seconds) || item.stale_after_seconds <= 0
         || item.outcome !== "NOT_EVALUATED" || item.probability !== null) return false;
     const first = parse(item.first_seen), last = parse(item.last_seen);
-    if (first === null || last === null || first > last) return false;
+    if (first === null || last === null || first > last || last > asOf
+        || Math.abs(item.age_seconds - (asOf - last) / 1000) > 0.002
+        || new Set(item.event_indices).size !== item.event_indices.length) return false;
     const identity = [item.level_price, item.level_kind, item.level_source, item.level_provenance].join("|");
     if (seen.has(identity)) return false;
     seen.add(identity);
