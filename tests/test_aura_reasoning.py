@@ -97,6 +97,26 @@ class AURAReasoningTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reason_over_market([], {}, min_independent_families=1)
 
+    def test_oversized_findings_generator_is_bounded_and_unavailable(self):
+        rows = (finding(f"family-{i}") for i in range(100))
+        result = reason_over_market(rows, {}, max_findings=5)
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("5-finding limit" in issue for issue in result.reasons))
+
+    def test_findings_iterator_runtime_error_fails_closed(self):
+        def broken():
+            yield finding("structure")
+            raise RuntimeError("untrusted iterator failure")
+
+        result = reason_over_market(broken(), {})
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("could not be read safely" in issue
+                            for issue in result.reasons))
+
+    def test_invalid_finding_limit_fails_closed(self):
+        result = reason_over_market([], {}, max_findings=True)
+        self.assertEqual(result.state, "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
