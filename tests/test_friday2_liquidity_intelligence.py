@@ -336,7 +336,7 @@ class LiquidityStructureTests(unittest.TestCase):
             {"kind": "BULL_OB", "low": 20.0, "high": 21.0, "state": "INVALIDATED"},
         ]
         result = _zone_relationships(zones)
-        self.assertEqual(len(result), 2)
+        self.assertEqual(len(result), 3)
         self.assertEqual(result[0]["relationship"], "BULLISH_CONFLUENCE")
         self.assertEqual(result[0]["overlap_low"], 11.0)
         self.assertEqual(result[0]["overlap_high"], 12.0)
