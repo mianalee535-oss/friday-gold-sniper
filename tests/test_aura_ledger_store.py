@@ -258,6 +258,16 @@ class AURALedgerStoreTests(unittest.TestCase):
         result = append_ledger_batch(self.path, [BrokenMapping()])
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertFalse(self.path.exists())
+    def test_batch_total_byte_limit_is_enforced_incrementally(self):
+        with patch("aura_ledger_store.MAX_LEDGER_BYTES", 1200):
+            result = append_ledger_batch(self.path, [
+                {"event_id": "large-1", "occurred_at": "2027-01-01T10:00:00Z",
+                 "instrument": "XAUUSD", "state": "NO_TRADE", "snapshot": {"data": "a" * 700}},
+                {"event_id": "large-2", "occurred_at": "2027-01-01T10:15:00Z",
+                 "instrument": "XAUUSD", "state": "NO_TRADE", "snapshot": {"data": "b" * 700}},
+            ])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
 
 if __name__ == "__main__":
     unittest.main()
