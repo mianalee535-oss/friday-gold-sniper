@@ -62,6 +62,11 @@ class LiquidityReplayTests(unittest.TestCase):
         self.assertEqual(result["status"], "LIMIT_REACHED")
         self.assertEqual(result["snapshot_count"], 3)
 
+    def test_replay_rejects_oversized_archives_before_analysis(self):
+        result = replay_liquidity_structure({"M5": candles(501)})
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertIn("limit exceeded", result["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()
