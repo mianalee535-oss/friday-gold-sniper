@@ -111,6 +111,24 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                 "label_type": "EXCURSION_ONLY_NOT_TRADE_OUTCOME",
             })
 
+    # Group decision candles whose forward-label windows overlap. Two
+    # horizons overlap when their decision indices differ by less than the
+    # horizon length. This is a dependence diagnostic, not an independence
+    # correction or a claim that clusters are statistically independent.
+    decision_indices = sorted({record["decision_index"] for record in records})
+    cluster_for_index = {}
+    cluster_id = -1
+    previous_index = None
+    for decision_index in decision_indices:
+        if previous_index is None or decision_index - previous_index >= horizon:
+            cluster_id += 1
+        cluster_for_index[decision_index] = cluster_id
+        previous_index = decision_index
+    cluster_sizes = defaultdict(int)
+    for record in records:
+        record["overlap_cluster_id"] = cluster_for_index[record["decision_index"]]
+        cluster_sizes[record["overlap_cluster_id"]] += 1
+
     grouped = defaultdict(list)
     for record in records:
         grouped[record["event_type"]].append(record)
@@ -119,6 +137,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         measured = [r for r in group if r["directional_mfe_points"] is not None]
         summary[kind] = {
             "event_count": len(group),
+            "overlap_cluster_count": len({r["overlap_cluster_id"] for r in group}),
             "directional_excursion_count": len(measured),
             "mean_directional_mfe_points": (
                 round(sum(r["directional_mfe_points"] for r in measured) / len(measured), 5)
@@ -130,6 +149,12 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
     return {
         "status": "REPLAYED", "decision_count": len(candles) - horizon - 4,
         "event_count": len(records), "events": records, "summary": summary,
+        "overlap_diagnostics": {
+            "cluster_count": len(cluster_sizes),
+            "max_events_in_cluster": max(cluster_sizes.values(), default=0),
+            "definition": "Decision candles are clustered when forward-label windows overlap",
+            "clusters_are_independent": False,
+        },
         "gap_check": {"enabled": max_gap_seconds is not None,
                       "max_gap_seconds": max_gap_seconds},
         "limitations": [
