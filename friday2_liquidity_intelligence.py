@@ -1,0 +1,215 @@
+"""Integrated causal liquidity and market-structure intelligence.
+
+Research-only: deterministic OHLC hypotheses, not institutional order-flow data,
+not a trade signal, and never an execution authorization.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict
+from datetime import datetime, timezone
+from math import isfinite
+from typing import Any
+
+from friday2_core import (
+    Candle, Zone, atr, swing_points, equal_levels, detect_fvg,
+    detect_order_blocks, detect_supply_demand_zones,
+)
+
+
+def _time(value: str) -> datetime:
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo is None or stamp.utcoffset() is None:
+        raise ValueError("timestamps must be timezone-aware")
+    return stamp.astimezone(timezone.utc)
+
+
+def _valid_candles(candles: Any) -> bool:
+    if not isinstance(candles, list) or len(candles) < 12:
+        return False
+    previous = None
+    for candle in candles:
+        if not isinstance(candle, Candle):
+            return False
+        values = (candle.open, candle.high, candle.low, candle.close)
+        if any(not isinstance(v, (int, float)) or isinstance(v, bool)
+               or not isfinite(v) or v <= 0 for v in values):
+            return False
+        if candle.low > min(candle.open, candle.close) or candle.high < max(candle.open, candle.close):
+            return False
+        try:
+            stamp = _time(candle.time)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        if previous is not None and stamp <= previous:
+            return False
+        previous = stamp
+    return True
+
+
+def _level(kind: str, price: float, source: str, timeframe: str,
+           formed_at: str, confirmed_at: str | None = None) -> dict:
+    return {"kind": kind, "price": round(float(price), 2), "source": source,
+            "timeframe": timeframe, "formed_at": formed_at,
+            "confirmed_at": confirmed_at or formed_at}
+
+
+def _level_lifecycle(candles: list[Candle], level: dict, tolerance: float) -> dict:
+    """Classify level state using candles strictly after confirmation."""
+    price = level["price"]
+    kind = level["kind"]
+    state = "ACTIVE"
+    tests = 0
+    sweep = None
+    break_event = None
+    for candle in candles:
+        if _time(candle.time) <= _time(level["confirmed_at"]):
+            continue
+        overlaps = candle.low <= price + tolerance and candle.high >= price - tolerance
+        if overlaps:
+            tests += 1
+        if kind == "BUY_SIDE":
+            if candle.high > price + tolerance and candle.close < price:
+                state, sweep = "SWEPT_RECLAIMED", {
+                    "time": candle.time, "extreme": round(candle.high, 2)}
+            elif candle.close > price + tolerance:
+                state, break_event = "BROKEN_ACCEPTED", {"time": candle.time}
+        else:
+            if candle.low < price - tolerance and candle.close > price:
+                state, sweep = "SWEPT_RECLAIMED", {
+                    "time": candle.time, "extreme": round(candle.low, 2)}
+            elif candle.close < price - tolerance:
+                state, break_event = "BROKEN_ACCEPTED", {"time": candle.time}
+        if state != "ACTIVE":
+            # Keep the first decisive lifecycle transition; later bars must
+            # not rewrite the historical event into a different state.
+            break
+    return {**level, "state": state, "tests": tests,
+            "sweep": sweep, "break": break_event}
+
+
+def _zone_lifecycle(candles: list[Candle], zone: Zone) -> dict:
+    known = zone.confirmed_at or zone.formed_at
+    state = "INVALIDATED" if zone.invalidated else "ACTIVE"
+    mitigation = None
+    for candle in candles:
+        if _time(candle.time) <= _time(known):
+            continue
+        overlaps = candle.low <= zone.high and candle.high >= zone.low
+        if overlaps and mitigation is None:
+            mitigation = candle.time
+            state = "MITIGATED"
+        invalid = ((zone.kind in ("DEMAND", "BULL_OB", "BULL_FVG") and candle.close < zone.low)
+                   or (zone.kind in ("SUPPLY", "BEAR_OB", "BEAR_FVG") and candle.close > zone.high))
+        if invalid:
+            state = "INVALIDATED"
+            break
+    return {**asdict(zone), "state": state, "first_mitigation": mitigation}
+
+
+def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
+    """Build multi-timeframe liquidity, structure, zone lifecycle and trap context."""
+    if not isinstance(candles_by_timeframe, dict) or not candles_by_timeframe:
+        return {"status": "UNAVAILABLE", "research_only": True,
+                "reason": "No timeframe candle archive supplied."}
+    allowed = {"M5", "M15", "H1", "H4"}
+    if any(tf not in allowed or not _valid_candles(rows)
+           for tf, rows in candles_by_timeframe.items()):
+        return {"status": "UNAVAILABLE", "research_only": True,
+                "reason": "Invalid, insufficient, or non-chronological closed candles."}
+    output = {}
+    for timeframe, candles in sorted(candles_by_timeframe.items()):
+        current_atr = atr(candles)
+        if current_atr is None or not isfinite(current_atr) or current_atr <= 0:
+            output[timeframe] = {"status": "UNAVAILABLE", "reason": "ATR warm-up unavailable."}
+            continue
+        tolerance = max(current_atr * 0.15, 0.01)
+        highs, lows = swing_points(candles, left=2, right=2)
+        levels = []
+        for index, price in highs[-20:]:
+            confirmed = candles[index + 2].time
+            levels.append(_level("BUY_SIDE", price, "CONFIRMED_SWING_HIGH",
+                                 timeframe, candles[index].time, confirmed))
+        for index, price in lows[-20:]:
+            confirmed = candles[index + 2].time
+            levels.append(_level("SELL_SIDE", price, "CONFIRMED_SWING_LOW",
+                                 timeframe, candles[index].time, confirmed))
+        for price in equal_levels(highs[-20:], tolerance)[-10:]:
+            levels.append(_level("BUY_SIDE", price, "EQH_CLUSTER", timeframe,
+                                 candles[-1].time))
+        for price in equal_levels(lows[-20:], tolerance)[-10:]:
+            levels.append(_level("SELL_SIDE", price, "EQL_CLUSTER", timeframe,
+                                 candles[-1].time))
+        # Prior session extremes are included only when a distinct prior UTC day
+        # exists in the supplied archive; no missing session is synthesized.
+        latest_day = _time(candles[-1].time).date()
+        prior_days = sorted({_time(c.time).date() for c in candles
+                             if _time(c.time).date() < latest_day})
+        if prior_days:
+            prior = [c for c in candles if _time(c.time).date() == prior_days[-1]]
+            levels.extend([
+                _level("BUY_SIDE", max(c.high for c in prior), "PDH", timeframe,
+                       prior[-1].time),
+                _level("SELL_SIDE", min(c.low for c in prior), "PDL", timeframe,
+                       prior[-1].time),
+            ])
+        lifecycle = [_level_lifecycle(candles, item, tolerance) for item in levels]
+        active = [x for x in lifecycle if x["state"] == "ACTIVE"]
+        sweeps = [x for x in lifecycle if x["state"] == "SWEPT_RECLAIMED"]
+        broken = [x for x in lifecycle if x["state"] == "BROKEN_ACCEPTED"]
+
+        # Structure uses the latest confirmed swing as the protected reference.
+        # BOS/CHoCH labels are conditional OHLC descriptions, not order-flow facts.
+        last = candles[-1]
+        latest_high = highs[-1] if highs else None
+        latest_low = lows[-1] if lows else None
+        previous_direction = "NEUTRAL"
+        if len(highs) >= 2 and len(lows) >= 2:
+            previous_direction = ("BULLISH" if highs[-1][1] > highs[-2][1]
+                                  and lows[-1][1] > lows[-2][1] else
+                                  "BEARISH" if highs[-1][1] < highs[-2][1]
+                                  and lows[-1][1] < lows[-2][1] else "NEUTRAL")
+        structure_events = []
+        if latest_high and last.close > latest_high[1]:
+            structure_events.append({"kind": "BULLISH_BOS" if previous_direction == "BULLISH"
+                                     else "BULLISH_CHOCH", "level": round(latest_high[1], 2),
+                                     "time": last.time, "close_confirmed": True})
+        if latest_low and last.close < latest_low[1]:
+            structure_events.append({"kind": "BEARISH_BOS" if previous_direction == "BEARISH"
+                                     else "BEARISH_CHOCH", "level": round(latest_low[1], 2),
+                                     "time": last.time, "close_confirmed": True})
+
+        zones = detect_supply_demand_zones(candles, timeframe, current_atr)
+        zones += detect_order_blocks(candles, timeframe, current_atr)
+        zones += detect_fvg(candles, timeframe)
+        zone_states = [_zone_lifecycle(candles, zone) for zone in zones[-60:]]
+        traps = []
+        for event in sweeps:
+            side = "BEARISH_TRAP" if event["kind"] == "BUY_SIDE" else "BULLISH_TRAP"
+            traps.append({"kind": side, "level": event["price"],
+                          "time": event["sweep"]["time"],
+                          "basis": "Wick-through then close back across confirmed level"})
+        for event in broken:
+            traps.append({"kind": "ACCEPTED_BREAK_NOT_TRAP", "level": event["price"],
+                          "time": event["break"]["time"],
+                          "basis": "Close beyond level; follow-through not inferred"})
+        output[timeframe] = {
+            "status": "READY", "last_closed_candle": last.time,
+            "atr14_sma": round(current_atr, 5),
+            "liquidity": {"levels": lifecycle, "active_count": len(active),
+                          "swept_count": len(sweeps), "accepted_break_count": len(broken)},
+            "structure": {"prior_direction": previous_direction,
+                          "latest_confirmed_swing_high": round(latest_high[1], 2) if latest_high else None,
+                          "latest_confirmed_swing_low": round(latest_low[1], 2) if latest_low else None,
+                          "events": structure_events},
+            "zones": zone_states, "trap_hypotheses": traps,
+            "limitations": ["OHLC-derived hypotheses only; no order-book or broker positioning data.",
+                            "Swing levels become known only after the right-side confirmation bars close.",
+                            "A close beyond a level is not proof of sustained acceptance.",
+                            "Research-only; no entry, probability, or execution authorization."]
+        }
+    if not output or all(item.get("status") != "READY" for item in output.values()):
+        return {"status": "UNAVAILABLE", "research_only": True,
+                "timeframes": output, "reason": "No timeframe produced valid intelligence."}
+    return {"status": "READY", "research_only": True, "actionable": False,
+            "timeframes": output,
+            "summary": "Liquidity and structure hypotheses generated from validated closed candles only."}
