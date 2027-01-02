@@ -267,5 +267,31 @@ class MarketRadarReplayTests(unittest.TestCase):
                 self.assertIsNone(event["directional_mfe_points"])
 
 
+    def test_overlap_cluster_bounds_compare_instants_not_offset_strings(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8
+        data = make_candles(rows)
+        plus_five = timezone(timedelta(hours=5))
+        mixed = []
+        for index, candle in enumerate(data):
+            stamp = datetime.fromisoformat(candle.time)
+            if index % 2:
+                stamp = stamp.astimezone(plus_five)
+            mixed.append(Candle(stamp.isoformat(), candle.open, candle.high,
+                                candle.low, candle.close))
+        result = replay_market_radar(mixed, [make_level()], horizon=3)
+        self.assertEqual(result["status"], "REPLAYED")
+        self.assertTrue(result["events"])
+        parse = lambda value: datetime.fromisoformat(value.replace("Z", "+00:00"))
+        for cluster in result["overlap_diagnostics"]["clusters"]:
+            members = [event for event in result["events"]
+                       if event["overlap_cluster_id"] == cluster["cluster_id"]]
+            self.assertEqual(
+                parse(cluster["label_start_time"]),
+                min(parse(event["label_start_time"]) for event in members))
+            self.assertEqual(
+                parse(cluster["label_end_time"]),
+                max(parse(event["label_end_time"]) for event in members))
+
+
 if __name__ == "__main__":
     unittest.main()
