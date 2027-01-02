@@ -93,6 +93,12 @@ class AURANewsTests(unittest.TestCase):
             "2027-01-04T10:02:00Z", "XAUUSD", feed(), minimum_impact=[])
         self.assertEqual(result.state, "UNAVAILABLE")
 
+    def test_extreme_blackout_window_fails_closed(self):
+        result = verify_news_risk(
+            "2027-01-04T10:02:00Z", "XAUUSD",
+            feed([event(blackout_before_seconds=10**100)]))
+        self.assertEqual(result.state, "UNAVAILABLE")
+
     def test_wildcard_instrument_event_applies(self):
         result = verify_news_risk(
             "2027-01-04T10:02:00Z", "XAUUSD",
