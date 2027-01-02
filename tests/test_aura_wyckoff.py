@@ -67,6 +67,11 @@ class AURAWyckoffTests(unittest.TestCase):
         bars[-1]["low"] = 102.0
         self.assertEqual(detect_wyckoff_events(bars, 10).state, "UNAVAILABLE")
 
+    def test_non_string_timestamp_fails_closed(self):
+        bars = make_bars()
+        bars[-1]["close_time"] = None
+        self.assertEqual(detect_wyckoff_events(bars, 10).state, "UNAVAILABLE")
+
     def test_naive_timestamp_fails_closed(self):
         bars = make_bars()
         bars[-1]["close_time"] = "2027-01-01T00:11:00"
