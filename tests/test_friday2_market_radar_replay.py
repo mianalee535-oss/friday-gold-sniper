@@ -422,5 +422,24 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertEqual(result["adaptive_evidence_weights"]["weights"], [])
         self.assertFalse(result["adaptive_evidence_weights"]["actionable"])
 
+
+    def test_replay_integrates_adaptive_weight_stability_audit(self):
+        rows = make_candles([(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8)
+        def snapshot(day, a, b):
+            return {"status": "READY", "as_of": f"2027-01-0{day}T00:00:00Z",
+                "regime": "TRENDING_UP", "sample_count": 20,
+                "weights": [{"source_group_id": 1, "weight": a},
+                            {"source_group_id": 2, "weight": b}],
+                "research_only": True, "actionable": False,
+                "probabilities_available": False}
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=2,
+            adaptive_weight_snapshots=[snapshot(1, 0.6, 0.4),
+                                       snapshot(2, 0.55, 0.45),
+                                       snapshot(3, 0.7, 0.3)],
+            adaptive_weight_drift_tolerance=0.2)
+        self.assertEqual(result["adaptive_weight_stability"]["status"], "MEASURED")
+        self.assertEqual(result["adaptive_weight_stability"]["tolerance_assessment"],
+                         "WITHIN_CALLER_TOLERANCE")
+
 if __name__ == "__main__":
     unittest.main()
