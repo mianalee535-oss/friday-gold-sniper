@@ -56,6 +56,22 @@ def canonical_event_id(instrument: str, occurred_at: str) -> str:
     return f"{instrument.strip()}:{instant.isoformat()}"
 
 
+def _bounded_snapshot_copy(snapshot: Mapping, limit: int = MAX_SNAPSHOT_BYTES) -> dict:
+    """Clone JSON data while stopping when its encoded size exceeds limit."""
+    encoder = json.JSONEncoder(sort_keys=True, ensure_ascii=False, allow_nan=False,
+                               separators=(",", ":"))
+    chunks = []
+    size = 0
+    for chunk in encoder.iterencode(snapshot):
+        size += len(chunk.encode("utf-8"))
+        if size > limit:
+            raise ValueError(f"snapshot exceeds the {limit}-byte safety limit")
+        chunks.append(chunk)
+    cloned = json.loads("".join(chunks))
+    if not isinstance(cloned, dict):
+        raise ValueError("snapshot must encode to a JSON object")
+    return cloned
+
 def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
                        instrument: str, state: str, snapshot: Mapping,
                        previous_hash: str = GENESIS_HASH) -> dict:
@@ -75,13 +91,9 @@ def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
     if not isinstance(previous_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", previous_hash):
         raise ValueError("previous_hash must be a 64-character lowercase SHA-256 hex digest")
     try:
-        safe_snapshot = json.loads(json.dumps(snapshot, sort_keys=True,
-                                              ensure_ascii=False, allow_nan=False))
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError("snapshot must contain finite JSON-compatible values") from exc
-    snapshot_size = len(json.dumps(safe_snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8"))
-    if snapshot_size > MAX_SNAPSHOT_BYTES:
-        raise ValueError(f"snapshot exceeds the {MAX_SNAPSHOT_BYTES}-byte safety limit")
+        safe_snapshot = _bounded_snapshot_copy(snapshot)
+    except (TypeError, ValueError, OverflowError, RecursionError) as exc:
+        raise ValueError("snapshot must be bounded finite JSON-compatible data") from exc
     entry = {
         "sequence": sequence, "event_id": event_id, "occurred_at": occurred_at,
         "instrument": instrument, "state": state, "snapshot": safe_snapshot,
@@ -92,42 +104,55 @@ def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
 
 
 def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
-    """Verify schema, order, unique IDs, chain links and record digests."""
+    """Verify schema, order, unique IDs, chain links and bounded record digests."""
     if not isinstance(entries, (list, tuple)):
         return False, ("Ledger must be a list or tuple.",)
-    if len(entries) > MAX_LEDGER_RECORDS:
-        return False, (f"Ledger exceeds the {MAX_LEDGER_RECORDS}-record safety limit.",)
+    try:
+        if len(entries) > MAX_LEDGER_RECORDS:
+            return False, (f"Ledger exceeds the {MAX_LEDGER_RECORDS}-record safety limit.",)
+    except Exception:
+        return False, ("Ledger length could not be inspected safely.",)
     issues = []
     previous_hash = GENESIS_HASH
     seen_ids = set()
     for index, entry in enumerate(entries, start=1):
-        if not isinstance(entry, Mapping) or set(entry) != _ENTRY_FIELDS:
-            issues.append(f"Entry {index}: malformed schema.")
-            break
-        if (not isinstance(entry.get("sequence"), int)
-                or isinstance(entry.get("sequence"), bool) or entry.get("sequence") != index):
-            issues.append(f"Entry {index}: sequence is not contiguous.")
-        event_id = entry.get("event_id")
-        if not isinstance(event_id, str) or not event_id.strip() or event_id in seen_ids:
-            issues.append(f"Entry {index}: event_id is missing or duplicated.")
-        else:
-            seen_ids.add(event_id)
-        if not _valid_timestamp(entry.get("occurred_at")):
-            issues.append(f"Entry {index}: timestamp is invalid.")
-        if not isinstance(entry.get("instrument"), str) or not entry["instrument"].strip():
-            issues.append(f"Entry {index}: instrument is invalid.")
-        if not isinstance(entry.get("state"), str) or entry.get("state") not in ALLOWED_STATES:
-            issues.append(f"Entry {index}: state is not permitted.")
-        if not isinstance(entry.get("snapshot"), Mapping):
-            issues.append(f"Entry {index}: snapshot is invalid.")
-        if entry.get("previous_hash") != previous_hash:
-            issues.append(f"Entry {index}: previous hash does not match the chain.")
         try:
-            digest = hashlib.sha256(_canonical_payload(entry).encode("utf-8")).hexdigest()
-        except (KeyError, TypeError, ValueError, OverflowError):
-            issues.append(f"Entry {index}: payload cannot be canonicalised.")
+            if not isinstance(entry, Mapping) or set(entry) != _ENTRY_FIELDS:
+                issues.append(f"Entry {index}: malformed schema.")
+                break
+            if (not isinstance(entry.get("sequence"), int)
+                    or isinstance(entry.get("sequence"), bool) or entry.get("sequence") != index):
+                issues.append(f"Entry {index}: sequence is not contiguous.")
+            event_id = entry.get("event_id")
+            if not isinstance(event_id, str) or not event_id.strip() or event_id in seen_ids:
+                issues.append(f"Entry {index}: event_id is missing or duplicated.")
+            else:
+                seen_ids.add(event_id)
+            if not _valid_timestamp(entry.get("occurred_at")):
+                issues.append(f"Entry {index}: timestamp is invalid.")
+            if not isinstance(entry.get("instrument"), str) or not entry["instrument"].strip():
+                issues.append(f"Entry {index}: instrument is invalid.")
+            if not isinstance(entry.get("state"), str) or entry.get("state") not in ALLOWED_STATES:
+                issues.append(f"Entry {index}: state is not permitted.")
+            snapshot = entry.get("snapshot")
+            if not isinstance(snapshot, Mapping):
+                issues.append(f"Entry {index}: snapshot is invalid.")
+            else:
+                try:
+                    _bounded_snapshot_copy(snapshot)
+                except (TypeError, ValueError, OverflowError, RecursionError):
+                    issues.append(f"Entry {index}: snapshot is not bounded finite JSON data.")
+            if entry.get("previous_hash") != previous_hash:
+                issues.append(f"Entry {index}: previous hash does not match the chain.")
+            try:
+                digest = hashlib.sha256(_canonical_payload(entry).encode("utf-8")).hexdigest()
+            except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
+                issues.append(f"Entry {index}: payload cannot be canonicalised.")
+                break
+            if entry.get("record_hash") != digest:
+                issues.append(f"Entry {index}: record hash mismatch.")
+            previous_hash = entry.get("record_hash") if isinstance(entry.get("record_hash"), str) else ""
+        except Exception:
+            issues.append(f"Entry {index}: record could not be inspected safely.")
             break
-        if entry.get("record_hash") != digest:
-            issues.append(f"Entry {index}: record hash mismatch.")
-        previous_hash = entry.get("record_hash") if isinstance(entry.get("record_hash"), str) else ""
     return not issues, tuple(issues)
