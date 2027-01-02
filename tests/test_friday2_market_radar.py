@@ -25,6 +25,36 @@ class MarketRadarTests(unittest.TestCase):
         self.assertEqual(highs[0]["pivot_time"], candles(rows)[2].time)
         self.assertEqual(highs[0]["formed_at"], candles(rows)[4].time)
 
+    def test_swing_level_formation_is_never_backdated_before_confirmation(self):
+        rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
+                (102,103,100,101), (101,102,99,100), (100,101,98,99)]
+        data = candles(rows)
+        mapped = map_confirmed_swing_levels(data, left_bars=2, right_bars=2)
+        high = next(item for item in mapped["levels"]
+                    if item["kind"] == "BUY_SIDE" and item["price"] == 105.0)
+        self.assertEqual(high["formed_at"], data[4].time)
+        self.assertEqual(high["pivot_time"], data[2].time)
+        before_confirmation = map_confirmed_swing_levels(
+            data[:4], left_bars=2, right_bars=2)
+        self.assertEqual(before_confirmation["status"], "UNAVAILABLE")
+        self.assertFalse(any(item["price"] == 105.0
+                             for item in before_confirmation["levels"]))
+
+    def test_integrated_scan_does_not_retroactively_emit_unconfirmed_swing(self):
+        rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
+                (102,103,100,101)]
+        early = scan_market_events_with_mapped_levels(candles(rows))
+        self.assertEqual(early["status"], "UNAVAILABLE")
+        self.assertEqual(early["events"], [])
+        confirmed_rows = rows + [(101,102,99,100)]
+        confirmed = scan_market_events_with_mapped_levels(candles(confirmed_rows))
+        self.assertEqual(confirmed["level_mapping"]["status"], "MAPPED")
+        self.assertEqual(confirmed["level_mapping"]["as_of"], candles(confirmed_rows)[-1].time)
+        self.assertTrue(all(event["time"] == candles(confirmed_rows)[-1].time
+                            for event in confirmed["events"]))
+        self.assertTrue(confirmed["research_only"])
+        self.assertFalse(confirmed["actionable"])
+
     def test_swing_level_not_emitted_before_right_side_confirmation(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
                 (104,103,100,101)]
