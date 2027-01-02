@@ -56,6 +56,24 @@ def _valid_candles(candles: Any) -> bool:
     return True
 
 
+def _valid_timeframe_candles(candles: Any, timeframe: str) -> bool:
+    minutes = {"M5": 5, "M15": 15, "H1": 60, "H4": 240}.get(timeframe)
+    if minutes is None or not _valid_candles(candles):
+        return False
+    try:
+        previous = None
+        for candle in candles:
+            stamp = _time(candle.time)
+            if previous is not None:
+                seconds = (stamp - previous).total_seconds()
+                if seconds <= 0 or seconds % (minutes * 60) != 0:
+                    return False
+            previous = stamp
+        return True
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _level(kind: str, price: float, source: str, timeframe: str,
            formed_at: str, confirmed_at: str | None = None) -> dict:
     return {"kind": kind, "price": round(float(price), 2), "source": source,
@@ -122,10 +140,10 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
         return {"status": "UNAVAILABLE", "research_only": True,
                 "reason": "No timeframe candle archive supplied."}
     allowed = {"M5", "M15", "H1", "H4"}
-    if any(tf not in allowed or not _valid_candles(rows)
+    if any(tf not in allowed or not _valid_timeframe_candles(rows, tf)
            for tf, rows in candles_by_timeframe.items()):
         return {"status": "UNAVAILABLE", "research_only": True,
-                "reason": "Invalid, insufficient, or non-chronological closed candles."}
+                "reason": "Invalid, insufficient, non-chronological, or timeframe-misaligned closed candles."}
     output = {}
     for timeframe, candles in sorted(candles_by_timeframe.items()):
         current_atr = atr(candles)
