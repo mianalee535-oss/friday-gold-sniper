@@ -24,7 +24,9 @@ for (const [label, spec] of Object.entries(requests)) {
       format: "json",
       retryCount: 3,
       pauseBetweenRetriesMs: 1000,
-      retryOnEmpty: true,
+      // Empty daily buckets are normal on weekends and market holidays.
+      // The adapter rejects an entirely empty timeframe after the request.
+      retryOnEmpty: false,
       failAfterRetryCount: true,
     });
   } catch (error) {
