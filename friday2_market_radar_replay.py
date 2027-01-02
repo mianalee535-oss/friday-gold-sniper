@@ -11,6 +11,7 @@ from datetime import datetime
 import math
 
 from friday2_market_radar import scan_market_events
+from friday2_transition_intelligence import analyze_transition_sequences
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
@@ -218,9 +219,16 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                 round(sum(r["directional_mae_points"] for r in measured) / len(measured), 5)
                 if measured else None),
         }
+    transition_replay = analyze_transition_sequences(candles, levels)
+    transition_summary = {}
+    if transition_replay.get("status") == "READY":
+        for sequence in transition_replay.get("sequences", []):
+            state = sequence.get("status", "UNKNOWN")
+            transition_summary[state] = transition_summary.get(state, 0) + 1
+
     return {
         "status": "REPLAYED", "decision_count": len(candles) - horizon - 4,
-        "event_count": len(records), "events": records, "summary": summary,
+        "event_count": len(records), "events": records, "summary": summary,\n        "transition_sequences": transition_replay,\n        "transition_summary": transition_summary,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
