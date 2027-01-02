@@ -14,15 +14,17 @@ import friday2_preview
 
 def fresh_payload():
     now = datetime.now(timezone.utc)
-    old_stamp = (now - timedelta(hours=2)).isoformat()
-    fresh_stamp = (now - timedelta(minutes=15)).isoformat()
-    old = {"datetime": old_stamp, "open": 1998, "high": 2000,
-           "low": 1997, "close": 1999}
-    fresh = {"datetime": fresh_stamp, "open": 2000, "high": 2002,
-             "low": 1999, "close": 2001}
-    # Provider order is oldest-first; scanner must select max timestamp.
-    return {timeframe: [dict(old), dict(fresh)]
-            for timeframe in ("M5", "M15", "H1", "H4")}
+    latest_ages = {"M5": 15, "M15": 30, "H1": 120, "H4": 360}
+    intervals = {"M5": 5, "M15": 15, "H1": 60, "H4": 240}
+    payload = {}
+    for timeframe, latest_age in latest_ages.items():
+        older_stamp = (now - timedelta(minutes=latest_age + intervals[timeframe] * 2)).isoformat()
+        latest_stamp = (now - timedelta(minutes=latest_age)).isoformat()
+        older = {"datetime": older_stamp, "open": 1998, "high": 2000,
+                 "low": 1997, "close": 1999}
+        latest = {"datetime": latest_stamp, "open": 2000, "high": 2002,
+                  "low": 1999, "close": 2001}
+        payload[timeframe] = [older, latest]
 
 
 class PreviewRunnerTests(unittest.TestCase):
@@ -104,6 +106,33 @@ class PreviewRunnerTests(unittest.TestCase):
         self.assertEqual(result["status"], "DATA_STALE")
         self.assertTrue(result["research_classification"]["actionable"] is False)
         self.assertTrue(result["entry_blocked"])
+        analyze.assert_not_called()
+
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch("friday2_preview.load_state", return_value={"seen_signals": []})
+    @patch("friday2_preview.analyze_twelvedata_payloads")
+    def test_forming_h4_candle_cannot_hide_stale_latest_closed_h4(
+            self, analyze, load):
+        now = datetime.now(timezone.utc)
+        payload = fresh_payload()
+        payload["H4"] = [
+            {"datetime": (now - timedelta(hours=16)).isoformat(),
+             "open": 1998, "high": 2000, "low": 1997, "close": 1999},
+            {"datetime": (now - timedelta(minutes=15)).isoformat(),
+             "open": 2000, "high": 2002, "low": 1999, "close": 2001},
+        ]
+        output = io.StringIO()
+        with patch("friday2_preview.fetch_dukascopy_payloads", return_value=payload):
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(friday2_preview.main(), 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["status"], "DATA_STALE")
+        self.assertIn("H4", result["reason"])
+        self.assertEqual(
+            result["market_data"]["H4"]["latest_closed_candle"],
+            (now - timedelta(hours=16)).isoformat()
+        )
         analyze.assert_not_called()
 
     @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
