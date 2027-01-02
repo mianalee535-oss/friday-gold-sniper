@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
+from datetime import datetime, timezone
 from typing import Mapping, Sequence
 
 
@@ -42,6 +43,25 @@ def _finite_number(value) -> bool:
         return isfinite(value)
     except (TypeError, ValueError, OverflowError):
         return False
+
+
+def _finite_number(value) -> bool:
+    try:
+        return isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _parse_close_time(value):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def _valid_bars(bars: Sequence[Mapping]) -> bool:
