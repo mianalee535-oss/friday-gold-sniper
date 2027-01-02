@@ -140,6 +140,8 @@ function validateLiquidityPayload(payload) {
       && Number.isFinite(zone.low) && typeof zone.high === "number"
       && Number.isFinite(zone.high) && zone.low <= zone.high
       && ["ACTIVE", "MITIGATED", "INVALIDATED"].includes(zone.state)
+      && ["UNTOUCHED", "PARTIALLY_FILLED", "FULLY_PENETRATED", "INVALIDATED"].includes(zone.fill_status)
+      && Number.isInteger(zone.bars_since_confirmation) && zone.bars_since_confirmation >= 0
       && Number.isInteger(zone.touches) && zone.touches >= 0
       && typeof zone.max_fill_ratio === "number" && Number.isFinite(zone.max_fill_ratio)
       && zone.max_fill_ratio >= 0 && zone.max_fill_ratio <= 1
@@ -213,7 +215,8 @@ function renderLiquidity(payload, root) {
       const row = element("div", "liquidity-row");
       row.append(element("strong", "", zone.kind + " · " + zone.state));
       row.append(element("span", "", zone.low.toFixed(2) + "–" + zone.high.toFixed(2)
-        + " · " + (zone.max_fill_ratio * 100).toFixed(0) + "% fill · " + zone.touches + " touches"));
+        + " · " + zone.fill_status + " · " + (zone.max_fill_ratio * 100).toFixed(0)
+        + "% fill · " + zone.touches + " touches · " + zone.bars_since_confirmation + " bars old"));
       events.append(row);
     });
     if (!events.childNodes.length) events.append(element("p", "empty-hint", "No additional confirmed events in this snapshot."));
