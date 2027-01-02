@@ -5,14 +5,14 @@ from friday2_core import Candle
 from friday2_liquidity_intelligence import analyze_liquidity_structure, _level_lifecycle
 
 
-def sample_candles(count=48):
+def sample_candles(count=48, interval_minutes=5):
     rows = []
     start = datetime(2026, 10, 1, tzinfo=timezone.utc)
     for i in range(count):
         # Deterministic alternating swings with valid OHLC and a mild drift.
         center = 2000.0 + (i % 8 - 4) * 1.7 + i * 0.08
         rows.append(Candle(
-            (start + timedelta(minutes=5 * i)).isoformat(),
+            (start + timedelta(minutes=interval_minutes * i)).isoformat(),
             center - 0.25, center + 1.0 + (i % 3) * 0.15,
             center - 1.0 - (i % 4) * 0.12, center + (0.3 if i % 2 else -0.2),
         ))
@@ -150,13 +150,18 @@ class LiquidityStructureTests(unittest.TestCase):
     def test_all_supported_timeframes_are_kept_separate(self):
         result = analyze_liquidity_structure({
             "M5": sample_candles(48),
-            "M15": sample_candles(48, ),
-            "H1": sample_candles(48),
-            "H4": sample_candles(48),
+            "M15": sample_candles(48, 15),
+            "H1": sample_candles(48, 60),
+            "H4": sample_candles(48, 240),
         })
         self.assertEqual(result["status"], "READY")
         self.assertEqual(set(result["timeframes"]), {"M5", "M15", "H1", "H4"})
         self.assertTrue(all(x["status"] == "READY" for x in result["timeframes"].values()))
+
+    def test_timeframe_spacing_mismatch_fails_closed(self):
+        result = analyze_liquidity_structure({"M15": sample_candles(48, 5)})
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertIn("timeframe-misaligned", result["reason"])
 
 
 if __name__ == "__main__":
