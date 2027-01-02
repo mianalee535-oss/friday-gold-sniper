@@ -128,6 +128,23 @@ class MarketRadarReplayTests(unittest.TestCase):
                     replay_market_radar(rows, [], horizon=3,
                                         max_gap_seconds=threshold)
 
+    def test_overlapping_forward_horizons_are_clustered(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=3)
+        self.assertEqual(result["status"], "REPLAYED")
+        self.assertIn("overlap_diagnostics", result)
+        self.assertFalse(result["overlap_diagnostics"]["clusters_are_independent"])
+        by_index = {}
+        for event in result["events"]:
+            by_index.setdefault(event["decision_index"], event["overlap_cluster_id"])
+        ordered = sorted(by_index)
+        for left, right in zip(ordered, ordered[1:]):
+            if right - left < 3:
+                self.assertEqual(by_index[left], by_index[right])
+        self.assertGreaterEqual(result["overlap_diagnostics"]["cluster_count"], 1)
+        self.assertTrue(all("overlap_cluster_count" in item
+                            for item in result["summary"].values()))
+
     def test_neutral_events_have_no_directional_excursion(self):
         result = replay_market_radar(
             make_candles([(100, 110, 90, 100)] * 8 + [(100, 100.2, 99.8, 100)] * 4), [], horizon=2)
