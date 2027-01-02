@@ -238,12 +238,16 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
                                   and lows[-1][1] < lows[-2][1] else "NEUTRAL")
         structure_events = []
         if latest_high and last.close > latest_high[1]:
-            structure_events.append({"kind": "BULLISH_BOS" if previous_direction == "BULLISH"
-                                     else "BULLISH_CHOCH", "level": round(latest_high[1], 2),
+            kind = ("BULLISH_BOS" if previous_direction == "BULLISH" else
+                    "BULLISH_CHOCH" if previous_direction == "BEARISH" else
+                    "BULLISH_STRUCTURE_BREAK")
+            structure_events.append({"kind": kind, "level": round(latest_high[1], 2),
                                      "time": last.time, "close_confirmed": True})
         if latest_low and last.close < latest_low[1]:
-            structure_events.append({"kind": "BEARISH_BOS" if previous_direction == "BEARISH"
-                                     else "BEARISH_CHOCH", "level": round(latest_low[1], 2),
+            kind = ("BEARISH_BOS" if previous_direction == "BEARISH" else
+                    "BEARISH_CHOCH" if previous_direction == "BULLISH" else
+                    "BEARISH_STRUCTURE_BREAK")
+            structure_events.append({"kind": kind, "level": round(latest_low[1], 2),
                                      "time": last.time, "close_confirmed": True})
 
         zones = detect_supply_demand_zones(candles, timeframe, current_atr)
