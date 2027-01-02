@@ -138,7 +138,14 @@ function validateLiquidityPayload(payload) {
     const validTraps = item.trap_hypotheses.every(event => isRecord(event)
       && typeof event.kind === "string" && typeof event.time === "string"
       && typeof event.level === "number" && Number.isFinite(event.level));
-    return validLevels && validZones && validStructure && validTraps;
+    const actualCounts = {
+      active_count: item.liquidity.levels.filter(level => level.state === "ACTIVE").length,
+      swept_count: item.liquidity.levels.filter(level => level.state === "SWEPT_RECLAIMED").length,
+      accepted_break_count: item.liquidity.levels.filter(level => level.state === "BROKEN_ACCEPTED").length
+    };
+    const countsMatch = Object.keys(actualCounts).every(name =>
+      actualCounts[name] === item.liquidity[name]);
+    return validLevels && validZones && validStructure && validTraps && countsMatch;
   });
 }
 
