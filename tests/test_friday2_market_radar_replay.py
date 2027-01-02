@@ -72,6 +72,33 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertTrue(all(event["time"] >= data[8].time
                             for event in sweep_events))
 
+    def test_replay_retires_level_after_confirmed_close_through(self):
+        rows = [(100, 101, 99, 100)] * 4
+        rows += [(100, 101, 99, 100),
+                 (100.4, 101.1, 100.2, 100.8),
+                 (100, 101, 99, 100),
+                 (100, 101, 99, 100),
+                 (100, 101, 99, 100)]
+        data = make_candles(rows)
+        level = make_level()
+        level["price"] = 100.5
+        result = replay_market_radar(data, [level], horizon=2)
+        self.assertEqual(result["status"], "REPLAYED")
+        sweeps = [event for event in result["events"]
+                  if event["event_type"] == "BUY_SIDE_SWEEP_REJECTION"]
+        breaks = [event for event in result["events"]
+                  if event["event_type"] == "BUY_SIDE_BREAK_ACCEPTANCE_CANDIDATE"]
+        self.assertEqual([event["decision_index"] for event in sweeps], [4])
+        self.assertEqual([event["decision_index"] for event in breaks], [5])
+
+    def test_replay_confirmation_closes_must_be_positive_integer(self):
+        rows = make_candles([(100, 101, 99, 100)] * 12)
+        for value in (0, -1, True, 1.5):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    replay_market_radar(rows, [make_level()], horizon=2,
+                                        confirmation_closes=value)
+
     def test_future_changes_excursion_labels_only(self):
         prefix = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)]
         a = replay_market_radar(make_candles(prefix + [(99, 100, 97, 98)] * 4),
