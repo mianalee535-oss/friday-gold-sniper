@@ -29,11 +29,14 @@ def _aware(value):
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
+    try:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed
+    except (ValueError, OverflowError):
         return None
-    return parsed
 
 
 def verify_news_risk(as_of: str, instrument: str, feed: Mapping,
@@ -104,8 +107,12 @@ def verify_news_risk(as_of: str, instrument: str, feed: Mapping,
         relevant = instrument in affected or "*" in affected
         if not relevant or _IMPACT[impact] < _IMPACT[minimum_impact]:
             continue
-        start = scheduled - timedelta(seconds=before)
-        end = scheduled + timedelta(seconds=after)
+        try:
+            start = scheduled - timedelta(seconds=before)
+            end = scheduled + timedelta(seconds=after)
+        except (OverflowError, ValueError):
+            return NewsRiskReport("UNAVAILABLE", instrument, None, (), source_id,
+                                  f"News event {index} blackout window is out of range.")
         if start <= now <= end:
             active.append(event_id)
     if active:
