@@ -729,6 +729,65 @@ function renderAdaptiveEvidenceWeighting(payload, root) {
   data.methodology.forEach(note => root.append(element("p", "liquidity-footnote", note)));
 }
 
+function validateAdaptiveWeightStabilityPayload(payload) {
+  if (!isRecord(payload)) return false;
+  const data = isRecord(payload.adaptive_weight_stability)
+    ? payload.adaptive_weight_stability : payload;
+  if (data.research_only !== true || data.actionable !== false
+      || data.probabilities_available !== false
+      || !["MEASURED", "UNAVAILABLE", "INSUFFICIENT_HISTORY"].includes(data.status)
+      || !Array.isArray(data.comparisons)) return false;
+  if (data.status !== "MEASURED") {
+    return typeof data.reason === "string" && data.reason.length > 0
+      && data.comparisons.length === 0;
+  }
+  if (!["TRENDING_UP", "TRENDING_DOWN", "RANGING", "MIXED", "TRANSITION", "COMPRESSION"].includes(data.regime)
+      || !Number.isInteger(data.snapshot_count) || data.snapshot_count < 3
+      || !Number.isInteger(data.comparison_count) || data.comparison_count !== data.snapshot_count - 1
+      || data.comparisons.length !== data.comparison_count
+      || typeof data.max_abs_weight_drift !== "number" || data.max_abs_weight_drift < 0 || data.max_abs_weight_drift > 1
+      || typeof data.mean_pairwise_max_abs_weight_drift !== "number"
+      || data.mean_pairwise_max_abs_weight_drift < 0 || data.mean_pairwise_max_abs_weight_drift > 1
+      || !["NOT_ASSESSED", "WITHIN_CALLER_TOLERANCE", "EXCEEDS_CALLER_TOLERANCE"].includes(data.tolerance_assessment)
+      || !Array.isArray(data.methodology)) return false;
+  if (data.caller_tolerance !== null
+      && (typeof data.caller_tolerance !== "number" || data.caller_tolerance < 0 || data.caller_tolerance > 1)) return false;
+  if ((data.caller_tolerance === null) !== (data.tolerance_assessment === "NOT_ASSESSED")) return false;
+  return data.comparisons.every(item => isRecord(item)
+    && typeof item.from_as_of === "string" && typeof item.to_as_of === "string"
+    && Number.isInteger(item.from_sample_count) && item.from_sample_count > 0
+    && Number.isInteger(item.to_sample_count) && item.to_sample_count > 0
+    && typeof item.max_abs_weight_drift === "number" && item.max_abs_weight_drift >= 0 && item.max_abs_weight_drift <= 1
+    && typeof item.mean_abs_weight_drift === "number" && item.mean_abs_weight_drift >= 0 && item.mean_abs_weight_drift <= 1
+    && typeof item.top_source_group_changed === "boolean"
+    && isRecord(item.group_weight_deltas)
+    && Object.values(item.group_weight_deltas).every(x => typeof x === "number" && x >= -1 && x <= 1));
+}
+
+function renderAdaptiveWeightStability(payload, root) {
+  root.replaceChildren();
+  const data = isRecord(payload.adaptive_weight_stability)
+    ? payload.adaptive_weight_stability : payload;
+  if (data.status !== "MEASURED") {
+    root.append(element("p", "empty-hint", "Weight stability unavailable: " + data.reason));
+    return;
+  }
+  const hero = element("article", "liquidity-timeframe");
+  hero.append(element("strong", "", "WEIGHT DRIFT · " + data.regime.replaceAll("_", " ")));
+  hero.append(element("p", "result-meta", data.snapshot_count + " chronological snapshots · max drift " +
+    (data.max_abs_weight_drift * 100).toFixed(1) + "% · " + data.tolerance_assessment.replaceAll("_", " ")));
+  root.append(hero);
+  data.comparisons.forEach(item => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", item.from_as_of + " → " + item.to_as_of));
+    card.append(element("p", "result-meta", "Maximum group drift " +
+      (item.max_abs_weight_drift * 100).toFixed(1) + "% · top group changed: " +
+      (item.top_source_group_changed ? "yes" : "no")));
+    root.append(card);
+  });
+  data.methodology.forEach(note => root.append(element("p", "liquidity-footnote", note)));
+}
+
 function validateFrameworkSourceAuditPayload(payload) {
   if (!isRecord(payload)) return false;
   const data = isRecord(payload.framework_source_audit) ? payload.framework_source_audit : payload;
@@ -877,6 +936,7 @@ if (typeof document !== "undefined") {
   const sourceAuditInput = document.getElementById("source-audit-file");
   const regimeFrameworkInput = document.getElementById("regime-framework-file");
   const adaptiveEvidenceInput = document.getElementById("adaptive-evidence-file");
+  const adaptiveStabilityInput = document.getElementById("adaptive-stability-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -917,6 +977,12 @@ if (typeof document !== "undefined") {
       document.getElementById("adaptive-evidence-status"), validateAdaptiveEvidenceWeightingPayload,
       renderAdaptiveEvidenceWeighting, document.getElementById("adaptive-evidence-summary"), "adaptive evidence weights"));
   }
+  if (adaptiveStabilityInput) {
+    adaptiveStabilityInput.addEventListener("change", () => importJsonFile(
+      adaptiveStabilityInput.files && adaptiveStabilityInput.files[0],
+      document.getElementById("adaptive-stability-status"), validateAdaptiveWeightStabilityPayload,
+      renderAdaptiveWeightStability, document.getElementById("adaptive-stability-summary"), "adaptive weight stability"));
+  }
   if (lifecycleInput) {
     lifecycleInput.addEventListener("change", () => importJsonFile(
       lifecycleInput.files && lifecycleInput.files[0],
@@ -935,5 +1001,5 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, validateFrameworkSourceAuditPayload, renderFrameworkSourceAudit, validateRegimeConditionedFrameworkPayload, renderRegimeConditionedFramework, validateAdaptiveEvidenceWeightingPayload, renderAdaptiveEvidenceWeighting, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, validateFrameworkSourceAuditPayload, renderFrameworkSourceAudit, validateRegimeConditionedFrameworkPayload, renderRegimeConditionedFramework, validateAdaptiveEvidenceWeightingPayload, renderAdaptiveEvidenceWeighting, validateAdaptiveWeightStabilityPayload, renderAdaptiveWeightStability, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
