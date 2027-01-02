@@ -297,7 +297,11 @@ def scan_market_events(candles, levels, proximity_range_fraction=0.50,
             return unavailable_level("Invalid level formation timestamp at index " + str(level_index))
         if level.get("active", True) is not True:
             continue
-        formed_at_utc = formed_stamp.astimezone(timezone.utc).isoformat()
+        try:
+            formed_at_utc = formed_stamp.astimezone(timezone.utc).isoformat()
+        except (ValueError, OverflowError):
+            return unavailable_level("Level formation timestamp cannot be normalized to UTC at index "
+                                     + str(level_index))
         identity = (str(price), kind, str(source), str(provenance), formed_at_utc)
         if identity in seen_levels:
             continue
