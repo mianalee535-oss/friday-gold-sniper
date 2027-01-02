@@ -203,6 +203,7 @@ jobs:
 
       - name: Setup Chrome for dashboard screenshot
         id: setup-chrome
+        continue-on-error: true
         uses: browser-actions/setup-chrome@v2.2.0
         with:
           chrome-version: stable
