@@ -424,7 +424,7 @@ class MarketRadarReplayTests(unittest.TestCase):
 
 
     def test_replay_integrates_adaptive_weight_stability_audit(self):
-        rows = make_candles([(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8)
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8
         def snapshot(day, a, b):
             return {"status": "READY", "as_of": f"2027-01-0{day}T00:00:00Z",
                 "regime": "TRENDING_UP", "sample_count": 20,
