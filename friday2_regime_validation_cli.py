@@ -39,6 +39,41 @@ def parse_archives(payload):
     return result
 
 
+def summarize_multitimeframe_alignment(results):
+    """Compare directional context only at timestamps shared by every timeframe."""
+    available = {
+        timeframe: {
+            sample["decision_time"]: sample["predicted_direction"]
+            for sample in result.get("samples", [])
+        }
+        for timeframe, result in results.items()
+        if result.get("status") == "READY"
+    }
+    if len(available) < 2:
+        return {"status": "UNAVAILABLE", "reason": "At least two validated timeframes are required."}
+    common = set.intersection(*(set(items) for items in available.values()))
+    conflicts = aligned = neutral = 0
+    for stamp in common:
+        directions = {items[stamp] for items in available.values()}
+        directional = directions - {"NEUTRAL"}
+        if len(directional) > 1:
+            conflicts += 1
+        elif not directional:
+            neutral += 1
+        else:
+            aligned += 1
+    return {
+        "status": "READY" if common else "INSUFFICIENT_OVERLAP",
+        "shared_decision_timestamps": len(common),
+        "aligned_direction_count": aligned,
+        "conflict_count": conflicts,
+        "neutral_count": neutral,
+        "conflict_rate": round(conflicts / len(common), 6) if common else None,
+        "method": "Exact shared decision timestamps only; no forward-fill or resampling.",
+        "research_only": True,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, help="JSON with M5/M15/H1/H4 arrays")
@@ -47,6 +82,8 @@ def main():
     parser.add_argument("--warmup", type=int, default=60)
     parser.add_argument("--step", type=int, default=1)
     parser.add_argument("--max-gap-seconds", type=float)
+    parser.add_argument("--holdout-from", help="Optional timezone-aware ISO timestamp for a temporal holdout")
+    parser.add_argument("--holdout-to", help="Optional timezone-aware ISO timestamp ending the holdout")
     args = parser.parse_args()
     try:
         payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
@@ -63,6 +100,21 @@ def main():
                     max_gap_seconds=args.max_gap_seconds)
                 for timeframe, candles in sorted(archives.items())
             },
+            "multitimeframe_alignment": summarize_multitimeframe_alignment({
+                timeframe: validate_market_regime(
+                    candles, timeframe, horizon=args.horizon,
+                    warmup=args.warmup, step=args.step,
+                    max_gap_seconds=args.max_gap_seconds)
+                for timeframe, candles in sorted(archives.items())
+            }),
+            "temporal_holdout": ({
+                timeframe: validate_market_regime(
+                    candles, timeframe, horizon=args.horizon,
+                    warmup=args.warmup, step=args.step,
+                    max_gap_seconds=args.max_gap_seconds,
+                    start_after=args.holdout_from, end_before=args.holdout_to)
+                for timeframe, candles in sorted(archives.items())
+            } if args.holdout_from or args.holdout_to else None),
             "research_only": True,
             "not_a_trade_backtest": True,
         }
