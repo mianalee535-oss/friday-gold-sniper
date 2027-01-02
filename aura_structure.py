@@ -52,7 +52,7 @@ def _parse_close_time(value: object) -> datetime | None:
     try:
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             return None
-        return parsed.astimezone(datetime.timezone.utc)
+        return parsed.astimezone(timezone.utc)
     except (ValueError, OverflowError):
         return None
 
