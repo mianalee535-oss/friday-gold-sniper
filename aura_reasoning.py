@@ -7,6 +7,7 @@ This first slice creates research verdicts only, never broker instructions.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import islice
 from typing import Iterable
 
 
@@ -66,7 +67,8 @@ def _normalise_finding(item):
 
 
 def reason_over_market(findings: Iterable, gates: dict,
-                       min_independent_families: int = 2) -> AURAVerdict:
+                       min_independent_families: int = 2,
+                       max_findings: int = 500) -> AURAVerdict:
     """Arbitrate independent detector findings without inventing probability.
 
     Families, not raw detector count, define independence. Unavailable critical
@@ -77,12 +79,20 @@ def reason_over_market(findings: Iterable, gates: dict,
             or not isinstance(min_independent_families, int)
             or min_independent_families < 2):
         raise ValueError("min_independent_families must be an integer >= 2")
+    if (isinstance(max_findings, bool) or not isinstance(max_findings, int)
+            or max_findings < 1):
+        return AURAVerdict("UNAVAILABLE", "UNRESOLVED", (), (), (),
+                           ("Finding limit must be a positive integer.",))
     if not isinstance(gates, dict):
         return AURAVerdict("UNAVAILABLE", "UNRESOLVED", (), (), (),
                            ("Gate evidence is malformed.",))
     try:
-        normalised = [_normalise_finding(x) for x in findings]
-    except (TypeError, ValueError, OverflowError):
+        supplied = list(islice(iter(findings), max_findings + 1))
+        if len(supplied) > max_findings:
+            return AURAVerdict("UNAVAILABLE", "UNRESOLVED", (), (), (),
+                               (f"Finding collection exceeds the {max_findings}-finding limit.",))
+        normalised = [_normalise_finding(x) for x in supplied]
+    except Exception:
         return AURAVerdict("UNAVAILABLE", "UNRESOLVED", (), (), (),
                            ("Detector findings could not be read safely.",))
     if any(x is None for x in normalised):
