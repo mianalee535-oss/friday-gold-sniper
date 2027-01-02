@@ -33,6 +33,11 @@ class AURAStructureTests(unittest.TestCase):
         self.assertEqual(detect_price_events(make_bars(10),20).state,"UNAVAILABLE")
     def test_bad_lookback_unavailable(self):
         self.assertEqual(detect_price_events(make_bars(),2).state,"UNAVAILABLE")
+    def test_extremely_large_integer_price_is_unavailable_without_crashing(self):
+        data = make_bars()
+        data[-1]["close"] = 10 ** 1000
+        self.assertEqual(detect_price_events(data, 20).state, "UNAVAILABLE")
+
     def test_invalid_ohlc_unavailable(self):
         data=make_bars(); data[-1]["low"]=102.0
         self.assertEqual(detect_price_events(data,20).state,"UNAVAILABLE")
