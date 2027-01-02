@@ -69,6 +69,8 @@ def _forward_label(decision, future, baseline_atr, atr_threshold, min_efficiency
                for index in range(1, len(closes)))
     efficiency = abs(net) / path if path > 0 else 0.0
     displacement = abs(net) / baseline_atr
+    if not all(math.isfinite(value) for value in (net, path, efficiency, displacement)):
+        return None
     if displacement >= atr_threshold and efficiency >= min_efficiency:
         direction = "BULLISH" if net > 0 else "BEARISH"
     else:
@@ -127,12 +129,20 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
             return {**unavailable, "reason": str(exc)}
         if stamp not in index_for_time or stamp in seen:
             return {**unavailable, "reason": "Snapshots must map uniquely to exact candle closes."}
-        thresholds = {item.get("stale_after_seconds") for item in raw["observations"] if isinstance(item, dict)}
+        threshold_values = [item.get("stale_after_seconds") for item in raw["observations"]
+                            if isinstance(item, dict)]
+        if any(not _finite(value) or value <= 0 for value in threshold_values):
+            return {**unavailable, "reason": "Snapshot staleness threshold is invalid."}
+        thresholds = set(threshold_values)
         if len(thresholds) > 1:
             return {**unavailable, "reason": "Snapshot contains inconsistent staleness thresholds."}
         stale_after = next(iter(thresholds), 1800)
         rebuilt = aggregate_framework_evidence(raw["observations"], raw["as_of"], stale_after_seconds=stale_after)
         if (rebuilt["status"] != "READY"
+                or isinstance(raw.get("framework_count"), bool)
+                or not isinstance(raw.get("framework_count"), int)
+                or isinstance(raw.get("directional_framework_count"), bool)
+                or not isinstance(raw.get("directional_framework_count"), int)
                 or raw.get("alignment") != rebuilt["alignment"]
                 or raw.get("direction") != rebuilt["direction"]
                 or raw.get("framework_count") != rebuilt["framework_count"]
@@ -237,11 +247,8 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
             "no_directional_follow_through_count": no_follow,
             "directional_accuracy": matches / (matches + mismatches) if matches + mismatches else None,
             "false_directional_rate": no_follow / len(aligned) if aligned else None,
-            "missed_directional_moves": misses,
             "directional_label_count": directional_labels,
             "alignment_coverage": len(aligned) / len(complete_samples) if complete_samples else None,
-            "framework_disagreement_count": sum(item["alignment"] in
-                ("FRAMEWORK_CONFLICT", "CROSS_FRAMEWORK_DISAGREEMENT") for item in samples),
             "missed_directional_move_count": misses,
             "single_framework_count": sum(item["alignment"] == "SINGLE_FRAMEWORK" for item in samples),
             "conflicted_count": sum(item["alignment"] in
