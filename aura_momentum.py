@@ -6,7 +6,7 @@ price behaviour, not proof of order flow and not a trade instruction.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Mapping, Sequence
 
@@ -36,16 +36,26 @@ class MomentumReport:
     research_only: bool = True
 
 
+def _finite_number(value) -> bool:
+    try:
+        return isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _valid_timestamp(value: object) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
+    try:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
         return None
-    return parsed
 
 
 def detect_momentum_expansion(
@@ -62,11 +72,11 @@ def detect_momentum_expansion(
             or not isinstance(baseline_period, int) or isinstance(baseline_period, bool)
             or baseline_period < 5
             or any(isinstance(x, bool) or not isinstance(x, (int, float))
-                   or not isfinite(x) or x <= 0
+                   or not _finite_number(x) or x <= 0
                    for x in (min_move_atr, expansion_multiple))
             or isinstance(min_body_fraction, bool)
             or not isinstance(min_body_fraction, (int, float))
-            or not isfinite(min_body_fraction)
+            or not _finite_number(min_body_fraction)
             or not 0 < min_body_fraction <= 1):
         return MomentumReport("UNAVAILABLE", None, 0, lookback if isinstance(lookback, int) else 0,
                               baseline_period if isinstance(baseline_period, int) else 0,
@@ -88,7 +98,7 @@ def detect_momentum_expansion(
         values = [bar.get(k) for k in ("open", "high", "low", "close")]
         if (stamp is None or (previous_time is not None and stamp <= previous_time)
                 or any(isinstance(v, bool) or not isinstance(v, (int, float))
-                       or not isfinite(v) for v in values)):
+                       or not _finite_number(v) for v in values)):
             return MomentumReport("UNAVAILABLE", None, index, lookback, baseline_period,
                                   (f"Bar {index} has invalid values or chronology.",))
         o, h, l, c = values
