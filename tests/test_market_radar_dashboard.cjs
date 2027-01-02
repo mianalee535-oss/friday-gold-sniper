@@ -53,9 +53,14 @@ test("accepts a valid research-only liquidity intelligence snapshot", () => {
     timeframes: { M5: {
       status: "READY", last_closed_candle: "2027-01-01T00:00:00+00:00",
       liquidity: { active_count: 1, swept_count: 1, accepted_break_count: 0,
-        levels: [{ kind: "BUY_SIDE", price: 2000, source: "EQH_CLUSTER",
-          state: "SWEPT_RECLAIMED", formed_at: "2027-01-01T00:00:00+00:00",
-          confirmed_at: "2027-01-01T00:10:00+00:00" }] },
+        levels: [
+          { kind: "BUY_SIDE", price: 2000, source: "EQH_CLUSTER",
+            state: "SWEPT_RECLAIMED", formed_at: "2027-01-01T00:00:00+00:00",
+            confirmed_at: "2027-01-01T00:10:00+00:00" },
+          { kind: "SELL_SIDE", price: 1998, source: "CONFIRMED_SWING_LOW",
+            state: "ACTIVE", formed_at: "2027-01-01T00:05:00+00:00",
+            confirmed_at: "2027-01-01T00:15:00+00:00" }
+        ] },
       structure: { events: [{ kind: "BULLISH_CHOCH", level: 2001,
         time: "2027-01-01T00:15:00+00:00" }] },
       zones: [{ kind: "BULL_OB", low: 1998, high: 2000, state: "MITIGATED" }],
@@ -76,6 +81,16 @@ test("rejects actionable or malformed liquidity intelligence snapshots", () => {
     liquidity: { levels: [{ kind: "BUY_SIDE", price: NaN }] } } } }), false);
   assert.equal(validateLiquidityPayload({ ...base, timeframes: { M5: { ...base.timeframes.M5,
     zones: [{ kind: "BULL_OB", low: 2010, high: 2000, state: "ACTIVE" }] } } }), false);
+});
+
+test("rejects liquidity snapshots whose summary counts disagree with level states", () => {
+  const base = { status: "READY", research_only: true, actionable: false,
+    timeframes: { M5: { status: "READY", last_closed_candle: "t",
+      liquidity: { levels: [{ kind: "BUY_SIDE", price: 2000, source: "TEST",
+        state: "ACTIVE", formed_at: "t", confirmed_at: "t" }],
+        active_count: 0, swept_count: 1, accepted_break_count: 0 },
+      structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
+  assert.equal(validateLiquidityPayload(base), false);
 });
 
 test("rejects liquidity snapshots with missing summary counters", () => {
