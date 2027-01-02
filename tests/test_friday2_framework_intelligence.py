@@ -85,6 +85,16 @@ class FrameworkIntelligenceTests(unittest.TestCase):
         self.assertEqual(aggregate_framework_evidence(
             [invalid], "2027-01-01T00:22:00Z")["status"], "UNAVAILABLE")
 
+    def test_unhashable_framework_and_direction_fail_closed(self):
+        bad_framework = obs("AUCTION", "BULLISH", "a1")
+        bad_framework["framework"] = ["AUCTION"]
+        bad_direction = obs("AUCTION", "BULLISH", "a2")
+        bad_direction["direction"] = ["BULLISH"]
+        self.assertEqual(aggregate_framework_evidence(
+            [bad_framework], "2027-01-01T00:22:00Z")["status"], "UNAVAILABLE")
+        self.assertEqual(aggregate_framework_evidence(
+            [bad_direction], "2027-01-01T00:22:00Z")["status"], "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
