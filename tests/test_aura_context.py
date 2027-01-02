@@ -28,6 +28,11 @@ class AURAContextTests(unittest.TestCase):
         data[20], data[21] = data[21], data[20]
         self.assertIsNone(analyse_timeframe(data, "M15"))
 
+    def test_extremely_large_integer_price_fails_closed_without_crashing(self):
+        data = bars()
+        data[-1]["close"] = 10 ** 1000
+        self.assertIsNone(analyse_timeframe(data, "M15"))
+
     def test_invalid_ohlc_fails_closed(self):
         data = bars()
         data[-1]["high"] = data[-1]["low"] - 1
