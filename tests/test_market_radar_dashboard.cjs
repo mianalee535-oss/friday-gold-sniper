@@ -460,6 +460,11 @@ test("accepts normalized adaptive source-group evidence weights", () => {
   assert.equal(validateAdaptiveEvidenceWeightingPayload(fixture), true);
   assert.equal(validateAdaptiveEvidenceWeightingPayload({ adaptive_evidence_weights: fixture }), true);
 });
+test("accepts low but valid smoothed reliability without clamping it", () => {
+  const fixture = structuredClone(adaptiveEvidenceFixture());
+  fixture.weights[0].smoothed_reliability = 0.02;
+  assert.equal(validateAdaptiveEvidenceWeightingPayload(fixture), true);
+});
 test("rejects unnormalized, duplicate or actionable adaptive weights", () => {
   const badTotal = structuredClone(adaptiveEvidenceFixture());
   badTotal.weights[0].weight = 0.8;
