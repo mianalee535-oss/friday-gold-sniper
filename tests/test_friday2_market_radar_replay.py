@@ -392,6 +392,15 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertEqual(result["framework_source_audit"]["status"], "UNAVAILABLE")
         self.assertIsNone(result["framework_source_audit"]["independent_source_groups"])
 
+    def test_regime_conditioned_validation_requires_both_inputs(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=2,
+                                     framework_timeframe="M5")
+        self.assertEqual(result["regime_conditioned_framework_validation"]["status"],
+                         "UNAVAILABLE")
+        self.assertTrue(result["regime_conditioned_framework_validation"]["research_only"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
