@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from friday2_core import Candle, Zone
-from friday2_liquidity_intelligence import analyze_liquidity_structure, _level_lifecycle, _zone_lifecycle
+from friday2_liquidity_intelligence import (analyze_liquidity_structure, _level_lifecycle, _zone_lifecycle, _protected_swing_levels)
 
 
 def sample_candles(count=48, interval_minutes=5):
@@ -29,6 +29,7 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(item["status"], "READY")
         self.assertIn("liquidity", item)
         self.assertIn("structure", item)
+        self.assertIn("protected_swings", item["structure"])
         self.assertIn("zones", item)
         self.assertIn("zone_relationships", item)
         self.assertTrue(all("fill_status" in zone and "max_fill_ratio" in zone
@@ -354,6 +355,56 @@ class LiquidityStructureTests(unittest.TestCase):
             {"kind": "BULL_OB", "low": 11.0, "high": 12.0, "state": "ACTIVE"},
         ]
         self.assertEqual(_zone_relationships(zones), [])
+
+
+    def test_level_lifecycle_marks_later_close_back_through_as_failed_break(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:10:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:15:00+00:00", 11.2, 12, 11, 11.8),
+            Candle("2026-10-01T00:20:00+00:00", 11.1, 11.4, 10.5, 10.8),
+        ]
+        level = {"kind": "BUY_SIDE", "price": 11.0, "source": "TEST",
+                 "timeframe": "M5", "formed_at": rows[0].time,
+                 "confirmed_at": rows[2].time}
+        result = _level_lifecycle(rows, level, 0.1)
+        self.assertEqual(result["state"], "BREAK_RECLAIMED")
+        self.assertEqual(result["break"]["time"], rows[3].time)
+        self.assertEqual(result["break"]["reclaimed_at"], rows[4].time)
+        self.assertEqual(result["break"]["outcome"], "FAILED_BREAK_RECLAIMED")
+
+    def test_protected_swing_is_latest_confirmed_higher_low_before_higher_high(self):
+        rows = sample_candles(20)
+        highs = [(4, 15.0), (10, 17.0)]
+        lows = [(2, 9.0), (7, 11.0), (13, 12.0)]
+        result = _protected_swing_levels(highs, lows, rows, "BULLISH")
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["protected_low"]["price"], 11.0)
+        self.assertEqual(result["protected_low"]["formed_at"], rows[7].time)
+        self.assertEqual(result["protected_low"]["confirmed_at"], rows[9].time)
+        self.assertIsNone(result["protected_high"])
+
+    def test_protected_swing_is_latest_confirmed_lower_high_before_lower_low(self):
+        rows = sample_candles(20)
+        highs = [(2, 20.0), (7, 18.0), (13, 17.0)]
+        lows = [(4, 15.0), (10, 13.0)]
+        result = _protected_swing_levels(highs, lows, rows, "BEARISH")
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["protected_high"]["price"], 18.0)
+        self.assertEqual(result["protected_high"]["formed_at"], rows[7].time)
+        self.assertEqual(result["protected_high"]["confirmed_at"], rows[9].time)
+        self.assertIsNone(result["protected_low"])
+
+    def test_neutral_or_unpaired_structure_has_no_protected_swing(self):
+        rows = sample_candles(20)
+        neutral = _protected_swing_levels([(4, 15.0)], [(2, 9.0)], rows, "NEUTRAL")
+        unpaired = _protected_swing_levels([(4, 15.0)], [(7, 9.0)], rows, "BULLISH")
+        self.assertEqual(neutral["status"], "UNAVAILABLE")
+        self.assertIsNone(neutral["protected_low"])
+        self.assertEqual(unpaired["status"], "UNAVAILABLE")
+        self.assertIsNone(unpaired["protected_low"])
+
 
 if __name__ == "__main__":
     unittest.main()
