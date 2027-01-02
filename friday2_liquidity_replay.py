@@ -1,0 +1,79 @@
+"""Bounded causal replay for liquidity/structure intelligence.
+
+Snapshots are computed from historical prefixes only. Future candles are read
+solely for descriptive excursion labels and never enter the decision snapshot.
+"""
+from __future__ import annotations
+
+from math import isfinite
+from typing import Any
+
+from friday2_core import Candle
+from friday2_liquidity_intelligence import _valid_candles, analyze_liquidity_structure
+
+
+def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 30,
+                               step: int = 12, future_horizon: int = 12,
+                               max_snapshots: int = 2000) -> dict:
+    if not isinstance(candles_by_timeframe, dict) or not candles_by_timeframe:
+        return {"status": "UNAVAILABLE", "research_only": True,
+                "reason": "No candle archive supplied.", "snapshots": []}
+    for name, value in (("warmup", warmup), ("step", step),
+                        ("future_horizon", future_horizon),
+                        ("max_snapshots", max_snapshots)):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            return {"status": "UNAVAILABLE", "research_only": True,
+                    "reason": name + " must be a positive integer.", "snapshots": []}
+    if max_snapshots > 10_000:
+        return {"status": "UNAVAILABLE", "research_only": True,
+                "reason": "Snapshot limit exceeds 10,000.", "snapshots": []}
+    for timeframe, candles in candles_by_timeframe.items():
+        if not _valid_candles(candles):
+            return {"status": "UNAVAILABLE", "research_only": True,
+                    "reason": "Invalid closed-candle archive for " + str(timeframe),
+                    "snapshots": []}
+
+    snapshots = []
+    for timeframe, candles in sorted(candles_by_timeframe.items()):
+        if len(candles) < warmup:
+            continue
+        for end in range(warmup, len(candles) + 1, step):
+            if len(snapshots) >= max_snapshots:
+                return {"status": "LIMIT_REACHED", "research_only": True,
+                        "actionable": False, "snapshots": snapshots,
+                        "reason": "Replay stopped at configured snapshot limit."}
+            prefix = candles[:end]
+            result = analyze_liquidity_structure({timeframe: prefix})
+            if result.get("status") != "READY":
+                continue
+            item = result["timeframes"][timeframe]
+            close = prefix[-1].close
+            future = candles[end:end + future_horizon]
+            future_label = {
+                "status": "AVAILABLE" if future else "HORIZON_UNAVAILABLE",
+                "bars": len(future),
+                "max_up_points": round(max((c.high - close for c in future), default=0.0), 5)
+                    if future else None,
+                "max_down_points": round(max((close - c.low for c in future), default=0.0), 5)
+                    if future else None,
+                "label_only_not_used_for_snapshot": True,
+            }
+            snapshots.append({
+                "timeframe": timeframe,
+                "decision_time": prefix[-1].time,
+                "closed_candles_seen": len(prefix),
+                "snapshot": {
+                    "liquidity": item["liquidity"],
+                    "structure": item["structure"],
+                    "zones": item["zones"],
+                    "trap_hypotheses": item["trap_hypotheses"],
+                },
+                "future_excursion_label": future_label,
+                "research_only": True,
+                "actionable": False,
+            })
+    return {"status": "READY" if snapshots else "INSUFFICIENT_HISTORY",
+            "research_only": True, "actionable": False,
+            "method": "PREFIX_ONLY_CAUSAL_SNAPSHOTS",
+            "future_data_policy": "Future candles are used only for separate excursion labels.",
+            "snapshot_count": len(snapshots), "snapshots": snapshots}
