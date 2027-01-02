@@ -393,6 +393,100 @@ function renderTransitionReplay(payload, root) {
     "Causal OHLC research sequence · excursion labels are not trade outcomes · no actionable signals."));
 }
 
+
+function validateEventLifecyclePayload(payload) {
+  if (!isRecord(payload)) return false;
+  const data = isRecord(payload.event_lifecycle) ? payload.event_lifecycle : payload;
+  if (data.research_only !== true || data.actionable !== false
+      || !["READY", "UNAVAILABLE"].includes(data.status)) return false;
+  if (data.status === "UNAVAILABLE") {
+    return typeof data.reason === "string" && data.reason.length > 0
+      && Array.isArray(data.lifecycles) && data.lifecycles.length === 0;
+  }
+  if (!Array.isArray(data.lifecycles) || data.lifecycles.length > 5000
+      || !Number.isInteger(data.lifecycle_count)
+      || data.lifecycle_count !== data.lifecycles.length
+      || !Array.isArray(data.limitations) || data.limitations.length < 1
+      || data.limitations.some(item => typeof item !== "string" || !item.length)) return false;
+  const parse = value => typeof value === "string" && Number.isFinite(Date.parse(value))
+    ? Date.parse(value) : null;
+  const seen = new Set();
+  for (const item of data.lifecycles) {
+    if (!isRecord(item) || !["DETECTED", "DEVELOPING", "REPEATED_EVIDENCE", "CONFLICTED", "STALE"].includes(item.state)
+        || !["DETECTED", "DEVELOPING", "REPEATED_EVIDENCE", "CONFLICTED"].includes(item.underlying_state)
+        || typeof item.level_price !== "number" || !Number.isFinite(item.level_price) || item.level_price <= 0
+        || !["BUY_SIDE", "SELL_SIDE"].includes(item.level_kind)
+        || typeof item.level_source !== "string" || !item.level_source.trim()
+        || typeof item.level_provenance !== "string" || !item.level_provenance.trim()
+        || !Array.isArray(item.event_types) || !item.event_types.length
+        || item.event_types.some(value => typeof value !== "string" || !value.trim())
+        || !Number.isInteger(item.observation_count) || item.observation_count < 1
+        || !Array.isArray(item.event_indices) || item.event_indices.length !== item.observation_count
+        || item.event_indices.some(value => !Number.isInteger(value) || value < 0)
+        || !Array.isArray(item.directional_observations)
+        || item.directional_observations.some(value => !["UP", "DOWN"].includes(value))
+        || item.directional_observations.length > item.observation_count
+        || typeof item.age_seconds !== "number" || !Number.isFinite(item.age_seconds) || item.age_seconds < 0
+        || typeof item.stale_after_seconds !== "number" || !Number.isFinite(item.stale_after_seconds) || item.stale_after_seconds <= 0
+        || item.outcome !== "NOT_EVALUATED" || item.probability !== null) return false;
+    const first = parse(item.first_seen), last = parse(item.last_seen);
+    if (first === null || last === null || first > last) return false;
+    const identity = [item.level_price, item.level_kind, item.level_source, item.level_provenance].join("|");
+    if (seen.has(identity)) return false;
+    seen.add(identity);
+    const dirs = new Set(item.directional_observations);
+    const expected = dirs.size > 1 ? "CONFLICTED"
+      : dirs.size === 0 ? "DETECTED"
+      : item.directional_observations.length === 1 ? "DEVELOPING" : "REPEATED_EVIDENCE";
+    if (item.underlying_state !== expected) return false;
+    if ((item.state === "STALE") !== (item.age_seconds > item.stale_after_seconds)) return false;
+    if (item.state !== "STALE" && item.state !== item.underlying_state) return false;
+  }
+  return true;
+}
+
+function renderEventLifecycle(payload, root) {
+  root.replaceChildren();
+  const data = isRecord(payload.event_lifecycle) ? payload.event_lifecycle : payload;
+  if (data.status === "UNAVAILABLE") {
+    root.append(element("p", "empty-hint", "Lifecycle unavailable: " + data.reason));
+    return;
+  }
+  const summary = element("div", "audit-counts");
+  const counts = ["DETECTED", "DEVELOPING", "REPEATED_EVIDENCE", "CONFLICTED", "STALE"];
+  counts.forEach(state => {
+    const tile = element("div", "audit-count");
+    tile.append(element("span", "", state.replaceAll("_", " ")));
+    tile.append(element("b", "", data.lifecycles.filter(item => item.state === state).length));
+    summary.append(tile);
+  });
+  root.append(summary);
+  if (!data.lifecycles.length) {
+    root.append(element("p", "empty-hint", "Valid lifecycle report. No mapped-level events were recorded."));
+  }
+  data.lifecycles.slice(0, 100).forEach(item => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", item.level_source + " · " + item.level_kind
+      + " · " + item.state.replaceAll("_", " ")));
+    card.append(element("p", "result-meta", item.level_price.toFixed(2) + " · "
+      + item.level_provenance));
+    card.append(element("p", "result-meta", "Observed " + item.observation_count
+      + " times · " + item.directional_observations.length + " directional observations"));
+    card.append(element("p", "result-meta", "First: " + item.first_seen + " · Last: "
+      + item.last_seen + " · Age: " + item.age_seconds + "s"));
+    if (item.state === "STALE") {
+      card.append(element("p", "liquidity-footnote", "Stale label only · underlying state: "
+        + item.underlying_state.replaceAll("_", " ") + " · not invalidated"));
+    } else if (item.state === "REPEATED_EVIDENCE") {
+      card.append(element("p", "liquidity-footnote", "Repeated observation is not statistical confirmation."));
+    } else if (item.state === "CONFLICTED") {
+      card.append(element("p", "liquidity-footnote", "Conflicting directional observations remain unresolved."));
+    }
+    root.append(card);
+  });
+  data.limitations.forEach(note => root.append(element("p", "liquidity-footnote", note)));
+}
+
 function isSafeLiquidityPreviewFilename(value) {
   return typeof value === "string" && /^[a-z0-9-]{1,80}\.json$/.test(value);
 }
@@ -426,6 +520,7 @@ if (typeof document !== "undefined") {
   const auditInput = document.getElementById("audit-file");
   const liquidityInput = document.getElementById("liquidity-file");
   const transitionInput = document.getElementById("transition-file");
+  const lifecycleInput = document.getElementById("lifecycle-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -442,6 +537,12 @@ if (typeof document !== "undefined") {
       document.getElementById("liquidity-status"), validateLiquidityPayload,
       renderLiquidity, document.getElementById("liquidity-summary"), "liquidity"));
   }
+  if (lifecycleInput) {
+    lifecycleInput.addEventListener("change", () => importJsonFile(
+      lifecycleInput.files && lifecycleInput.files[0],
+      document.getElementById("lifecycle-status"), validateEventLifecyclePayload,
+      renderEventLifecycle, document.getElementById("lifecycle-summary"), "event lifecycle"));
+  }
   if (transitionInput) {
     transitionInput.addEventListener("change", () => importJsonFile(
       transitionInput.files && transitionInput.files[0],
@@ -454,5 +555,5 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
