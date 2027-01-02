@@ -1,6 +1,7 @@
 """Tests for AURA's bounded caller-driven research batch scanner."""
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -103,6 +104,15 @@ class AURAScannerTests(unittest.TestCase):
         result = scan_research_batch([item])
         self.assertEqual(result.items[0].state, "UNAVAILABLE")
         self.assertEqual(result.processed, 0)
+
+    def test_batch_reports_degraded_ledger_durability(self):
+        report = SimpleNamespace(
+            verdict=SimpleNamespace(state="RESEARCH_CANDIDATE"),
+            ledger_state="VERIFIED", ledger_durable=False)
+        with patch("aura_scanner.evaluate_research_cycle", return_value=report):
+            result = scan_research_batch([cycle()], ledger_path=self.path)
+        self.assertEqual(result.processed, 1)
+        self.assertEqual(result.ledger_state, "DURABILITY_DEGRADED")
 
     def test_timestamp_that_overflows_utc_normalization_fails_closed(self):
         item = cycle(stamp="0001-01-01T00:00:00+14:00")
