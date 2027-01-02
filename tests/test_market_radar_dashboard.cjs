@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
+const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
 
 test("accepts a valid research-only Radar scan", () => {
   assert.equal(validateScanPayload({
@@ -86,4 +86,11 @@ test("rejects liquidity snapshots with missing summary counters", () => {
   const broken = structuredClone(base);
   delete broken.timeframes.M5.liquidity.swept_count;
   assert.equal(validateLiquidityPayload(broken), false);
+});
+
+test("restricts read-only liquidity preview to safe local JSON filenames", () => {
+  assert.equal(isSafeLiquidityPreviewFilename("liquidity-intelligence-report.json"), true);
+  assert.equal(isSafeLiquidityPreviewFilename("../secrets.json"), false);
+  assert.equal(isSafeLiquidityPreviewFilename("https://example.com/data.json"), false);
+  assert.equal(isSafeLiquidityPreviewFilename("report.json?x=1"), false);
 });
