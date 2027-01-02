@@ -1,5 +1,6 @@
 """Tests for recording AURA reasoning verdicts in the durable ledger."""
 import tempfile
+from collections.abc import Mapping
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -82,8 +83,12 @@ class AURAResearchRecorderTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
     def test_broken_provenance_mapping_fails_closed(self):
-        class BrokenMapping(dict):
-            def keys(self):
+        class BrokenMapping(Mapping):
+            def __iter__(self):
+                raise RuntimeError("mapping unavailable")
+            def __len__(self):
+                return 1
+            def __getitem__(self, key):
                 raise RuntimeError("mapping unavailable")
         verdict = reason_over_market([], {})
         result = record_research_verdict(
