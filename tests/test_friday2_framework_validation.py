@@ -96,6 +96,40 @@ class FrameworkValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_framework_alignment(data, [snap], min_efficiency=2)
 
+    def test_conflicted_snapshot_exposes_missed_directional_move(self):
+        data = candles([(100, 101, 99, 100)] * 16 + [(100 + i, 102 + i, 99 + i, 101 + i)
+                                                     for i in range(1, 8)])
+        observations = [
+            {"framework": "AUCTION", "observation_id": "a-conflict",
+             "observed_at": data[15].time, "direction": "BULLISH",
+             "classification": "TEST", "source_id": "p", "provenance": "P1", "timeframe": "M15"},
+            {"framework": "STRUCTURE", "observation_id": "s-conflict",
+             "observed_at": data[15].time, "direction": "BEARISH",
+             "classification": "TEST", "source_id": "o", "provenance": "O1", "timeframe": "M5"},
+        ]
+        conflict = aggregate_framework_evidence(observations, data[15].time)
+        result = validate_framework_alignment(data, [conflict], horizon=5)
+        self.assertEqual(result["samples"][0]["outcome"], "MISSED_DIRECTIONAL_MOVE")
+        self.assertEqual(result["summary"]["missed_directional_move_count"], 1)
+        self.assertEqual(result["summary"]["conflicted_count"], 1)
+
+    def test_overlapping_forward_windows_are_clustered(self):
+        data = candles([(100, 101, 99, 100)] * 18 + [(100 + i, 102 + i, 99 + i, 101 + i)
+                                                     for i in range(1, 8)])
+        result = validate_framework_alignment(data,
+            [snapshot(data[15].time), snapshot(data[17].time)], horizon=5)
+        self.assertEqual(result["overlap_diagnostics"]["cluster_count"], 1)
+        self.assertFalse(result["overlap_diagnostics"]["clusters_are_independent"])
+
+    def test_malformed_snapshot_threshold_and_boolean_counts_fail_closed(self):
+        data = candles([(100, 101, 99, 100)] * 24)
+        bad_threshold = snapshot(data[15].time)
+        bad_threshold["observations"][0]["stale_after_seconds"] = []
+        self.assertEqual(validate_framework_alignment(data, [bad_threshold])["status"], "UNAVAILABLE")
+        bad_count = snapshot(data[15].time)
+        bad_count["framework_count"] = True
+        self.assertEqual(validate_framework_alignment(data, [bad_count])["status"], "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
