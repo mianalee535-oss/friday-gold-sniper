@@ -123,7 +123,8 @@ def _ratio(numerator, denominator):
 
 
 def validate_market_regime(candles, timeframe, horizon=12, warmup=60,
-                           step=1, max_gap_seconds=None):
+                           step=1, max_gap_seconds=None, start_after=None,
+                           end_before=None):
     """Walk forward through one timeframe and compare causal predictions to labels."""
     if (isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1
             or isinstance(warmup, bool) or not isinstance(warmup, int) or warmup < 60
@@ -134,6 +135,16 @@ def validate_market_regime(candles, timeframe, horizon=12, warmup=60,
                 or not isinstance(max_gap_seconds, (int, float))
                 or not _finite(max_gap_seconds) or max_gap_seconds <= 0):
             raise ValueError("max_gap_seconds must be finite and positive")
+    try:
+        start_bound = datetime.fromisoformat(start_after.replace("Z", "+00:00")) if start_after is not None else None
+        end_bound = datetime.fromisoformat(end_before.replace("Z", "+00:00")) if end_before is not None else None
+        if any(bound is not None and (bound.tzinfo is None or bound.utcoffset() is None)
+               for bound in (start_bound, end_bound)):
+            raise ValueError("Validation date bounds must be timezone-aware.")
+        if start_bound is not None and end_bound is not None and start_bound >= end_bound:
+            raise ValueError("start_after must be earlier than end_before.")
+    except (AttributeError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Invalid timezone-aware validation date bounds.") from exc
     valid, reason = _valid_archive(candles, max_gap_seconds)
     if not valid:
         return {"status": "UNAVAILABLE", "reason": reason, "samples": [],
@@ -146,6 +157,11 @@ def validate_market_regime(candles, timeframe, horizon=12, warmup=60,
     samples = []
     for end in range(warmup, len(candles) - horizon + 1, step):
         prefix = candles[:end]
+        decision_stamp = _stamp(prefix[-1])
+        if start_bound is not None and decision_stamp < start_bound:
+            continue
+        if end_bound is not None and decision_stamp >= end_bound:
+            break
         future = candles[end:end + horizon]
         prediction = classify_market_regime(prefix, timeframe)
         labels = _forward_labels(prefix, future)
