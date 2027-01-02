@@ -8,13 +8,6 @@ from math import isfinite
 from typing import Mapping, Sequence
 
 
-def _finite_number(value) -> bool:
-    try:
-        return isfinite(value)
-    except (TypeError, ValueError, OverflowError):
-        return False
-
-
 @dataclass(frozen=True)
 class PriceEvent:
     index: int
