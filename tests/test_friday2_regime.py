@@ -114,5 +114,51 @@ class Friday2RegimeTests(unittest.TestCase):
         self.assertEqual(classify_multi_timeframe_regime({}).status, "UNAVAILABLE")
 
 
+    def test_low_volatility_is_classified(self):
+        rows = make_bars()
+        for i in range(52, 66):
+            old = rows[i]
+            rows[i] = Candle(old.time, old.open,
+                             max(old.open, old.close) + 2.0,
+                             min(old.open, old.close) - 2.0, old.close)
+        result = classify_market_regime(rows, "M5")
+        self.assertEqual(result.status, "READY")
+        self.assertEqual(result.volatility, "LOW")
+        self.assertLessEqual(result.atr_ratio, 0.7)
+
+    def test_high_volatility_is_classified(self):
+        rows = make_bars()
+        for i in range(66, 80):
+            old = rows[i]
+            rows[i] = Candle(old.time, old.open,
+                             max(old.open, old.close) + 2.0,
+                             min(old.open, old.close) - 2.0, old.close)
+        result = classify_market_regime(rows, "M5")
+        self.assertEqual(result.status, "READY")
+        self.assertEqual(result.volatility, "HIGH")
+        self.assertGreaterEqual(result.atr_ratio, 1.5)
+
+    def test_flat_zero_atr_is_unavailable(self):
+        rows = []
+        for i in range(80):
+            stamp = (datetime(2027, 1, 1, tzinfo=timezone.utc)
+                     + timedelta(minutes=i)).isoformat()
+            rows.append(Candle(stamp, 2000.0, 2000.0, 2000.0, 2000.0))
+        result = classify_market_regime(rows, "M5")
+        self.assertEqual(result.status, "UNAVAILABLE")
+        self.assertIsNone(result.atr)
+
+    def test_blank_timeframe_is_unavailable(self):
+        self.assertEqual(classify_market_regime(make_bars(), "   ").status,
+                         "UNAVAILABLE")
+
+    def test_mixed_type_timeframe_keys_fail_closed(self):
+        result = classify_multi_timeframe_regime({
+            "M5": make_bars(), 15: make_bars()
+        })
+        self.assertEqual(result.status, "UNAVAILABLE")
+        self.assertEqual(result.regime, "UNRESOLVED")
+
+
 if __name__ == "__main__":
     unittest.main()
