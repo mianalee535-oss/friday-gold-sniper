@@ -189,6 +189,17 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(result["state"], "INVALIDATED")
         self.assertEqual(result["first_mitigation"], rows[1].time)
 
+    def test_preinvalidated_zone_cannot_be_resurrected_by_later_overlap(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 9.5, 11, 9.4, 10.5),
+        ]
+        zone = Zone("BULL_FVG", 9.0, 10.0, "M5", rows[0].time,
+                    invalidated=True, confirmed_at=rows[0].time)
+        result = _zone_lifecycle(rows, zone)
+        self.assertEqual(result["state"], "INVALIDATED")
+        self.assertIsNone(result["first_mitigation"])
+
     def test_close_beyond_latest_confirmed_swing_emits_choch_hypothesis(self):
         start = datetime(2026, 10, 1, tzinfo=timezone.utc)
         rows = []
