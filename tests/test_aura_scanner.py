@@ -104,6 +104,14 @@ class AURAScannerTests(unittest.TestCase):
         self.assertEqual(result.items[0].state, "UNAVAILABLE")
         self.assertEqual(result.processed, 0)
 
+    def test_timestamp_that_overflows_utc_normalization_fails_closed(self):
+        item = cycle(stamp="0001-01-01T00:00:00+14:00")
+        result = scan_research_batch([item, cycle("2027-01-04T10:17:00Z")])
+        self.assertEqual(result.state, "PARTIAL")
+        self.assertEqual(result.items[0].state, "UNAVAILABLE")
+        self.assertEqual(result.processed, 1)
+        self.assertEqual(result.rejected, 1)
+
     def test_unbounded_or_non_list_input_is_rejected(self):
         self.assertEqual(scan_research_batch(iter([cycle()])).state, "UNAVAILABLE")
         self.assertEqual(scan_research_batch([cycle()], max_cycles=0).state, "UNAVAILABLE")
