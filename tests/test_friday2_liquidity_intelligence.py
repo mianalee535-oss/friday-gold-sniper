@@ -210,6 +210,25 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(full["first_mitigation"], rows[1].time)
         self.assertEqual(full["touches"], 2)
 
+    def test_multi_timeframe_alignment_requires_two_non_neutral_timeframes(self):
+        from friday2_liquidity_intelligence import _multi_timeframe_alignment
+        single = _multi_timeframe_alignment({
+            "M5": {"status": "READY", "structure": {"prior_direction": "BULLISH"}}
+        })
+        self.assertEqual(single["status"], "INSUFFICIENT")
+        aligned = _multi_timeframe_alignment({
+            "M5": {"status": "READY", "structure": {"prior_direction": "BULLISH"}},
+            "H1": {"status": "READY", "structure": {"prior_direction": "BULLISH"}},
+        })
+        self.assertEqual(aligned["status"], "ALIGNED")
+        self.assertEqual(aligned["bias"], "BULLISH")
+        mixed = _multi_timeframe_alignment({
+            "M5": {"status": "READY", "structure": {"prior_direction": "BULLISH"}},
+            "H1": {"status": "READY", "structure": {"prior_direction": "BEARISH"}},
+        })
+        self.assertEqual(mixed["status"], "DISAGREEMENT")
+        self.assertEqual(mixed["bias"], "MIXED")
+
     def test_close_beyond_latest_confirmed_swing_emits_choch_hypothesis(self):
         start = datetime(2026, 10, 1, tzinfo=timezone.utc)
         rows = []
