@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from aura_ledger_store import (append_ledger_file, append_ledger_batch, load_ledger_file,\n                               MAX_LEDGER_BYTES, MAX_LEDGER_RECORDS)
+from aura_ledger_store import append_ledger_file, append_ledger_batch, load_ledger_file, MAX_LEDGER_BYTES, MAX_LEDGER_RECORDS
 
 
 class AURALedgerStoreTests(unittest.TestCase):
