@@ -104,7 +104,7 @@ def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
     return entry
 
 
-def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
+def _verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
     """Verify schema, order, unique IDs, chain links and bounded record digests."""
     if not isinstance(entries, (list, tuple)):
         return False, ("Ledger must be a list or tuple.",)
@@ -168,3 +168,11 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
             issues.append(f"Entry {index}: record could not be inspected safely.")
             break
     return not issues, tuple(issues)
+
+
+def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
+    """Public fail-closed wrapper for arbitrary caller-supplied ledger sequences."""
+    try:
+        return _verify_ledger(entries)
+    except Exception:
+        return False, ("Ledger could not be inspected safely.",)
