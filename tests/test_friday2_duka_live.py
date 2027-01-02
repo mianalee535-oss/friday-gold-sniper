@@ -124,7 +124,7 @@ class DukascopyLiveTests(unittest.TestCase):
         source = script.read_text(encoding="utf-8")
         self.assertIn("retryCount: 3", source)
         self.assertIn("retryOnEmpty: false", source)
-        self.assertIn("Empty daily buckets are normal", source)
+        self.assertIn("weekend/holiday periods", source)
 
 
 if __name__ == "__main__":
