@@ -30,16 +30,23 @@ def _aware(value):
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
+    try:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed
+    except (ValueError, OverflowError):
         return None
-    return parsed
 
 
 def _finite_number(value):
-    return (not isinstance(value, bool) and isinstance(value, (int, float))
-            and isfinite(value))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 def observe_auction_value(*, as_of: str, instrument: str, price_side: str,
