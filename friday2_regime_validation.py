@@ -163,7 +163,7 @@ def validate_market_regime(candles, timeframe, horizon=12, warmup=60,
         if end_bound is not None and decision_stamp >= end_bound:
             break
         future = candles[end:end + horizon]
-        prediction = classify_market_regime(prefix, timeframe)
+        prediction = classify_market_regime(prefix[-60:], timeframe)
         labels = _forward_labels(prefix, future)
         if prediction.status != "READY" or labels is None:
             continue
