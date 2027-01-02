@@ -41,13 +41,18 @@ def parse_archives(payload):
 
 def summarize_multitimeframe_alignment(results):
     """Compare directional context only at timestamps shared by every timeframe."""
+    unavailable = [timeframe for timeframe, result in results.items()
+                   if result.get("status") != "READY"]
+    if unavailable:
+        return {"status": "UNAVAILABLE",
+                "reason": "One or more timeframe validations are unavailable.",
+                "unavailable_timeframes": unavailable}
     available = {
         timeframe: {
             sample["decision_time"]: sample["predicted_direction"]
             for sample in result.get("samples", [])
         }
         for timeframe, result in results.items()
-        if result.get("status") == "READY"
     }
     if len(available) < 2:
         return {"status": "UNAVAILABLE", "reason": "At least two validated timeframes are required."}
@@ -88,33 +93,31 @@ def main():
     try:
         payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
         archives = parse_archives(payload)
+        results = {
+            timeframe: validate_market_regime(
+                candles, timeframe, horizon=args.horizon,
+                warmup=args.warmup, step=args.step,
+                max_gap_seconds=args.max_gap_seconds)
+            for timeframe, candles in sorted(archives.items())
+        }
+        holdout = ({
+            timeframe: validate_market_regime(
+                candles, timeframe, horizon=args.horizon,
+                warmup=args.warmup, step=args.step,
+                max_gap_seconds=args.max_gap_seconds,
+                start_after=args.holdout_from, end_before=args.holdout_to)
+            for timeframe, candles in sorted(archives.items())
+        } if args.holdout_from or args.holdout_to else None)
         report = {
             "schema_version": 1,
             "instrument": payload.get("instrument", "UNSPECIFIED"),
             "source_id": payload.get("source_id", "UNSPECIFIED"),
             "price_side": payload.get("price_side", "UNSPECIFIED"),
-            "results": {
-                timeframe: validate_market_regime(
-                    candles, timeframe, horizon=args.horizon,
-                    warmup=args.warmup, step=args.step,
-                    max_gap_seconds=args.max_gap_seconds)
-                for timeframe, candles in sorted(archives.items())
-            },
-            "multitimeframe_alignment": summarize_multitimeframe_alignment({
-                timeframe: validate_market_regime(
-                    candles, timeframe, horizon=args.horizon,
-                    warmup=args.warmup, step=args.step,
-                    max_gap_seconds=args.max_gap_seconds)
-                for timeframe, candles in sorted(archives.items())
-            }),
-            "temporal_holdout": ({
-                timeframe: validate_market_regime(
-                    candles, timeframe, horizon=args.horizon,
-                    warmup=args.warmup, step=args.step,
-                    max_gap_seconds=args.max_gap_seconds,
-                    start_after=args.holdout_from, end_before=args.holdout_to)
-                for timeframe, candles in sorted(archives.items())
-            } if args.holdout_from or args.holdout_to else None),
+            "results": results,
+            "multitimeframe_alignment": summarize_multitimeframe_alignment(results),
+            "temporal_holdout": holdout,
+            "multitimeframe_holdout_alignment": (
+                summarize_multitimeframe_alignment(holdout) if holdout else None),
             "research_only": True,
             "not_a_trade_backtest": True,
         }
