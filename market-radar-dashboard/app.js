@@ -272,6 +272,89 @@ function renderLiquidity(payload, root) {
   });
 }
 
+function validateTransitionReplayPayload(payload) {
+  if (!isRecord(payload) || payload.status !== "REPLAYED"
+      || payload.research_only !== true || payload.trade_metrics_available !== false
+      || !isRecord(payload.transition_sequences)
+      || payload.transition_sequences.status !== "READY"
+      || payload.transition_sequences.research_only !== true
+      || payload.transition_sequences.actionable !== false
+      || !Array.isArray(payload.transition_sequences.sequences)
+      || payload.transition_sequences.sequences.length > 5000
+      || !isRecord(payload.transition_summary)) return false;
+  const allowed = new Set(["SWEEP_ONLY", "DISPLACEMENT_ONLY",
+    "STRUCTURE_SHIFT_CONFIRMED", "RETEST_PENDING",
+    "RETEST_REJECTION_CONFIRMED", "RETEST_FAILED"]);
+  const counts = {};
+  for (const sequence of payload.transition_sequences.sequences) {
+    if (!isRecord(sequence) || !allowed.has(sequence.status)
+        || !["BULLISH", "BEARISH"].includes(sequence.direction)
+        || !Number.isInteger(sequence.level_index) || sequence.level_index < 0
+        || typeof sequence.level_price !== "number" || !Number.isFinite(sequence.level_price)
+        || typeof sequence.sweep_at !== "string" || !sequence.sweep_at) return false;
+    if (sequence.structure_reference !== undefined) {
+      const ref = sequence.structure_reference;
+      if (!isRecord(ref) || typeof ref.price !== "number" || !Number.isFinite(ref.price)
+          || typeof ref.pivot_time !== "string" || typeof ref.confirmed_at !== "string") return false;
+    }
+    if (sequence.structure_shift !== undefined) {
+      const shift = sequence.structure_shift;
+      if (!isRecord(shift) || typeof shift.level !== "number" || !Number.isFinite(shift.level)
+          || typeof shift.time !== "string" || shift.close_confirmed !== true) return false;
+    }
+    counts[sequence.status] = (counts[sequence.status] || 0) + 1;
+  }
+  const keys = Object.keys(payload.transition_summary);
+  if (keys.some(key => !allowed.has(key) || !Number.isInteger(payload.transition_summary[key])
+      || payload.transition_summary[key] < 0)) return false;
+  return keys.every(key => counts[key] === payload.transition_summary[key])
+    && Object.keys(counts).every(key => payload.transition_summary[key] === counts[key]);
+}
+
+function renderTransitionReplay(payload, root) {
+  root.replaceChildren();
+  const data = payload.transition_sequences;
+  const summary = element("div", "audit-counts");
+  ["SWEEP_ONLY", "DISPLACEMENT_ONLY", "STRUCTURE_SHIFT_CONFIRMED",
+    "RETEST_PENDING", "RETEST_REJECTION_CONFIRMED", "RETEST_FAILED"].forEach(key => {
+    const tile = element("div", "audit-count");
+    tile.append(element("span", "", key.replaceAll("_", " ")));
+    tile.append(element("b", "", payload.transition_summary[key] || 0));
+    summary.append(tile);
+  });
+  root.append(summary);
+  if (!data.sequences.length) {
+    root.append(element("p", "empty-hint", "No complete or partial transition sequences were recorded."));
+  }
+  data.sequences.slice(0, 100).forEach(sequence => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", sequence.direction + " · " + sequence.status.replaceAll("_", " ")));
+    const stages = [
+      ["LIQUIDITY SWEEP", sequence.sweep_at],
+      ["DIRECTIONAL DISPLACEMENT", sequence.displacement_at],
+      ["CLOSE-CONFIRMED STRUCTURE SHIFT", sequence.structure_shift && sequence.structure_shift.time],
+      ["RETEST", sequence.retest_at],
+      ["REJECTION", sequence.rejection_at],
+      ["FAILED RETEST", sequence.failure_at]
+    ];
+    const flow = element("div", "transition-stage-flow");
+    stages.forEach(([label, time]) => {
+      const stage = element("div", "transition-stage" + (time ? " is-observed" : ""));
+      stage.append(element("b", "", label));
+      stage.append(element("span", "", time || "NOT OBSERVED"));
+      flow.append(stage);
+    });
+    card.append(flow);
+    if (sequence.missing_stage) card.append(element("p", "result-meta", "Next evidence required: " + sequence.missing_stage.replaceAll("_", " ")));
+    if (sequence.structure_reference) card.append(element("p", "result-meta",
+      "Pre-sweep structure reference: " + sequence.structure_reference.price.toFixed(2)
+      + " · confirmed " + sequence.structure_reference.confirmed_at));
+    root.append(card);
+  });
+  root.append(element("p", "liquidity-footnote",
+    "Causal OHLC research sequence · excursion labels are not trade outcomes · no actionable signals."));
+}
+
 function isSafeLiquidityPreviewFilename(value) {
   return typeof value === "string" && /^[a-z0-9-]{1,80}\.json$/.test(value);
 }
@@ -304,6 +387,7 @@ if (typeof document !== "undefined") {
   const scanInput = document.getElementById("scan-file");
   const auditInput = document.getElementById("audit-file");
   const liquidityInput = document.getElementById("liquidity-file");
+  const transitionInput = document.getElementById("transition-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -320,11 +404,17 @@ if (typeof document !== "undefined") {
       document.getElementById("liquidity-status"), validateLiquidityPayload,
       renderLiquidity, document.getElementById("liquidity-summary"), "liquidity"));
   }
+  if (transitionInput) {
+    transitionInput.addEventListener("change", () => importJsonFile(
+      transitionInput.files && transitionInput.files[0],
+      document.getElementById("transition-status"), validateTransitionReplayPayload,
+      renderTransitionReplay, document.getElementById("transition-summary"), "transition replay"));
+  }
   if (window.location.search.includes("liquiditySnapshot=")) {
     loadLiquidityPreview();
   }
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
