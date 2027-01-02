@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d17">
+  <meta name="description" content="F.R.I.D.A.Y. Market Radar — evidence-led market intelligence workspace.">
+  <title>F.R.I.D.A.Y. — Market Radar</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to workspace</a>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="F.R.I.D.A.Y. Market Radar home">
+      <span class="brand-mark">F</span><span><strong>F.R.I.D.A.Y.</strong><small>MARKET RADAR</small></span>
+    </a>
+    <nav class="primary-nav" aria-label="Main navigation">
+      <a class="active" href="#overview">Overview</a><a href="#markets">Markets</a><a href="#events">Radar events</a><a href="#evidence">Evidence</a><a href="#research">Research</a>
+    </nav>
+    <div class="top-actions"><span class="mode-chip"><i></i> RESEARCH MODE</span><button class="avatar" type="button" aria-label="Workspace profile">FR</button></div>
+  </header>
+
+  <main id="main" class="workspace">
+    <section id="overview" class="welcome">
+      <div><p class="eyebrow">INDEPENDENT MARKET INTELLIGENCE</p><h1>See the market.<br><em>Understand the move.</em></h1><p class="lede">A single workspace for structure, liquidity observations, momentum, scenarios and evidence quality.</p></div>
+      <aside class="system-card"><span class="label">ENGINE STATUS</span><strong><i class="pulse"></i> RESEARCH FOUNDATION</strong><p>Live market connection is not active.</p><div class="system-foot"><span>Prediction audit</span><b>Built · awaiting validated dataset</b></div></aside>
+    </section>
+
+    <section class="status-strip" aria-label="System integrity">
+      <div><span class="status-light amber"></span><span>Market feed</span><b>NOT CONNECTED</b></div>
+      <div><span class="status-light amber"></span><span>Session verification</span><b>NOT CONNECTED</b></div>
+      <div><span class="status-light amber"></span><span>News verification</span><b>NOT CONNECTED</b></div>
+      <div><span class="status-light amber"></span><span>Execution model</span><b>RESEARCH ONLY</b></div>
+    </section>
+
+    <section class="section-head"><div><p class="eyebrow">YOUR MARKET DESK</p><h2>Intelligence overview</h2></div><span class="muted">No simulated prices or placeholder signals</span></section>
+    <section class="metric-grid" aria-label="Market intelligence metrics">
+      <article class="metric-card"><span>Verified instruments</span><strong>—</strong><small>Awaiting market data connection</small></article>
+      <article class="metric-card"><span>Active radar events</span><strong>—</strong><small>No live scan is running</small></article>
+      <article class="metric-card"><span>Predictions audited</span><strong>—</strong><small>Awaiting timestamped predictions</small></article>
+      <article class="metric-card"><span>Out-of-sample accuracy</span><strong>—</strong><small>Not established yet</small></article>
+    </section>
+
+    <section class="main-grid">
+      <article id="markets" class="panel market-panel">
+        <div class="panel-head"><div><p class="eyebrow">MARKET MONITOR</p><h2>Instrument watchlist</h2></div><span class="tag">DATA REQUIRED</span></div>
+        <div class="empty-chart"><div class="chart-cross">＋</div><strong>Waiting for verified market data</strong><p>Instrument, feed source, timezone, candle interval and BID / ASK / MID semantics must be verified before a chart is shown.</p></div>
+        <div class="chart-legend"><span><i class="legend-line blue"></i>Price structure</span><span><i class="legend-line violet"></i>Scenario levels</span><span><i class="legend-line amber"></i>Unverified data is never plotted</span></div>
+      </article>
+      <article id="events" class="panel event-panel">
+        <div class="panel-head"><div><p class="eyebrow">LIVE RADAR</p><h2>Event stream</h2></div><span class="tag">OFFLINE</span></div>
+        <div class="event-empty"><span class="radar-icon">◎</span><strong>No verified events yet</strong><p>Events will appear only after a valid scan cycle and evidence checks.</p></div>
+        <div class="integrity-note"><b>Evidence policy</b><span>Missing or conflicting critical evidence → WAIT / UNAVAILABLE</span></div>
+      </article>
+    </section>
+
+    <section id="evidence" class="section">
+      <div class="section-head"><div><p class="eyebrow">LOCAL RESEARCH WORKSPACE</p><h2>Inspect verified research outputs</h2></div><span class="muted">Files stay in this browser · nothing is uploaded</span></div>
+      <div class="import-grid">
+        <article class="panel import-panel">
+          <div class="panel-head"><div><p class="eyebrow">RADAR SCAN</p><h2>Import event snapshot</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Load an exported Radar scan to inspect its evidence, interpretation and limitations. Only research-only, non-actionable scan payloads are accepted.</p>
+          <label class="file-label" for="scan-file">Choose scan JSON</label><input id="scan-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="scan-status" class="import-status" role="status" aria-live="polite">No scan imported.</p>
+          <div id="event-list" class="import-results" aria-live="polite"><p class="empty-hint">Your imported events will appear here.</p></div>
+        </article>
+        <article class="panel import-panel">
+          <div class="panel-head"><div><p class="eyebrow">PREDICTION AUDIT</p><h2>Import outcome report</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Inspect target hits, stop hits, ambiguous outcomes and incomplete horizons. This report does not establish future performance.</p>
+          <label class="file-label" for="audit-file">Choose audit JSON</label><input id="audit-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="audit-status" class="import-status" role="status" aria-live="polite">No audit imported.</p>
+          <div id="audit-summary" class="import-results" aria-live="polite"><p class="empty-hint">Your audited outcomes will appear here.</p></div>
+        </article>
+        <article class="panel import-panel transition-import-panel">
+          <div class="panel-head"><div><p class="eyebrow">LIQUIDITY-TO-STRUCTURE TRANSITION</p><h2>Inspect causal sequence replay</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Follow sweep, displacement, confirmed structure shift, retest and rejection or failure. Missing stages remain visibly incomplete.</p>
+          <label class="file-label" for="transition-file">Choose transition replay JSON</label><input id="transition-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="transition-status" class="import-status" role="status" aria-live="polite">No transition replay imported.</p>
+          <div id="transition-summary" class="import-results" aria-live="polite"><p class="empty-hint">Your causal transition sequence will appear here.</p></div>
+        </article>
+        <article class="panel import-panel liquidity-import-panel">
+          <div class="panel-head"><div><p class="eyebrow">LIQUIDITY & STRUCTURE</p><h2>Import intelligence snapshot</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Inspect confirmed liquidity levels, sweeps, accepted breaks, BOS / CHoCH, OB / FVG zones and trap hypotheses from a validated research run.</p>
+          <label class="file-label" for="liquidity-file">Choose intelligence JSON</label><input id="liquidity-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="liquidity-status" class="import-status" role="status" aria-live="polite">No intelligence imported.</p>
+          <div id="liquidity-summary" class="import-results" aria-live="polite"><p class="empty-hint">Your imported liquidity and structure results will appear here.</p></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="research" class="section">
+      <div class="section-head"><div><p class="eyebrow">RESEARCH & VALIDATION</p><h2>From observation to measured evidence</h2></div></div>
+      <div class="research-grid">
+        <article class="research-card"><span class="number">01</span><h3>Structure intelligence</h3><p>Confirmed swing levels, breaks, reclaim observations and level lifecycle.</p><span class="state">RESEARCH MODULE</span></article>
+        <article class="research-card"><span class="number">02</span><h3>Opportunity analysis</h3><p>Multi-timeframe context, momentum, volatility and conflicting evidence.</p><span class="state">IN DEVELOPMENT</span></article>
+        <article class="research-card"><span class="number">03</span><h3>Prediction audit</h3><p>Timestamped outcomes, ambiguous-bar handling and no-lookahead grading.</p><span class="state">AUDITOR BUILT</span></article>
+        <article class="research-card"><span class="number">04</span><h3>Adaptive optimizer</h3><p>Parameter search with walk-forward and unseen-period validation.</p><span class="state">PLANNED</span></article>
+      </div>
+    </section>
+
+    <section class="trust-panel"><div class="trust-symbol">✓</div><div><strong>Trust is earned by evidence, not by a confidence badge.</strong><p>Every future prediction must preserve its issue time, assumptions, invalidation and evaluation horizon. Results will include losses, ambiguous outcomes, costs and sample size.</p></div></section>
+    <footer><span>F.R.I.D.A.Y. MARKET RADAR · DEVELOPMENT WORKSPACE</span><span>Research only · No live or actionable signals</span></footer>
+  </main>
+</body>
+</html>

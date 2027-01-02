@@ -1,0 +1,59 @@
+name: F.R.I.D.A.Y. 2.0 Official News Source Archive
+
+on:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - "friday2_official_news_archive.py"
+      - "friday2_bls_ical.py"
+      - "friday2_econ_schedule.py"
+      - "friday2_news_reconcile.py"
+      - "friday2_omb_pfei.py"
+      - "friday2_fomc.py"
+      - "requirements.txt"
+      - "tests/test_friday2_official_news_archive.py"
+      - "tests/test_friday2_news_reconcile.py"
+      - "tests/test_friday2_omb_pfei.py"
+      - "tests/test_friday2_fomc.py"
+      - "tests/test_friday2_econ_schedule.py"
+      - "tests/test_friday2_bls_ical.py"
+      - ".github/workflows/friday2-official-news-archive.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 12 * * 1-5"
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: friday-2.0-dev
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install pinned PDF extraction dependency
+        run: python -m pip install -r requirements.txt
+      - name: Run official-source snapshot
+        id: archive
+        continue-on-error: true
+        run: python friday2_official_news_archive.py --output-dir official_news_archive
+      - name: Upload raw source snapshots and manifest
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: friday2-official-news-source-archive-${{ github.run_id }}
+          path: official_news_archive/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Fail workflow if any official source is unavailable
+        if: steps.archive.outcome != 'success'
+        run: |
+          echo "One or more official schedule sources were unavailable. No trading clearance is granted."
+          exit 1

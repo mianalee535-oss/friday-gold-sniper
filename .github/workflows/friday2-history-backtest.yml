@@ -1,0 +1,315 @@
+name: F.R.I.D.A.Y. 2.0 Historical Gold Backtest
+# Download all four intervals and preserve explicit replay provenance.
+# Plan-separated output includes per-plan candidate timing telemetry for bounded replay diagnostics.
+
+on:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - ".github/workflows/friday2-history-backtest.yml"
+      - "market-radar-dashboard/app.js"
+      - "friday2_liquidity_intelligence.py"
+      - "friday2_core.py"
+      - "friday2_regime.py"
+      - "friday2_regime_validation.py"
+      - "friday2_regime_validation_cli.py"
+      - "tests/test_friday2_regime.py"
+      - "tests/test_friday2_regime_validation.py"
+      - "tests/test_friday2_regime_validation_cli.py"
+      - "friday2_backtest.py"
+      - "friday2_duka_import.py"
+      - "friday2_replay_data.py"
+      - "friday2_replay.py"
+      - "friday2_integrated_replay_cli.py"
+      - "friday2_plan_replay.py"
+      - "friday2_plan_performance_cli.py"
+      - "friday2_plans.py"
+      - "tests/test_friday2_plans.py"
+  workflow_dispatch:
+    inputs:
+      date_from:
+        description: "Start date (UTC, inclusive)"
+        required: true
+        default: "2026-01-01"
+        type: string
+      date_to:
+        description: "End date (UTC, exclusive)"
+        required: true
+        default: "2027-01-01"
+        type: string
+      cost_points:
+        description: "Assumed round-trip cost in XAUUSD price points (0 = gross)"
+        required: true
+        default: "0"
+        type: string
+      plan_sample_days:
+        description: "Days sampled at the start of each quarter for Plan A/B/C diagnostics (1-7; bounded sample, not full-quarter)"
+        required: true
+        default: "7"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  historical-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATE_FROM: ${{ inputs.date_from || '2026-01-01' }}
+      DATE_TO: ${{ inputs.date_to || '2027-01-01' }}
+      COST_POINTS: ${{ inputs.cost_points || '0' }}
+      PLAN_SAMPLE_DAYS: ${{ inputs.plan_sample_days || '7' }}
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: friday-2.0-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Validate requested date range
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import date
+          start, end = date.fromisoformat(os.environ["DATE_FROM"]), date.fromisoformat(os.environ["DATE_TO"])
+          if start >= end:
+              raise SystemExit("DATE_FROM must be earlier than DATE_TO")
+          if (end - start).days > 366:
+              raise SystemExit("Maximum single-run history window is 366 days")
+          cost = float(os.environ["COST_POINTS"])
+          if cost < 0 or cost != cost or cost == float("inf"):
+              raise SystemExit("COST_POINTS must be finite and non-negative")
+          sample_days = int(os.environ["PLAN_SAMPLE_DAYS"])
+          if not 1 <= sample_days <= 7:
+              raise SystemExit("PLAN_SAMPLE_DAYS must be an integer from 1 through 7")
+          PY
+
+      - name: Download free Dukascopy XAUUSD BID candles
+        run: |
+          mkdir -p data
+          for spec in "m5 xauusd-m5" "m15 xauusd-m15" "h1 xauusd-h1" "h4 xauusd-h4"; do
+            set -- $spec
+            npx --yes dukascopy-node@1.52.0 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t "$1" -f json -p bid -dir data -fn "$2" --retries 3 --batch-pause 1500
+          done
+
+      - name: Convert provider candles and create strict replay archive
+        run: |
+          python friday2_duka_import.py --m5 data/xauusd-m5.json --m15 data/xauusd-m15.json --h1 data/xauusd-h1.json --h4 data/xauusd-h4.json --output historical_xauusd.json --replay-output replay_xauusd.json --source-id "dukascopy-node@1.52.0:XAUUSD:BID" --price-side BID
+
+      - name: Verify downloaded history coverage and replay provenance
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import date, datetime, timedelta
+          from friday2_replay_data import parse_replay_dataset
+          start = date.fromisoformat(os.environ["DATE_FROM"])
+          end = date.fromisoformat(os.environ["DATE_TO"])
+          legacy = json.load(open("historical_xauusd.json", encoding="utf-8"))
+          candles = legacy.get("M5", [])
+          if not candles:
+              raise SystemExit("No M5 candles downloaded")
+          expected = set()
+          cursor = start.replace(day=1)
+          while cursor < end:
+              expected.add(cursor.strftime("%Y-%m"))
+              cursor = date(cursor.year + (cursor.month == 12), 1 if cursor.month == 12 else cursor.month + 1, 1)
+
+          # Require every requested timeframe to span the date window and
+          # contain at least one candle in each requested calendar month.
+          # This is a structural presence check, not a session/gap-free claim.
+          timeframe_coverage = {}
+          for timeframe in ("M5", "M15", "H1", "H4"):
+              rows = legacy.get(timeframe, [])
+              if not rows:
+                  raise SystemExit(f"No {timeframe} candles downloaded")
+              first = datetime.fromisoformat(rows[0]["datetime"]).date()
+              last = datetime.fromisoformat(rows[-1]["datetime"]).date()
+              if first > start + timedelta(days=7):
+                  raise SystemExit(f"{timeframe} history starts too late: {first}; requested {start}")
+              if last < end - timedelta(days=8):
+                  raise SystemExit(f"{timeframe} history ends too early: {last}; requested end {end}")
+              actual = {datetime.fromisoformat(row["datetime"]).strftime("%Y-%m") for row in rows}
+              missing = sorted(expected - actual)
+              if missing:
+                  raise SystemExit(
+                      f"{timeframe} history is missing requested month(s): " + ", ".join(missing)
+                  )
+              timeframe_coverage[timeframe] = {
+                  "first_candle": rows[0]["datetime"],
+                  "last_candle": rows[-1]["datetime"],
+                  "candle_count": len(rows),
+                  "months_covered": sorted(actual),
+              }
+          archive = json.load(open("replay_xauusd.json", encoding="utf-8"))
+          parsed, provenance = parse_replay_dataset(archive)
+          print(json.dumps({
+              "requested_from": str(start), "requested_to_exclusive": str(end),
+              "timeframe_coverage": timeframe_coverage,
+              "replay_provenance": provenance["provenance"],
+              "coverage": provenance["coverage"],
+              "session_interpretation": provenance["session_interpretation"],
+              "live_trading_approved": provenance["live_trading_approved"],
+          }, indent=2))
+          PY
+
+      - name: Build bounded historical liquidity and structure snapshot
+        run: |
+          python - <<'PY'
+          import json
+          raw = json.load(open("historical_xauusd.json", encoding="utf-8"))
+          archive = {}
+          for timeframe in ("M5", "M15", "H1", "H4"):
+              rows = raw.get(timeframe, [])[-500:]
+              if len(rows) < 15:
+                  raise SystemExit(f"Insufficient {timeframe} candles for liquidity snapshot")
+              archive[timeframe] = [{
+                  "time": row["datetime"],
+                  "open": row["open"], "high": row["high"],
+                  "low": row["low"], "close": row["close"],
+              } for row in rows]
+          with open("liquidity-input.json", "w", encoding="utf-8") as stream:
+              json.dump(archive, stream, allow_nan=False)
+          PY
+          python friday2_liquidity_cli.py --input liquidity-input.json --output liquidity-intelligence-report.json
+          python - <<'PY'
+          import json
+          report = json.load(open("liquidity-intelligence-report.json", encoding="utf-8"))
+          print(json.dumps({
+              "status": report["status"], "research_only": report["research_only"],
+              "actionable": report["actionable"],
+              "timeframes": {
+                  tf: {
+                      "last_closed_candle": item["last_closed_candle"],
+                      "active_levels": item["liquidity"]["active_count"],
+                      "swept_levels": item["liquidity"]["swept_count"],
+                      "accepted_breaks": item["liquidity"]["accepted_break_count"],
+                      "zones": len(item["zones"]),
+                      "structure_events": len(item["structure"]["events"]),
+                      "trap_hypotheses": len(item["trap_hypotheses"]),
+                  } for tf, item in report["timeframes"].items()
+              },
+          }, indent=2))
+          PY
+
+      - name: Setup Chrome for dashboard screenshot
+        id: setup-chrome
+        continue-on-error: true
+        uses: browser-actions/setup-chrome@v2.2.0
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
+      - name: Capture Jarvis dashboard with historical liquidity snapshot
+        continue-on-error: true
+        run: |
+          cp liquidity-intelligence-report.json market-radar-dashboard/liquidity-intelligence-report.json
+          python -m http.server 8765 --directory market-radar-dashboard > /tmp/friday-dashboard-http.log 2>&1 &
+          echo $! > /tmp/friday-dashboard-http.pid
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8765/ > /dev/null; then break; fi
+            sleep 1
+          done
+          BROWSER="${{ steps.setup-chrome.outputs.chrome-path }}"
+          if [ ! -x "$BROWSER" ]; then
+            echo "Configured Chrome binary is unavailable"
+            exit 1
+          fi
+          URL="http://127.0.0.1:8765/?liquiditySnapshot=liquidity-intelligence-report.json"
+          "$BROWSER" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=5000 --dump-dom "$URL" > /tmp/friday-dashboard-dom.html
+          grep -q "Loaded read-only historical preview:" /tmp/friday-dashboard-dom.html
+          "$BROWSER" --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --window-size=1600,2600 --virtual-time-budget=5000 --screenshot=friday-jarvis-dashboard.png "$URL"
+          test -s friday-jarvis-dashboard.png
+
+      - name: Upload Jarvis dashboard preview artifact
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: friday2-jarvis-preview-${{ github.run_id }}
+          path: |
+            liquidity-intelligence-report.json
+            friday-jarvis-dashboard.png
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Run causal market regime validation lab
+        run: |
+          python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12 --holdout-from 2026-10-01T00:00:00Z --holdout-to 2027-01-01T00:00:00Z
+          python - <<'PY'
+          import json
+          report = json.load(open("regime-validation-report.json", encoding="utf-8"))
+          summary = {}
+          for timeframe, result in report["results"].items():
+              summary[timeframe] = {
+                  "status": result["status"],
+                  "sample_count": result.get("sample_count", 0),
+                  "metrics": result.get("summary", {}),
+              }
+          print(json.dumps({
+              "status": "RESEARCH_ONLY",
+              "method": "causal walk-forward; future bars used only for labels",
+              "timeframes": summary,
+              "multitimeframe_alignment": report["multitimeframe_alignment"],
+              "temporal_holdout": {
+                  timeframe: {
+                      "status": result["status"],
+                      "sample_count": result.get("sample_count", 0),
+                      "metrics": result.get("summary", {}),
+                  }
+                  for timeframe, result in report["temporal_holdout"].items()
+              },
+              "multitimeframe_holdout_alignment": report["multitimeframe_holdout_alignment"],
+              "probabilities_available": False,
+              "trade_metrics_available": False,
+          }, indent=2))
+          PY
+
+      - name: Run walk-forward baseline backtest
+        run: |
+          python friday2_backtest.py historical_xauusd.json --cost-points "$COST_POINTS" --quarterly-report quarterly-stress-report.json --fold-year 2026 > backtest-report.json
+          python - <<'PY'
+          import json
+          report = json.load(open("backtest-report.json", encoding="utf-8"))
+          print(json.dumps({k: report.get(k) for k in (
+              "status", "candidate_count", "tested_trades", "closed_trades",
+              "win_rate_pct", "expectancy_r", "total_r", "max_drawdown_r",
+              "assumed_round_trip_cost_points", "cost_sensitivity"
+          )}, indent=2))
+          folds = json.load(open("quarterly-stress-report.json", encoding="utf-8"))
+          print(json.dumps({"quarterly_holdouts": folds["folds"], "method": folds["method"], "live_trading_approved": folds["live_trading_approved"]}, indent=2))
+          PY
+
+      - name: Run bounded integrated engine diagnostics with missing context blocked
+        run: |
+          python friday2_integrated_replay_cli.py replay_xauusd.json --year 2026 --days 1 --output integrated-replay-diagnostic.json
+
+      - name: Run bounded Plan A/B/C OHLC exit samples
+        run: |
+          python friday2_plan_performance_cli.py replay_xauusd.json --year 2026 --days "$PLAN_SAMPLE_DAYS" --output plan-separated-replay.json
+
+      - name: Upload historical data and replay provenance
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: friday2-xauusd-backtest-${{ github.run_id }}
+          path: |
+            historical_xauusd.json
+            replay_xauusd.json
+            backtest-report.json
+            regime-validation-report.json
+            quarterly-stress-report.json
+            integrated-replay-diagnostic.json
+            plan-separated-replay.json
+            liquidity-intelligence-report.json
+            friday-jarvis-dashboard.png
+          if-no-files-found: warn
+          retention-days: 14

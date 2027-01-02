@@ -1,0 +1,129 @@
+name: F.R.I.D.A.Y. 2.0 Read-only Gold Scanner
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - "friday2_core.py"
+      - "friday2_global_risk.py"
+      - "friday2_news.py"
+      - "friday2_preview.py"
+      - "friday2_duka_live.py"
+      - "friday2_duka_live.mjs"
+      - "friday2_state.py"
+      - "friday2_audit_ledger.py"
+      - "friday2_positions.py"
+      - "friday2_monitor.py"
+      - "friday2_timeframes.py"
+      - "friday2_plans.py"
+      - "friday2_jaal.py"
+      - "tests/test_friday2_jaal.py"
+      - ".github/workflows/friday2-preview.yml"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: friday2-preview-state
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: friday-2.0-dev
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Install free Dukascopy data client
+        run: npm install --no-save --no-package-lock dukascopy-node@1.52.0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Restore signal history
+        uses: actions/cache/restore@v5.0.1
+        with:
+          path: .friday2_signal_history.json
+          key: friday2-signal-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            friday2-signal-history-
+
+      - name: Initialize empty signal history when cache is cold
+        run: |
+          python -c "from pathlib import Path; from friday2_state import empty_state, save_state; p=Path('.friday2_signal_history.json'); save_state(p, empty_state()) if not p.exists() else None"
+
+      - name: Restore position journal
+        uses: actions/cache/restore@v5.0.1
+        with:
+          path: .friday2_position_history.json
+          key: friday2-position-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            friday2-position-history-
+
+      - name: Initialize empty position journal when cache is cold
+        run: |
+          python -c "from pathlib import Path; from friday2_positions import empty_state, save_positions; p=Path('.friday2_position_history.json'); save_positions(p, empty_state()) if not p.exists() else None"
+
+      - name: Run read-only XAUUSD scan
+        env:
+          FRIDAY2_STATE_PATH: .friday2_signal_history.json
+          FRIDAY2_POSITION_STATE_PATH: .friday2_position_history.json
+        run: set -o pipefail; python friday2_preview.py | tee friday2-result.json
+
+      - name: Commit append-only research ledger
+        if: always() && hashFiles('.friday2-ledger/*.jsonl') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .friday2-ledger/
+          if git diff --cached --quiet; then
+            echo "Research ledger has no new records"
+          else
+            git commit -m "Record F.R.I.D.A.Y. research scan ledger"
+            for attempt in 1 2 3 4 5; do
+              git fetch origin friday-2.0-dev
+              git rebase origin/friday-2.0-dev
+              if git push origin HEAD:friday-2.0-dev; then
+                exit 0
+              fi
+              echo "Ledger push raced with another dev-branch update (attempt $attempt/5)"
+              sleep $((attempt * 2))
+            done
+            echo "Unable to persist research ledger after five rebase/push attempts" >&2
+            exit 1
+          fi
+
+      - name: Save signal history
+        if: always()
+        uses: actions/cache/save@v5.0.1
+        with:
+          path: .friday2_signal_history.json
+          key: friday2-signal-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save position journal
+        if: always()
+        uses: actions/cache/save@v5.0.1
+        with:
+          path: .friday2_position_history.json
+          key: friday2-position-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload scan result
+        if: always() && hashFiles('friday2-result.json') != ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: friday2-scan-${{ github.run_id }}
+          path: friday2-result.json
+          if-no-files-found: ignore
+          retention-days: 7

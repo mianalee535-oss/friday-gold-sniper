@@ -1,2 +1,3 @@
 requests
 Pillow
+pdfplumber==0.11.11

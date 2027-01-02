@@ -1,0 +1,420 @@
+"use strict";
+// Dashboard schema regressions are exercised by the screenshot workflow before capture.
+// Local-only evidence viewer. It never creates quotes, signals or predictions.
+if (typeof document !== "undefined") {
+  document.documentElement.dataset.radarMode = "research-only";
+}
+
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+const OUTCOMES = new Set(["HIT_TARGET", "HIT_STOP", "EXPIRED", "AMBIGUOUS", "INCOMPLETE"]);
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateScanPayload(payload) {
+  if (!isRecord(payload) || !["SCANNED", "SCANNED_LEVELS_UNAVAILABLE"].includes(payload.status)
+      || payload.research_only !== true || payload.actionable !== false
+      || !Array.isArray(payload.events) || payload.events.length > 5000) return false;
+  return payload.events.every(event => isRecord(event)
+    && typeof event.event_id === "string" && event.event_id.length > 0
+    && typeof event.event_type === "string" && event.event_type.length > 0
+    && typeof event.time === "string" && event.time.length > 0
+    && isRecord(event.evidence)
+    && typeof event.interpretation === "string"
+    && event.research_only === true && event.actionable === false);
+}
+
+function validateAuditPayload(payload) {
+  if (!isRecord(payload) || payload.status !== "AUDITED"
+      || payload.research_only !== true || payload.actionable !== false
+      || !Array.isArray(payload.outcomes) || payload.outcomes.length > 100000
+      || !isRecord(payload.summary)) return false;
+  const summaryKeys = ["HIT_TARGET", "HIT_STOP", "EXPIRED", "AMBIGUOUS", "INCOMPLETE"];
+  if (!summaryKeys.every(key => Number.isInteger(payload.summary[key]) && payload.summary[key] >= 0)) return false;
+  const seen = new Set();
+  const actual = { HIT_TARGET: 0, HIT_STOP: 0, EXPIRED: 0, AMBIGUOUS: 0, INCOMPLETE: 0 };
+  for (const item of payload.outcomes) {
+    if (!isRecord(item) || typeof item.prediction_id !== "string"
+        || !item.prediction_id || seen.has(item.prediction_id)
+        || !OUTCOMES.has(item.outcome)
+        || !Number.isInteger(item.bars_observed) || item.bars_observed < 0
+        || !Number.isInteger(item.horizon_bars) || item.horizon_bars < 1
+        || item.bars_observed > item.horizon_bars) return false;
+    seen.add(item.prediction_id);
+    actual[item.outcome] += 1;
+  }
+  return summaryKeys.every(key => actual[key] === payload.summary[key]);
+}
+
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = String(value);
+  return node;
+}
+
+function renderScan(payload, root) {
+  root.replaceChildren();
+  if (payload.events.length === 0) {
+    root.append(element("p", "empty-hint", "Valid scan imported. No events were recorded."));
+    return;
+  }
+  payload.events.slice(0, 100).forEach(event => {
+    const row = element("article", "result-row");
+    row.append(element("strong", "", event.event_type));
+    row.append(element("p", "", event.interpretation));
+    row.append(element("span", "result-meta", event.time + " · " + event.event_id));
+    root.append(row);
+  });
+  if (payload.events.length > 100) {
+    root.append(element("p", "empty-hint", "Showing first 100 of " + payload.events.length + " events."));
+  }
+}
+
+function renderAudit(payload, root) {
+  root.replaceChildren();
+  const counts = element("div", "audit-counts");
+  ["HIT_TARGET", "HIT_STOP", "EXPIRED", "AMBIGUOUS", "INCOMPLETE"].forEach(key => {
+    const tile = element("div", "audit-count");
+    tile.append(element("span", "", key.replaceAll("_", " ")));
+    tile.append(element("b", "", payload.summary[key]));
+    counts.append(tile);
+  });
+  root.append(counts);
+  const resolved = payload.summary.HIT_TARGET + payload.summary.HIT_STOP;
+  const rate = resolved ? (payload.summary.HIT_TARGET / resolved * 100).toFixed(1) + "%" : "Not established";
+  root.append(element("p", "result-meta", "Target rate among resolved target/stop outcomes: " + rate));
+  root.append(element("p", "empty-hint", "This is a historical audit summary, not a forecast."));
+}
+
+async function importJsonFile(file, statusNode, validate, render, resultNode, label) {
+  if (!file) return;
+  if (file.size > MAX_IMPORT_BYTES) {
+    statusNode.textContent = "Rejected: file exceeds 10 MB.";
+    return;
+  }
+  try {
+    const payload = JSON.parse(await file.text());
+    if (!validate(payload)) throw new Error("File does not match the required research-only schema.");
+    render(payload, resultNode);
+    statusNode.textContent = "Validated locally: " + file.name;
+  } catch (error) {
+    resultNode.replaceChildren();
+    statusNode.textContent = "Import rejected: " + (error instanceof Error ? error.message : "Invalid JSON.");
+  }
+}
+
+function validateLiquidityPayload(payload) {
+  if (!isRecord(payload) || payload.status !== "READY"
+      || payload.research_only !== true || payload.actionable !== false
+      || !isRecord(payload.timeframes)) return false;
+  const keys = Object.keys(payload.timeframes);
+  if (!keys.length || keys.length > 4 || keys.some(key => !["M5", "M15", "H1", "H4"].includes(key))) return false;
+  const alignment = payload.multi_timeframe_alignment;
+  if (!isRecord(alignment) || !["ALIGNED", "DISAGREEMENT", "INSUFFICIENT"].includes(alignment.status)
+      || !["BULLISH", "BEARISH", "MIXED", "UNAVAILABLE"].includes(alignment.bias)
+      || !isRecord(alignment.timeframe_directions)
+      || !Number.isInteger(alignment.timeframes_observed)
+      || alignment.timeframes_observed !== keys.length
+      || Object.keys(alignment.timeframe_directions).length !== keys.length
+      || keys.some(key => !["BULLISH", "BEARISH", "NEUTRAL"].includes(alignment.timeframe_directions[key]))) return false;
+  return keys.every(key => {
+    const item = payload.timeframes[key];
+    if (!isRecord(item) || item.status !== "READY"
+        || typeof item.last_closed_candle !== "string"
+        || !isRecord(item.liquidity) || !Array.isArray(item.liquidity.levels)
+        || item.liquidity.levels.length > 500
+        || !["active_count", "swept_count", "accepted_break_count"].every(name =>
+          Number.isInteger(item.liquidity[name]) && item.liquidity[name] >= 0)
+        || (item.liquidity.failed_break_count !== undefined
+          && (!Number.isInteger(item.liquidity.failed_break_count) || item.liquidity.failed_break_count < 0))
+        || !isRecord(item.structure) || !Array.isArray(item.structure.events)
+        || !Array.isArray(item.zones) || item.zones.length > 100
+        || !Array.isArray(item.zone_relationships) || item.zone_relationships.length > 5000
+        || !Array.isArray(item.trap_hypotheses) || item.trap_hypotheses.length > 500) return false;
+    const validLevels = item.liquidity.levels.every(level => isRecord(level)
+      && ["BUY_SIDE", "SELL_SIDE"].includes(level.kind)
+      && typeof level.price === "number" && Number.isFinite(level.price) && level.price > 0
+      && typeof level.source === "string" && typeof level.state === "string"
+      && ["ACTIVE", "SWEPT_RECLAIMED", "BROKEN_ACCEPTED", "BREAK_RECLAIMED"].includes(level.state)
+      && typeof level.formed_at === "string" && typeof level.confirmed_at === "string");
+    const validZones = item.zones.every(zone => isRecord(zone)
+      && typeof zone.kind === "string" && typeof zone.low === "number"
+      && Number.isFinite(zone.low) && typeof zone.high === "number"
+      && Number.isFinite(zone.high) && zone.low <= zone.high
+      && ["ACTIVE", "MITIGATED", "INVALIDATED"].includes(zone.state)
+      && ["UNTOUCHED", "PARTIALLY_FILLED", "FULLY_PENETRATED", "INVALIDATED"].includes(zone.fill_status)
+      && Number.isInteger(zone.bars_since_confirmation) && zone.bars_since_confirmation >= 0
+      && Number.isInteger(zone.touches) && zone.touches >= 0
+      && typeof zone.max_fill_ratio === "number" && Number.isFinite(zone.max_fill_ratio)
+      && zone.max_fill_ratio >= 0 && zone.max_fill_ratio <= 1
+      && (zone.first_mitigation === null || typeof zone.first_mitigation === "string")
+      && (zone.last_mitigation === null || typeof zone.last_mitigation === "string")
+      && (zone.invalidation_time === null || typeof zone.invalidation_time === "string")
+      && Array.isArray(zone.lifecycle)
+      && zone.lifecycle.every(event => isRecord(event)
+        && ["FIRST_TOUCH", "INVALIDATED"].includes(event.event)
+        && typeof event.time === "string"));
+    const validRelationships = item.zone_relationships.every(link => isRecord(link)
+      && Number.isInteger(link.left_zone_index) && link.left_zone_index >= 0
+      && link.left_zone_index < item.zones.length
+      && Number.isInteger(link.right_zone_index) && link.right_zone_index > link.left_zone_index
+      && link.right_zone_index < item.zones.length
+      && ["BULLISH_CONFLUENCE", "BEARISH_CONFLUENCE", "DIRECTIONAL_CONFLICT"].includes(link.relationship)
+      && typeof link.overlap_low === "number" && Number.isFinite(link.overlap_low)
+      && typeof link.overlap_high === "number" && Number.isFinite(link.overlap_high)
+      && link.overlap_low < link.overlap_high
+      && typeof link.overlap_ratio === "number" && Number.isFinite(link.overlap_ratio)
+      && link.overlap_ratio > 0 && link.overlap_ratio <= 1);
+    const validStructure = item.structure.events.every(event => isRecord(event)
+      && typeof event.kind === "string" && typeof event.time === "string"
+      && typeof event.level === "number" && Number.isFinite(event.level));
+    const validTraps = item.trap_hypotheses.every(event => isRecord(event)
+      && typeof event.kind === "string" && typeof event.time === "string"
+      && typeof event.level === "number" && Number.isFinite(event.level));
+    const actualCounts = {
+      active_count: item.liquidity.levels.filter(level => level.state === "ACTIVE").length,
+      swept_count: item.liquidity.levels.filter(level => level.state === "SWEPT_RECLAIMED").length,
+      accepted_break_count: item.liquidity.levels.filter(level => level.state === "BROKEN_ACCEPTED").length
+    };
+    if (item.liquidity.failed_break_count !== undefined) {
+      actualCounts.failed_break_count = item.liquidity.levels.filter(level => level.state === "BREAK_RECLAIMED").length;
+    }
+    const countsMatch = Object.keys(actualCounts).every(name =>
+      actualCounts[name] === item.liquidity[name]);
+    return validLevels && validZones && validRelationships && validStructure && validTraps && countsMatch;
+  });
+}
+
+function renderLiquidity(payload, root) {
+  root.replaceChildren();
+  const alignment = payload.multi_timeframe_alignment;
+  const alignmentCard = element("article", "liquidity-timeframe");
+  alignmentCard.append(element("strong", "", "MULTI-TIMEFRAME STRUCTURE · " + alignment.status));
+  alignmentCard.append(element("p", "result-meta",
+    "Bias: " + alignment.bias + " · " + alignment.timeframes_observed + " timeframes observed"));
+  root.append(alignmentCard);
+  Object.keys(payload.timeframes).sort().forEach(timeframe => {
+    const item = payload.timeframes[timeframe];
+    const card = element("article", "liquidity-timeframe");
+    const head = element("div", "liquidity-timeframe-head");
+    head.append(element("strong", "", timeframe));
+    head.append(element("span", "result-meta", item.last_closed_candle));
+    card.append(head);
+    const metrics = element("div", "liquidity-metrics");
+    [
+      ["Active levels", item.liquidity.active_count],
+      ["Swept", item.liquidity.swept_count],
+      ["Accepted breaks", item.liquidity.accepted_break_count],
+      ...(item.liquidity.failed_break_count === undefined ? [] : [["Failed breaks", item.liquidity.failed_break_count]]),
+      ["Zones", item.zones.length],
+      ["Structure shifts", item.structure.events.length],
+      ["Trap hypotheses", item.trap_hypotheses.length]
+    ].forEach(([label, value]) => {
+      const tile = element("div", "liquidity-metric");
+      tile.append(element("span", "", label), element("b", "", value));
+      metrics.append(tile);
+    });
+    card.append(metrics);
+    const events = element("div", "liquidity-events");
+    item.liquidity.levels.slice(-8).reverse().forEach(level => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", level.source + " · " + level.kind));
+      row.append(element("span", "", level.price.toFixed(2) + " · " + level.state));
+      events.append(row);
+    });
+    const protectedSwings = item.structure.protected_swings;
+    if (isRecord(protectedSwings)) {
+      ["protected_high", "protected_low"].forEach(key => {
+        const level = protectedSwings[key];
+        if (isRecord(level) && typeof level.price === "number" && Number.isFinite(level.price)) {
+          const row = element("div", "liquidity-row");
+          row.append(element("strong", "", key.replaceAll("_", " ").toUpperCase()));
+          row.append(element("span", "", level.price.toFixed(2) + " · confirmed " + level.confirmed_at));
+          events.append(row);
+        }
+      });
+    }
+    item.structure.events.forEach(event => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", event.kind));
+      row.append(element("span", "", event.level.toFixed(2) + " · " + event.time));
+      events.append(row);
+    });
+    item.zones.slice(-12).reverse().forEach(zone => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", zone.kind + " · " + zone.state));
+      row.append(element("span", "", zone.low.toFixed(2) + "–" + zone.high.toFixed(2)
+        + " · " + zone.fill_status + " · " + (zone.max_fill_ratio * 100).toFixed(0)
+        + "% fill · " + zone.touches + " touches · " + zone.bars_since_confirmation + " bars old"));
+      events.append(row);
+    });
+    item.zone_relationships.slice(0, 12).forEach(link => {
+      const left = item.zones[link.left_zone_index];
+      const right = item.zones[link.right_zone_index];
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", link.relationship));
+      row.append(element("span", "", left.kind + " + " + right.kind + " · "
+        + link.overlap_low.toFixed(2) + "–" + link.overlap_high.toFixed(2)));
+      events.append(row);
+    });
+    item.trap_hypotheses.forEach(event => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", event.kind));
+      row.append(element("span", "", event.level.toFixed(2) + " · " + event.time));
+      events.append(row);
+    });
+    if (!events.childNodes.length) events.append(element("p", "empty-hint", "No additional confirmed events in this snapshot."));
+    card.append(events);
+    card.append(element("p", "liquidity-footnote", "OHLC-derived research hypotheses · not actionable"));
+    root.append(card);
+  });
+}
+
+function validateTransitionReplayPayload(payload) {
+  if (!isRecord(payload) || payload.status !== "REPLAYED"
+      || payload.research_only !== true || payload.trade_metrics_available !== false
+      || !isRecord(payload.transition_sequences)
+      || payload.transition_sequences.status !== "READY"
+      || payload.transition_sequences.research_only !== true
+      || payload.transition_sequences.actionable !== false
+      || !Array.isArray(payload.transition_sequences.sequences)
+      || payload.transition_sequences.sequences.length > 5000
+      || !isRecord(payload.transition_summary)) return false;
+  const allowed = new Set(["SWEEP_ONLY", "DISPLACEMENT_ONLY",
+    "STRUCTURE_SHIFT_CONFIRMED", "RETEST_PENDING",
+    "RETEST_REJECTION_CONFIRMED", "RETEST_FAILED"]);
+  const counts = {};
+  for (const sequence of payload.transition_sequences.sequences) {
+    if (!isRecord(sequence) || !allowed.has(sequence.status)
+        || !["BULLISH", "BEARISH"].includes(sequence.direction)
+        || !Number.isInteger(sequence.level_index) || sequence.level_index < 0
+        || typeof sequence.level_price !== "number" || !Number.isFinite(sequence.level_price)
+        || typeof sequence.sweep_at !== "string" || !sequence.sweep_at) return false;
+    if (sequence.structure_reference !== undefined) {
+      const ref = sequence.structure_reference;
+      if (!isRecord(ref) || typeof ref.price !== "number" || !Number.isFinite(ref.price)
+          || typeof ref.pivot_time !== "string" || typeof ref.confirmed_at !== "string") return false;
+    }
+    if (sequence.structure_shift !== undefined) {
+      const shift = sequence.structure_shift;
+      if (!isRecord(shift) || typeof shift.level !== "number" || !Number.isFinite(shift.level)
+          || typeof shift.time !== "string" || shift.close_confirmed !== true) return false;
+    }
+    counts[sequence.status] = (counts[sequence.status] || 0) + 1;
+  }
+  const keys = Object.keys(payload.transition_summary);
+  if (keys.some(key => !allowed.has(key) || !Number.isInteger(payload.transition_summary[key])
+      || payload.transition_summary[key] < 0)) return false;
+  return keys.every(key => counts[key] === payload.transition_summary[key])
+    && Object.keys(counts).every(key => payload.transition_summary[key] === counts[key]);
+}
+
+function renderTransitionReplay(payload, root) {
+  root.replaceChildren();
+  const data = payload.transition_sequences;
+  const summary = element("div", "audit-counts");
+  ["SWEEP_ONLY", "DISPLACEMENT_ONLY", "STRUCTURE_SHIFT_CONFIRMED",
+    "RETEST_PENDING", "RETEST_REJECTION_CONFIRMED", "RETEST_FAILED"].forEach(key => {
+    const tile = element("div", "audit-count");
+    tile.append(element("span", "", key.replaceAll("_", " ")));
+    tile.append(element("b", "", payload.transition_summary[key] || 0));
+    summary.append(tile);
+  });
+  root.append(summary);
+  if (!data.sequences.length) {
+    root.append(element("p", "empty-hint", "No complete or partial transition sequences were recorded."));
+  }
+  data.sequences.slice(0, 100).forEach(sequence => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", sequence.direction + " · " + sequence.status.replaceAll("_", " ")));
+    const stages = [
+      ["LIQUIDITY SWEEP", sequence.sweep_at],
+      ["DIRECTIONAL DISPLACEMENT", sequence.displacement_at],
+      ["CLOSE-CONFIRMED STRUCTURE SHIFT", sequence.structure_shift && sequence.structure_shift.time],
+      ["RETEST", sequence.retest_at],
+      ["REJECTION", sequence.rejection_at],
+      ["FAILED RETEST", sequence.failure_at]
+    ];
+    const flow = element("div", "transition-stage-flow");
+    stages.forEach(([label, time]) => {
+      const stage = element("div", "transition-stage" + (time ? " is-observed" : ""));
+      stage.append(element("b", "", label));
+      stage.append(element("span", "", time || "NOT OBSERVED"));
+      flow.append(stage);
+    });
+    card.append(flow);
+    if (sequence.missing_stage) card.append(element("p", "result-meta", "Next evidence required: " + sequence.missing_stage.replaceAll("_", " ")));
+    if (sequence.structure_reference) card.append(element("p", "result-meta",
+      "Pre-sweep structure reference: " + sequence.structure_reference.price.toFixed(2)
+      + " · confirmed " + sequence.structure_reference.confirmed_at));
+    root.append(card);
+  });
+  root.append(element("p", "liquidity-footnote",
+    "Causal OHLC research sequence · excursion labels are not trade outcomes · no actionable signals."));
+}
+
+function isSafeLiquidityPreviewFilename(value) {
+  return typeof value === "string" && /^[a-z0-9-]{1,80}\.json$/.test(value);
+}
+
+async function loadLiquidityPreview() {
+  const statusNode = document.getElementById("liquidity-status");
+  const resultNode = document.getElementById("liquidity-summary");
+  const filename = new URLSearchParams(window.location.search).get("liquiditySnapshot");
+  if (!filename) return;
+  if (!isSafeLiquidityPreviewFilename(filename)) {
+    statusNode.textContent = "Preview rejected: invalid snapshot filename.";
+    return;
+  }
+  try {
+    const response = await fetch("./" + filename, { cache: "no-store" });
+    if (!response.ok) throw new Error("Snapshot file is unavailable.");
+    const text = await response.text();
+    if (new Blob([text]).size > MAX_IMPORT_BYTES) throw new Error("Snapshot exceeds 10 MB.");
+    const payload = JSON.parse(text);
+    if (!validateLiquidityPayload(payload)) throw new Error("Snapshot does not match the research-only schema.");
+    renderLiquidity(payload, resultNode);
+    statusNode.textContent = "Loaded read-only historical preview: " + filename;
+  } catch (error) {
+    resultNode.replaceChildren();
+    statusNode.textContent = "Preview unavailable: " + (error instanceof Error ? error.message : "Invalid snapshot.");
+  }
+}
+
+if (typeof document !== "undefined") {
+  const scanInput = document.getElementById("scan-file");
+  const auditInput = document.getElementById("audit-file");
+  const liquidityInput = document.getElementById("liquidity-file");
+  const transitionInput = document.getElementById("transition-file");
+  if (scanInput && auditInput) {
+    scanInput.addEventListener("change", () => importJsonFile(
+      scanInput.files && scanInput.files[0],
+      document.getElementById("scan-status"), validateScanPayload,
+      renderScan, document.getElementById("event-list"), "scan"));
+    auditInput.addEventListener("change", () => importJsonFile(
+      auditInput.files && auditInput.files[0],
+      document.getElementById("audit-status"), validateAuditPayload,
+      renderAudit, document.getElementById("audit-summary"), "audit"));
+  }
+  if (liquidityInput) {
+    liquidityInput.addEventListener("change", () => importJsonFile(
+      liquidityInput.files && liquidityInput.files[0],
+      document.getElementById("liquidity-status"), validateLiquidityPayload,
+      renderLiquidity, document.getElementById("liquidity-summary"), "liquidity"));
+  }
+  if (transitionInput) {
+    transitionInput.addEventListener("change", () => importJsonFile(
+      transitionInput.files && transitionInput.files[0],
+      document.getElementById("transition-status"), validateTransitionReplayPayload,
+      renderTransitionReplay, document.getElementById("transition-summary"), "transition replay"));
+  }
+  if (window.location.search.includes("liquiditySnapshot=")) {
+    loadLiquidityPreview();
+  }
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+}

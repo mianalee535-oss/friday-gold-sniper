@@ -1,0 +1,45 @@
+name: AURA Research Tests
+
+on:
+  push:
+    branches: [friday-2.0-dev]
+    paths:
+      - "aura_*.py"
+      - "AURA_ARCHITECTURE.md"
+      - "AURA_QUICKSTART.md"
+      - "tests/test_aura_*.py"
+      - "tests/test_aura_*.cjs"
+      - "tests/test_aura_scanner.py"
+      - "aura-dashboard/**"
+      - ".github/workflows/aura-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "aura_*.py"
+      - "AURA_ARCHITECTURE.md"
+      - "AURA_QUICKSTART.md"
+      - "tests/test_aura_*.py"
+      - "tests/test_aura_*.cjs"
+      - "tests/test_aura_scanner.py"
+      - "aura-dashboard/**"
+      - ".github/workflows/aura-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  aura-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Run AURA unit tests
+        run: python -m unittest discover -s tests -p "test_aura_*.py" -v
+      - name: Check AURA dashboard JavaScript syntax
+        run: node --check aura-dashboard/app.js
+      - name: Test AURA dashboard file imports
+        run: node --test tests/test_aura_*.cjs
