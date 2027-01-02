@@ -491,6 +491,131 @@ function renderEventLifecycle(payload, root) {
   data.limitations.forEach(note => root.append(element("p", "liquidity-footnote", note)));
 }
 
+
+function validateFrameworkIntelligencePayload(payload) {
+  if (!isRecord(payload)) return false;
+  const data = isRecord(payload.framework_intelligence) ? payload.framework_intelligence : payload;
+  if (data.research_only !== true || data.actionable !== false
+      || !["READY", "UNAVAILABLE"].includes(data.status)) return false;
+  if (data.status === "UNAVAILABLE") {
+    return typeof data.reason === "string" && data.reason.length > 0;
+  }
+  const frameworksAllowed = ["AUCTION", "WYCKOFF", "STRUCTURE", "VOLATILITY", "LIQUIDITY"];
+  const statesAllowed = ["DIRECTIONAL", "CONFLICTED", "NEUTRAL", "UNRESOLVED", "STALE"];
+  const directionsAllowed = ["BULLISH", "BEARISH", "NEUTRAL", "UNRESOLVED"];
+  const alignmentsAllowed = ["ALIGNED_BULLISH", "ALIGNED_BEARISH", "SINGLE_FRAMEWORK",
+    "CROSS_FRAMEWORK_DISAGREEMENT", "FRAMEWORK_CONFLICT", "NEUTRAL", "INSUFFICIENT"];
+  const parse = value => typeof value === "string" && Number.isFinite(Date.parse(value))
+    ? Date.parse(value) : null;
+  const asOf = parse(data.as_of);
+  if (asOf === null || !alignmentsAllowed.includes(data.alignment)
+      || !directionsAllowed.includes(data.direction)
+      || !Number.isInteger(data.framework_count) || data.framework_count < 0
+      || !Number.isInteger(data.directional_framework_count) || data.directional_framework_count < 0
+      || data.directional_framework_count > data.framework_count
+      || !Array.isArray(data.frameworks) || data.frameworks.length !== data.framework_count
+      || data.frameworks.length > 5 || !Array.isArray(data.observations)
+      || data.observations.length > 5000 || !Array.isArray(data.limitations)
+      || data.limitations.length < 1) return false;
+  const seenIds = new Set();
+  const groups = new Map();
+  for (const item of data.observations) {
+    if (!isRecord(item) || !frameworksAllowed.includes(item.framework)
+        || !directionsAllowed.includes(item.direction)
+        || typeof item.observation_id !== "string" || !item.observation_id
+        || seenIds.has(item.observation_id)
+        || typeof item.classification !== "string" || !item.classification
+        || typeof item.source_id !== "string" || !item.source_id
+        || typeof item.provenance !== "string" || !item.provenance
+        || typeof item.timeframe !== "string" || !item.timeframe
+        || typeof item.age_seconds !== "number" || !Number.isFinite(item.age_seconds) || item.age_seconds < 0
+        || typeof item.stale_after_seconds !== "number" || !Number.isFinite(item.stale_after_seconds) || item.stale_after_seconds <= 0
+        || !["ACTIVE", "STALE"].includes(item.state)) return false;
+    const stamp = parse(item.observed_at);
+    if (stamp === null || stamp > asOf
+        || Math.abs(item.age_seconds - (asOf - stamp) / 1000) > 0.002
+        || (item.state === "STALE") !== (item.age_seconds > item.stale_after_seconds)) return false;
+    seenIds.add(item.observation_id);
+    if (!groups.has(item.framework)) groups.set(item.framework, []);
+    groups.get(item.framework).push(item);
+  }
+  if (groups.size !== data.framework_count) return false;
+  const frameworkSeen = new Set();
+  let directionalCount = 0;
+  const directions = new Set();
+  let hasConflict = false;
+  let hasNeutral = false;
+  for (const item of data.frameworks) {
+    if (!isRecord(item) || !frameworksAllowed.includes(item.framework)
+        || frameworkSeen.has(item.framework) || !statesAllowed.includes(item.state)
+        || !directionsAllowed.includes(item.direction)
+        || !Number.isInteger(item.observation_count) || item.observation_count < 1
+        || !Number.isInteger(item.active_count) || item.active_count < 0
+        || !Number.isInteger(item.stale_count) || item.stale_count < 0
+        || item.active_count + item.stale_count !== item.observation_count
+        || !Array.isArray(item.directions) || !Array.isArray(item.observation_ids)) return false;
+    frameworkSeen.add(item.framework);
+    const records = groups.get(item.framework) || [];
+    const active = records.filter(record => record.state === "ACTIVE");
+    const expectedDirections = [...new Set(active.map(record => record.direction)
+      .filter(value => value === "BULLISH" || value === "BEARISH"))].sort();
+    const state = active.length === 0 ? "STALE"
+      : expectedDirections.length > 1 ? "CONFLICTED"
+      : expectedDirections.length === 1 ? "DIRECTIONAL"
+      : active.some(record => record.direction === "NEUTRAL") ? "NEUTRAL" : "UNRESOLVED";
+    const direction = state === "DIRECTIONAL" ? expectedDirections[0]
+      : state === "NEUTRAL" ? "NEUTRAL" : "UNRESOLVED";
+    if (item.observation_count !== records.length || item.active_count !== active.length
+        || item.stale_count !== records.length - active.length
+        || item.state !== state || item.direction !== direction
+        || JSON.stringify(item.directions) !== JSON.stringify(expectedDirections)
+        || item.observation_ids.length !== records.length
+        || item.observation_ids.some(id => !records.some(record => record.observation_id === id))) return false;
+    if (state === "DIRECTIONAL") { directionalCount += 1; directions.add(direction); }
+    if (state === "CONFLICTED") hasConflict = true;
+    if (state === "NEUTRAL") hasNeutral = true;
+  }
+  if (directionalCount !== data.directional_framework_count) return false;
+  let expectedAlignment, expectedDirection;
+  if (directions.size > 1) { expectedAlignment = "CROSS_FRAMEWORK_DISAGREEMENT"; expectedDirection = "UNRESOLVED"; }
+  else if (hasConflict) { expectedAlignment = "FRAMEWORK_CONFLICT"; expectedDirection = "UNRESOLVED"; }
+  else if (directionalCount >= 2) {
+    expectedDirection = [...directions][0]; expectedAlignment = "ALIGNED_" + expectedDirection;
+  } else if (directionalCount === 1) {
+    expectedAlignment = "SINGLE_FRAMEWORK"; expectedDirection = [...directions][0];
+  } else if (hasNeutral) { expectedAlignment = "NEUTRAL"; expectedDirection = "NEUTRAL"; }
+  else { expectedAlignment = "INSUFFICIENT"; expectedDirection = "UNRESOLVED"; }
+  return data.alignment === expectedAlignment && data.direction === expectedDirection;
+}
+
+function renderFrameworkIntelligence(payload, root) {
+  root.replaceChildren();
+  const data = isRecord(payload.framework_intelligence) ? payload.framework_intelligence : payload;
+  if (data.status === "UNAVAILABLE") {
+    root.append(element("p", "empty-hint", "Framework evidence unavailable: " + data.reason));
+    return;
+  }
+  const hero = element("article", "liquidity-timeframe");
+  hero.append(element("strong", "", "CROSS-FRAMEWORK STATE · " + data.alignment.replaceAll("_", " ")));
+  hero.append(element("p", "result-meta", "Direction: " + data.direction
+    + " · " + data.directional_framework_count + " directional frameworks across "
+    + data.framework_count + " observed frameworks"));
+  root.append(hero);
+  if (!data.frameworks.length) {
+    root.append(element("p", "empty-hint", "No framework observations supplied. Agreement is not established."));
+  }
+  data.frameworks.forEach(item => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", item.framework + " · " + item.state));
+    card.append(element("p", "result-meta", "Direction: " + item.direction
+      + " · Active: " + item.active_count + " · Stale: " + item.stale_count));
+    card.append(element("p", "result-meta", "Evidence directions: "
+      + (item.directions.length ? item.directions.join(", ") : "none")));
+    root.append(card);
+  });
+  data.limitations.forEach(note => root.append(element("p", "liquidity-footnote", note)));
+}
+
 function isSafeLiquidityPreviewFilename(value) {
   return typeof value === "string" && /^[a-z0-9-]{1,80}\.json$/.test(value);
 }
@@ -525,6 +650,7 @@ if (typeof document !== "undefined") {
   const liquidityInput = document.getElementById("liquidity-file");
   const transitionInput = document.getElementById("transition-file");
   const lifecycleInput = document.getElementById("lifecycle-file");
+  const frameworkInput = document.getElementById("framework-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -540,6 +666,12 @@ if (typeof document !== "undefined") {
       liquidityInput.files && liquidityInput.files[0],
       document.getElementById("liquidity-status"), validateLiquidityPayload,
       renderLiquidity, document.getElementById("liquidity-summary"), "liquidity"));
+  }
+  if (frameworkInput) {
+    frameworkInput.addEventListener("change", () => importJsonFile(
+      frameworkInput.files && frameworkInput.files[0],
+      document.getElementById("framework-status"), validateFrameworkIntelligencePayload,
+      renderFrameworkIntelligence, document.getElementById("framework-summary"), "framework intelligence"));
   }
   if (lifecycleInput) {
     lifecycleInput.addEventListener("change", () => importJsonFile(
@@ -559,5 +691,5 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
