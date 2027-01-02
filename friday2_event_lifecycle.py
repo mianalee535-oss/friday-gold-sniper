@@ -18,8 +18,13 @@ def build_event_lifecycles(events, as_of=None, stale_after_seconds=1800,
                            max_events=5000):
     unavailable = {"status": "UNAVAILABLE", "lifecycles": [],
                    "research_only": True, "actionable": False}
+    if (isinstance(max_events, bool) or not isinstance(max_events, int)
+            or max_events < 1):
+        return {**unavailable, "reason": "max_events must be a positive integer."}
     if not isinstance(events, list) or len(events) > max_events:
         return {**unavailable, "reason": "Events must be a bounded list."}
+    if any(not isinstance(event, dict) for event in events):
+        return {**unavailable, "reason": "Every event must be a record."}
     if (isinstance(stale_after_seconds, bool)
             or not isinstance(stale_after_seconds, (int, float))
             or not math.isfinite(stale_after_seconds) or stale_after_seconds <= 0):
