@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, validateFrameworkIntelligencePayload, validateFrameworkSourceAuditPayload, validateRegimeConditionedFrameworkPayload, validateAdaptiveEvidenceWeightingPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
+const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, validateFrameworkIntelligencePayload, validateFrameworkSourceAuditPayload, validateRegimeConditionedFrameworkPayload, validateAdaptiveEvidenceWeightingPayload, validateAdaptiveWeightStabilityPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
 
 test("accepts a valid research-only Radar scan", () => {
   assert.equal(validateScanPayload({
@@ -443,6 +443,44 @@ test("keeps unavailable source independence explicitly unknown", () => {
   assert.equal(validateFrameworkSourceAuditPayload({ status: "UNAVAILABLE",
     reason: "Registry missing.", independent_source_groups: null,
     research_only: true, actionable: false }), true);
+});
+
+function adaptiveWeightStabilityFixture() {
+  return { status: "MEASURED", regime: "TRENDING_UP", snapshot_count: 3,
+    comparison_count: 2, max_abs_weight_drift: 0.15,
+    mean_pairwise_max_abs_weight_drift: 0.1, caller_tolerance: 0.2,
+    tolerance_assessment: "WITHIN_CALLER_TOLERANCE",
+    research_only: true, actionable: false, probabilities_available: false,
+    comparisons: [{ from_as_of: "2027-01-01T00:00:00Z", to_as_of: "2027-01-02T00:00:00Z",
+      from_sample_count: 20, to_sample_count: 22, max_abs_weight_drift: 0.05,
+      mean_abs_weight_drift: 0.05, top_source_group_changed: false,
+      group_weight_deltas: { "1": -0.05, "2": 0.05 } },
+    { from_as_of: "2027-01-02T00:00:00Z", to_as_of: "2027-01-03T00:00:00Z",
+      from_sample_count: 22, to_sample_count: 25, max_abs_weight_drift: 0.15,
+      mean_abs_weight_drift: 0.15, top_source_group_changed: true,
+      group_weight_deltas: { "1": 0.15, "2": -0.15 } }],
+    methodology: ["Only chronological snapshots are compared."] };
+}
+test("accepts measured adaptive weight stability drift", () => {
+  const fixture = adaptiveWeightStabilityFixture();
+  assert.equal(validateAdaptiveWeightStabilityPayload(fixture), true);
+  assert.equal(validateAdaptiveWeightStabilityPayload({ adaptive_weight_stability: fixture }), true);
+});
+test("rejects inconsistent adaptive stability count, tolerance and flags", () => {
+  const badCount = structuredClone(adaptiveWeightStabilityFixture());
+  badCount.comparison_count = 3;
+  assert.equal(validateAdaptiveWeightStabilityPayload(badCount), false);
+  const badTolerance = structuredClone(adaptiveWeightStabilityFixture());
+  badTolerance.caller_tolerance = null;
+  assert.equal(validateAdaptiveWeightStabilityPayload(badTolerance), false);
+  const actionable = structuredClone(adaptiveWeightStabilityFixture());
+  actionable.actionable = true;
+  assert.equal(validateAdaptiveWeightStabilityPayload(actionable), false);
+});
+test("accepts unavailable adaptive stability without a verdict", () => {
+  assert.equal(validateAdaptiveWeightStabilityPayload({ status: "INSUFFICIENT_HISTORY",
+    reason: "Need three snapshots.", comparisons: [], research_only: true,
+    actionable: false, probabilities_available: false }), true);
 });
 
 function adaptiveEvidenceFixture() {
