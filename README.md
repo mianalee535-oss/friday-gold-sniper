@@ -156,3 +156,11 @@ The first reusable replay increment is in `friday2_replay.py`: it admits only fu
 
 The forward labels are transparent heuristic outcome definitions based on displacement/path efficiency and realized range relative to prior ATR. They are not objective ground truth, calibrated probabilities, or trade outcomes. This tool does not simulate entries, fills, spread, slippage, stops, targets, or PnL. Run it locally from a Python caller by importing `validate_market_regime` from `friday2_regime_validation`; provide a validated chronological `list[Candle]`, a timeframe label, and optionally a maximum inter-candle gap. Invalid archives fail closed. Results remain `research_only`.
 
+
+Run the validation lab against the same historical JSON export used by the walk-forward backtest:
+
+```bash
+python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12
+```
+
+The historical workflow runs this report for each supplied M5/M15/H1/H4 archive and stores `regime-validation-report.json` in the same 14-day artifact as the raw data. A 12-bar step avoids overlapping forward-label windows within each timeframe; the report still describes label rules as heuristics rather than ground truth.
