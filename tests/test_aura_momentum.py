@@ -55,6 +55,17 @@ class AURAMomentumTests(unittest.TestCase):
         self.assertEqual(detect_momentum_expansion(make_bars(), min_body_fraction=0).state,
                          "UNAVAILABLE")
 
+    def test_extremely_large_integer_bar_price_fails_closed(self):
+        bars = make_bars()
+        bars[-1]["close"] = 10 ** 1000
+        self.assertEqual(detect_momentum_expansion(bars).state, "UNAVAILABLE")
+
+    def test_timezone_offsets_are_compared_as_instants(self):
+        bars = make_bars()
+        bars[-2]["close_time"] = "2027-01-01T01:24:00+01:00"
+        bars[-1]["close_time"] = "2027-01-01T00:23:00+00:00"
+        self.assertEqual(detect_momentum_expansion(bars).state, "UNAVAILABLE")
+
     def test_future_bars_are_not_required_for_current_observation(self):
         bars = make_bars()
         bars[-1].update(open=100.0, high=104.0, low=99.8, close=103.8)
