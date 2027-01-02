@@ -231,6 +231,33 @@ class AURALedgerStoreTests(unittest.TestCase):
         result = load_ledger_file(self.path)
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertIn("excessively nested", result.issues[0])
+    def test_hostile_snapshot_mapping_fails_closed_without_raising(self):
+        from collections.abc import Mapping
+        class BrokenMapping(Mapping):
+            def __iter__(self):
+                raise RuntimeError("cannot enumerate")
+            def __len__(self):
+                return 1
+            def __getitem__(self, key):
+                raise RuntimeError("cannot read")
+        result = append_ledger_file(
+            self.path, event_id="hostile", occurred_at="2027-01-01T10:00:00Z",
+            instrument="XAUUSD", state="NO_TRADE", snapshot=BrokenMapping())
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
+
+    def test_hostile_batch_mapping_fails_closed_without_raising(self):
+        from collections.abc import Mapping
+        class BrokenMapping(Mapping):
+            def __iter__(self):
+                raise RuntimeError("cannot enumerate")
+            def __len__(self):
+                return 1
+            def __getitem__(self, key):
+                raise RuntimeError("cannot read")
+        result = append_ledger_batch(self.path, [BrokenMapping()])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
 
 if __name__ == "__main__":
     unittest.main()
