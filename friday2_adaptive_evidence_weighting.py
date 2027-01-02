@@ -30,7 +30,7 @@ def _timestamp(value):
 
 def derive_adaptive_evidence_weights(history, source_audit, as_of,
                                      regime, min_samples=20,
-                                     prior_strength=20.0):
+                                     prior_strength=1.0):
     """Return regime-specific source-group weights or an explicit unavailable state.
 
     history rows require framework, decision_time, label_end_time, regime,
@@ -155,7 +155,7 @@ def derive_adaptive_evidence_weights(history, source_audit, as_of,
             "Weights use only completed labels whose label_end_time is at or before as_of.",
             "Shared or overlapping evidence is collapsed to one caller-attested independent block per source group.",
             "A block with conflicting outcomes inside a shared-source group is excluded.",
-            "Reliability uses a neutral 0.5 prior with the disclosed prior strength, then eligible group reliabilities are normalized.",
+            "Reliability uses a weak neutral 0.5 prior (default strength 1.0) with the disclosed prior strength, then eligible group reliabilities are normalized.",
             "Insufficient groups are omitted; no equal-weight or guessed fallback is substituted.",
             "These are historical evidence weights, not probabilities or trade recommendations.",
         ],
