@@ -247,7 +247,7 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(_structure_break_kind("BEARISH", "BEARISH"), "BEARISH_BOS")
         self.assertEqual(_structure_break_kind("BEARISH", "NEUTRAL"), "BEARISH_STRUCTURE_BREAK")
 
-    def test_close_beyond_latest_confirmed_swing_emits_choch_hypothesis(self):
+    def test_close_beyond_latest_confirmed_swing_emits_neutral_structure_break(self):
         start = datetime(2026, 10, 1, tzinfo=timezone.utc)
         rows = []
         for i in range(15):
