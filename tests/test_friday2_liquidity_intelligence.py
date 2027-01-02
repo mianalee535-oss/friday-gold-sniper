@@ -248,7 +248,7 @@ class LiquidityStructureTests(unittest.TestCase):
                                10.0, high, 9.0, close))
         result = analyze_liquidity_structure({"M5": rows})
         events = result["timeframes"]["M5"]["structure"]["events"]
-        self.assertTrue(any(event["kind"] == "BULLISH_CHOCH" for event in events))
+        self.assertTrue(any(event["kind"] == "BULLISH_STRUCTURE_BREAK" for event in events))
 
 
 if __name__ == "__main__":
