@@ -42,6 +42,15 @@ class AURALedgerStoreTests(unittest.TestCase):
         self.assertTrue(result.issues)
         self.assertEqual(load_ledger_file(self.path).state, "VERIFIED")
 
+    def test_directory_close_failure_downgrades_durability_not_integrity(self):
+        with patch("aura_ledger_store.os.close",
+                   side_effect=OSError("directory close unavailable")):
+            result = self.append()
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertFalse(result.durable)
+        self.assertTrue(result.issues)
+        self.assertEqual(load_ledger_file(self.path).state, "VERIFIED")
+
     def test_multiple_appends_form_valid_hash_chain(self):
         self.append("event-1")
         second = append_ledger_file(
