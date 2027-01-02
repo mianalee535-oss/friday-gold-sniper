@@ -115,6 +115,7 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
     issues = []
     previous_hash = GENESIS_HASH
     seen_ids = set()
+    total_bytes = 0
     for index, entry in enumerate(entries, start=1):
         try:
             if not isinstance(entry, Mapping) or set(entry) != _ENTRY_FIELDS:
@@ -151,6 +152,16 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
                 break
             if entry.get("record_hash") != digest:
                 issues.append(f"Entry {index}: record hash mismatch.")
+            try:
+                total_bytes += len(json.dumps(
+                    entry, sort_keys=True, ensure_ascii=False,
+                    allow_nan=False).encode("utf-8")) + 1
+            except (TypeError, ValueError, OverflowError, RecursionError):
+                issues.append(f"Entry {index}: encoded size cannot be measured.")
+                break
+            if total_bytes > 10 * 1024 * 1024:
+                issues.append("Ledger exceeds the 10485760-byte safety limit.")
+                break
             previous_hash = entry.get("record_hash") if isinstance(entry.get("record_hash"), str) else ""
         except Exception:
             issues.append(f"Entry {index}: record could not be inspected safely.")
