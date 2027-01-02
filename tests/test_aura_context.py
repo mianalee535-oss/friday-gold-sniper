@@ -38,6 +38,18 @@ class AURAContextTests(unittest.TestCase):
         data[-1]["high"] = data[-1]["low"] - 1
         self.assertIsNone(analyse_timeframe(data, "M15"))
 
+    def test_timezone_offsets_are_compared_as_instants(self):
+        data = bars()
+        data[-2]["close_time"] = "2027-01-01T01:23:00+01:00"
+        data[-1]["close_time"] = "2027-01-01T00:24:00+00:00"
+        self.assertIsNotNone(analyse_timeframe(data, "M15"))
+
+    def test_timezone_offsets_that_reverse_order_are_rejected(self):
+        data = bars()
+        data[-2]["close_time"] = "2027-01-01T01:24:00+01:00"
+        data[-1]["close_time"] = "2027-01-01T00:23:00+00:00"
+        self.assertIsNone(analyse_timeframe(data, "M15"))
+
     def test_future_append_does_not_change_prior_snapshot(self):
         data = bars()
         before = analyse_timeframe(data, "M15")
