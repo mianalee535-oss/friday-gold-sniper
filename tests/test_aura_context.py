@@ -33,6 +33,13 @@ class AURAContextTests(unittest.TestCase):
         data[-1]["close"] = 10 ** 1000
         self.assertIsNone(analyse_timeframe(data, "M15"))
 
+    def test_finite_prices_that_overflow_derived_metrics_fail_closed(self):
+        data = bars()
+        for bar in data:
+            bar.update({"open": 0.0, "high": 1e308,
+                        "low": -1e308, "close": 0.0})
+        self.assertIsNone(analyse_timeframe(data, "M15"))
+
     def test_invalid_ohlc_fails_closed(self):
         data = bars()
         data[-1]["high"] = data[-1]["low"] - 1
