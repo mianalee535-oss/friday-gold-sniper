@@ -77,9 +77,34 @@ class PreviewRunnerTests(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             self.assertEqual(friday2_preview.main(), 1)
         result = json.loads(output.getvalue())
-        self.assertEqual(result["status"], "DATA_STALE")
+        self.assertEqual(result["status"], "DATA_UNAVAILABLE")
         analyze.assert_not_called()
         fetch.assert_called_once_with()
+
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch("friday2_preview.load_state", return_value={"seen_signals": []})
+    @patch("friday2_preview.analyze_twelvedata_payloads")
+    def test_valid_but_old_market_data_is_safe_success_not_runtime_failure(
+            self, analyze, load):
+        now = datetime.now(timezone.utc)
+        old = (now - timedelta(days=2)).isoformat()
+        older = (now - timedelta(days=2, minutes=15)).isoformat()
+        candle_a = {"datetime": older, "open": 1998, "high": 2000,
+                    "low": 1997, "close": 1999}
+        candle_b = {"datetime": old, "open": 2000, "high": 2002,
+                    "low": 1999, "close": 2001}
+        payload = {tf: [dict(candle_a), dict(candle_b)]
+                   for tf in ("M5", "M15", "H1", "H4")}
+        output = io.StringIO()
+        with patch("friday2_preview.fetch_dukascopy_payloads", return_value=payload):
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(friday2_preview.main(), 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["status"], "DATA_STALE")
+        self.assertTrue(result["research_classification"]["actionable"] is False)
+        self.assertTrue(result["entry_blocked"])
+        analyze.assert_not_called()
 
     @patch("friday2_preview.assess_market_chaos", return_value={"status": "CLEAR"})
     @patch.dict(os.environ, {}, clear=True)
