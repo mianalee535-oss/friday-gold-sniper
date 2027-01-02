@@ -117,25 +117,28 @@ def _level_lifecycle(candles: list[Candle], level: dict, tolerance: float) -> di
 
 def _zone_lifecycle(candles: list[Candle], zone: Zone) -> dict:
     known = zone.confirmed_at or zone.formed_at
-    # A zone already invalidated by the upstream detector is terminal. Do not
-    # let a later overlap resurrect it as MITIGATED.
-    if zone.invalidated:
-        return {**asdict(zone), "state": "INVALIDATED", "first_mitigation": None}
+    # Detector-level Zone.invalidated/touches may have been calculated using
+    # candles later than a replay decision. Recompute both from the supplied
+    # prefix so future observations cannot leak into historical state.
     state = "ACTIVE"
     mitigation = None
+    touches = 0
     for candle in candles:
         if _time(candle.time) <= _time(known):
             continue
         overlaps = candle.low <= zone.high and candle.high >= zone.low
-        if overlaps and mitigation is None:
-            mitigation = candle.time
-            state = "MITIGATED"
+        if overlaps:
+            touches += 1
+            if mitigation is None:
+                mitigation = candle.time
+                state = "MITIGATED"
         invalid = ((zone.kind in ("DEMAND", "BULL_OB", "BULL_FVG") and candle.close < zone.low)
                    or (zone.kind in ("SUPPLY", "BEAR_OB", "BEAR_FVG") and candle.close > zone.high))
         if invalid:
             state = "INVALIDATED"
             break
-    return {**asdict(zone), "state": state, "first_mitigation": mitigation}
+    return {**asdict(zone), "invalidated": state == "INVALIDATED",
+            "touches": touches, "state": state, "first_mitigation": mitigation}
 
 
 def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
