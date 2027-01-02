@@ -50,6 +50,8 @@ test("keeps the local import size bounded", () => {
 test("accepts a valid research-only liquidity intelligence snapshot", () => {
   assert.equal(validateLiquidityPayload({
     status: "READY", research_only: true, actionable: false,
+    multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
+      timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
     timeframes: { M5: {
       status: "READY", last_closed_candle: "2027-01-01T00:00:00+00:00",
       liquidity: { active_count: 1, swept_count: 1, accepted_break_count: 0,
@@ -72,6 +74,8 @@ test("accepts a valid research-only liquidity intelligence snapshot", () => {
 
 test("rejects actionable or malformed liquidity intelligence snapshots", () => {
   const base = { status: "READY", research_only: true, actionable: false,
+    multi_timeframe_alignment: { status: "INSUFFICIENT", bias: "UNAVAILABLE",
+      timeframe_directions: { M5: "NEUTRAL" }, timeframes_observed: 1 },
     timeframes: { M5: { status: "READY", last_closed_candle: "t",
       liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
       structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
