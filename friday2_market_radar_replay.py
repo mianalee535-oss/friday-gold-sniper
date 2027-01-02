@@ -188,9 +188,17 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
             bounds["start_decision_index"], record["decision_index"])
         bounds["end_decision_index"] = max(
             bounds["end_decision_index"], record["decision_index"])
-        if record["label_start_time"] < bounds["label_start_time"]:
+        record_start = datetime.fromisoformat(
+            record["label_start_time"].replace("Z", "+00:00"))
+        bounds_start = datetime.fromisoformat(
+            bounds["label_start_time"].replace("Z", "+00:00"))
+        if record_start < bounds_start:
             bounds["label_start_time"] = record["label_start_time"]
-        if record["label_end_time"] > bounds["label_end_time"]:
+        record_end = datetime.fromisoformat(
+            record["label_end_time"].replace("Z", "+00:00"))
+        bounds_end = datetime.fromisoformat(
+            bounds["label_end_time"].replace("Z", "+00:00"))
+        if record_end > bounds_end:
             bounds["label_end_time"] = record["label_end_time"]
 
     grouped = defaultdict(list)
