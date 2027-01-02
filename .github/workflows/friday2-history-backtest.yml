@@ -160,6 +160,45 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Build bounded historical liquidity and structure snapshot
+        run: |
+          python - <<'PY'
+          import json
+          raw = json.load(open("historical_xauusd.json", encoding="utf-8"))
+          archive = {}
+          for timeframe in ("M5", "M15", "H1", "H4"):
+              rows = raw.get(timeframe, [])[-500:]
+              if len(rows) < 15:
+                  raise SystemExit(f"Insufficient {timeframe} candles for liquidity snapshot")
+              archive[timeframe] = [{
+                  "time": row["datetime"],
+                  "open": row["open"], "high": row["high"],
+                  "low": row["low"], "close": row["close"],
+              } for row in rows]
+          with open("liquidity-input.json", "w", encoding="utf-8") as stream:
+              json.dump(archive, stream, allow_nan=False)
+          PY
+          python friday2_liquidity_cli.py --input liquidity-input.json --output liquidity-intelligence-report.json
+          python - <<'PY'
+          import json
+          report = json.load(open("liquidity-intelligence-report.json", encoding="utf-8"))
+          print(json.dumps({
+              "status": report["status"], "research_only": report["research_only"],
+              "actionable": report["actionable"],
+              "timeframes": {
+                  tf: {
+                      "last_closed_candle": item["last_closed_candle"],
+                      "active_levels": item["liquidity"]["active_count"],
+                      "swept_levels": item["liquidity"]["swept_count"],
+                      "accepted_breaks": item["liquidity"]["accepted_break_count"],
+                      "zones": len(item["zones"]),
+                      "structure_events": len(item["structure"]["events"]),
+                      "trap_hypotheses": len(item["trap_hypotheses"]),
+                  } for tf, item in report["timeframes"].items()
+              },
+          }, indent=2))
+          PY
+
       - name: Run causal market regime validation lab
         run: |
           python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12 --holdout-from 2026-10-01T00:00:00Z --holdout-to 2027-01-01T00:00:00Z
