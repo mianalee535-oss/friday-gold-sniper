@@ -1,6 +1,7 @@
 """Tests for AURA's caller-driven end-to-end research pipeline."""
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -92,6 +93,24 @@ class AURAPipelineTests(unittest.TestCase):
         result = self.run_cycle(findings=[{"family": "broken"}], ledger_path=self.path)
         self.assertEqual(result.verdict.state, "UNAVAILABLE")
         self.assertEqual(result.ledger_state, "VERIFIED")
+
+    def test_directory_fsync_failure_is_exposed_as_degraded_durability(self):
+        market, session, news = reports()
+        stored = SimpleNamespace(
+            state="VERIFIED",
+            issues=("Parent-directory fsync unavailable.",),
+            durable=False)
+        with patch("aura_pipeline.record_research_verdict", return_value=stored):
+            result = evaluate_research_cycle(
+                findings=[finding("structure", "origin-a")],
+                market_data_report=market, session_report=session, news_report=news,
+                instrument="XAUUSD", occurred_at="2027-01-04T10:02:00Z",
+                detector_versions={"structure": "0.1"},
+                market_snapshot={"timeframe": "M15"}, ledger_path=self.path)
+        self.assertEqual(result.ledger_state, "VERIFIED")
+        self.assertFalse(result.ledger_durable)
+        self.assertTrue(result.ledger_issues)
+
 
     def test_bad_snapshot_causes_ledger_failure_but_preserves_verdict(self):
         market, session, news = reports()
