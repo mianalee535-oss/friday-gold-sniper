@@ -171,11 +171,13 @@ class MarketRadarTests(unittest.TestCase):
         out = scan_market_events(candles([(100,101,99,100)]*5), [level(100, formed_at=future)])
         self.assertEqual(out["valid_level_count"], 0)
 
-    def test_missing_level_provenance_is_rejected(self):
+    def test_missing_level_provenance_fails_closed(self):
         item = level()
         del item["provenance"]
         out = scan_market_events(candles([(100,101,99,100)]*5), [item])
+        self.assertEqual(out["status"], "UNAVAILABLE")
         self.assertEqual(out["valid_level_count"], 0)
+        self.assertEqual(out["events"], [])
 
     def test_malformed_level_record_fails_closed(self):
         out = scan_market_events(candles([(100,101,99,100)]*5), [object()])
