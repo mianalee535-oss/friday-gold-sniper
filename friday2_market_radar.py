@@ -18,6 +18,10 @@ def _stamp(value):
     stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     if stamp.tzinfo is None or stamp.utcoffset() is None:
         raise ValueError("timezone-aware timestamps required")
+    try:
+        stamp.astimezone(timezone.utc)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError("timestamp cannot be normalized to UTC") from exc
     return stamp
 
 
