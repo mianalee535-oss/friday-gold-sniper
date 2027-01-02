@@ -162,11 +162,19 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
             levels.append(_level("SELL_SIDE", price, "CONFIRMED_SWING_LOW",
                                  timeframe, candles[index].time, confirmed))
         for price in equal_levels(highs[-20:], tolerance)[-10:]:
+            members = [(index, value) for index, value in highs[-20:]
+                       if abs(value - price) <= tolerance]
+            confirmed_index = max((index + 2 for index, _ in members), default=len(candles) - 1)
+            confirmed_time = candles[min(confirmed_index, len(candles) - 1)].time
             levels.append(_level("BUY_SIDE", price, "EQH_CLUSTER", timeframe,
-                                 candles[-1].time))
+                                 confirmed_time, confirmed_time))
         for price in equal_levels(lows[-20:], tolerance)[-10:]:
+            members = [(index, value) for index, value in lows[-20:]
+                       if abs(value - price) <= tolerance]
+            confirmed_index = max((index + 2 for index, _ in members), default=len(candles) - 1)
+            confirmed_time = candles[min(confirmed_index, len(candles) - 1)].time
             levels.append(_level("SELL_SIDE", price, "EQL_CLUSTER", timeframe,
-                                 candles[-1].time))
+                                 confirmed_time, confirmed_time))
         # Prior session extremes are included only when a distinct prior UTC day
         # exists in the supplied archive; no missing session is synthesized.
         latest_day = _time(candles[-1].time).date()
