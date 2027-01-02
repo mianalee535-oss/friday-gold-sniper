@@ -116,29 +116,60 @@ def _level_lifecycle(candles: list[Candle], level: dict, tolerance: float) -> di
 
 
 def _zone_lifecycle(candles: list[Candle], zone: Zone) -> dict:
+    """Replay zone interaction from its confirmation time without future leakage.
+
+    Fill ratio is a geometric OHLC penetration estimate, not traded volume or
+    an order-book measure. It records the deepest observed penetration.
+    """
     known = zone.confirmed_at or zone.formed_at
-    # Detector-level Zone.invalidated/touches may have been calculated using
-    # candles later than a replay decision. Recompute both from the supplied
-    # prefix so future observations cannot leak into historical state.
+    bullish = zone.kind in ("DEMAND", "BULL_OB", "BULL_FVG")
+    bearish = zone.kind in ("SUPPLY", "BEAR_OB", "BEAR_FVG")
+    width = zone.high - zone.low
     state = "ACTIVE"
-    mitigation = None
+    first_mitigation = None
+    last_mitigation = None
     touches = 0
+    max_fill_ratio = 0.0
+    invalidation_time = None
+    lifecycle = []
     for candle in candles:
         if _time(candle.time) <= _time(known):
             continue
         overlaps = candle.low <= zone.high and candle.high >= zone.low
         if overlaps:
             touches += 1
-            if mitigation is None:
-                mitigation = candle.time
+            if first_mitigation is None:
+                first_mitigation = candle.time
                 state = "MITIGATED"
-        invalid = ((zone.kind in ("DEMAND", "BULL_OB", "BULL_FVG") and candle.close < zone.low)
-                   or (zone.kind in ("SUPPLY", "BEAR_OB", "BEAR_FVG") and candle.close > zone.high))
+                lifecycle.append({"event": "FIRST_TOUCH", "time": candle.time})
+            last_mitigation = candle.time
+            if width > 0:
+                if bullish:
+                    penetration = max(0.0, min(width, zone.high - candle.low))
+                elif bearish:
+                    penetration = max(0.0, min(width, candle.high - zone.low))
+                else:
+                    penetration = 0.0
+                max_fill_ratio = max(max_fill_ratio, penetration / width)
+        invalid = ((bullish and candle.close < zone.low)
+                   or (bearish and candle.close > zone.high))
         if invalid:
             state = "INVALIDATED"
+            invalidation_time = candle.time
+            lifecycle.append({"event": "INVALIDATED", "time": candle.time})
             break
-    return {**asdict(zone), "invalidated": state == "INVALIDATED",
-            "touches": touches, "state": state, "first_mitigation": mitigation}
+    return {
+        **asdict(zone),
+        "invalidated": state == "INVALIDATED",
+        "touches": touches,
+        "state": state,
+        "first_mitigation": first_mitigation,
+        "last_mitigation": last_mitigation,
+        "max_fill_ratio": round(max_fill_ratio, 4),
+        "invalidation_time": invalidation_time,
+        "lifecycle": lifecycle,
+        "fill_ratio_basis": "OHLC range penetration estimate; not volume-based.",
+    }
 
 
 def _structure_break_kind(break_direction: str, prior_direction: str) -> str:
