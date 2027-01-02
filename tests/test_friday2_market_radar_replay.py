@@ -322,6 +322,38 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertEqual(result["framework_intelligence"]["status"], "UNAVAILABLE")
         self.assertFalse(result["framework_intelligence"]["actionable"])
 
+    def test_replay_adapts_verified_auction_and_structure_reports(self):
+        candles = make_candles([(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 4)
+        reports = {
+            "AUCTION": {"state": "VERIFIED", "direction": "BULLISH",
+                        "classification": "ACCEPTED_ABOVE_VALUE", "source_id": "profile-1"},
+            "STRUCTURE": {"state": "VERIFIED", "events": [
+                {"index": 10, "event": "DOWNSWEEP_RECLAIM"}]},
+        }
+        metadata = {
+            "AUCTION": {"source_status": "VERIFIED", "source_id": "profile-1",
+                        "provenance": "VERIFIED_PROFILE_V1", "timeframe": "M15",
+                        "observed_at": "2027-01-01T00:45:00Z"},
+            "STRUCTURE": {"source_status": "VERIFIED", "source_id": "ohlc-1",
+                          "provenance": "CLOSED_OHLC_V1", "timeframe": "M5"},
+        }
+        bars = {"STRUCTURE": [{"close_time": candle.time} for candle in candles]}
+        result = replay_market_radar(candles, [make_level()], horizon=2,
+            framework_reports=reports, framework_metadata=metadata, framework_bars=bars)
+        self.assertEqual(result["framework_adapter"]["status"], "READY")
+        self.assertEqual(result["framework_intelligence"]["alignment"], "ALIGNED_BULLISH")
+
+    def test_replay_rejects_simultaneous_raw_and_adapted_framework_inputs(self):
+        rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 4
+        raw = [{"framework": "AUCTION", "direction": "BULLISH",
+                "observation_id": "a1", "observed_at": "2027-01-01T00:20:00Z",
+                "classification": "ABOVE_VALUE", "source_id": "p1",
+                "provenance": "PROFILE", "timeframe": "M15"}]
+        result = replay_market_radar(make_candles(rows), [make_level()], horizon=2,
+            framework_observations=raw, framework_reports={"AUCTION": {"state": "VERIFIED"}})
+        self.assertEqual(result["framework_adapter"]["status"], "UNAVAILABLE")
+        self.assertEqual(result["framework_intelligence"]["status"], "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
