@@ -590,6 +590,78 @@ function validateFrameworkIntelligencePayload(payload) {
   return data.alignment === expectedAlignment && data.direction === expectedDirection;
 }
 
+function validateRegimeConditionedFrameworkPayload(payload) {
+  if (!isRecord(payload)) return false;
+  const data = isRecord(payload.regime_conditioned_framework_validation)
+    ? payload.regime_conditioned_framework_validation : payload;
+  if (data.research_only !== true || data.probabilities_available !== false
+      || data.trade_metrics_available !== false
+      || !["READY", "UNAVAILABLE", "INSUFFICIENT_HISTORY"].includes(data.status)) return false;
+  if (data.status !== "READY") {
+    return typeof data.reason === "string" && data.reason.length > 0
+      && Array.isArray(data.groups) && data.groups.length === 0;
+  }
+  if (typeof data.timeframe !== "string" || !Number.isInteger(data.horizon_bars)
+      || data.horizon_bars < 1 || !Array.isArray(data.groups) || !data.groups.length
+      || !isRecord(data.summary) || !Array.isArray(data.methodology)
+      || data.groups.length > 5) return false;
+  const seen = new Set();
+  for (const group of data.groups) {
+    if (!isRecord(group) || !["TRENDING", "TRENDING_UP", "TRENDING_DOWN", "RANGING", "MIXED", "TRANSITION", "COMPRESSED", "EXPANSION"].includes(group.regime)
+        || seen.has(group.regime)
+        || !["sample_count", "completed_sample_count", "aligned_prediction_count",
+          "direction_match_count", "direction_mismatch_count", "no_follow_through_count",
+          "missed_directional_move_count", "conflicted_count"].every(key =>
+            Number.isInteger(group[key]) && group[key] >= 0)
+        || group.completed_sample_count > group.sample_count
+        || group.aligned_prediction_count > group.completed_sample_count
+        || group.direction_match_count + group.direction_mismatch_count > group.aligned_prediction_count
+        || (group.directional_accuracy !== null
+            && (typeof group.directional_accuracy !== "number"
+              || group.directional_accuracy < 0 || group.directional_accuracy > 1))
+        || (group.false_directional_rate !== null
+            && (typeof group.false_directional_rate !== "number"
+              || group.false_directional_rate < 0 || group.false_directional_rate > 1))
+        || (group.alignment_coverage !== null
+            && (typeof group.alignment_coverage !== "number"
+              || group.alignment_coverage < 0 || group.alignment_coverage > 1))) return false;
+    seen.add(group.regime);
+  }
+  return ["base_sample_count", "regime_conditioned_sample_count", "skipped_regime_warmup_count",
+    "regime_count", "directional_predictions", "missed_directional_moves"].every(key =>
+      Number.isInteger(data.summary[key]) && data.summary[key] >= 0)
+    && data.summary.regime_count === data.groups.length
+    && data.summary.regime_conditioned_sample_count === data.groups.reduce((n, g) => n + g.sample_count, 0)
+    && data.methodology.every(note => typeof note === "string" && note.length > 0);
+}
+
+function renderRegimeConditionedFramework(payload, root) {
+  root.replaceChildren();
+  const data = isRecord(payload.regime_conditioned_framework_validation)
+    ? payload.regime_conditioned_framework_validation : payload;
+  if (data.status !== "READY") {
+    root.append(element("p", "empty-hint", "Regime-conditioned validation unavailable: " + data.reason));
+    return;
+  }
+  const summary = element("article", "liquidity-timeframe");
+  summary.append(element("strong", "", "REGIME STRATIFICATION · " + data.summary.regime_conditioned_sample_count + " scored snapshots"));
+  summary.append(element("p", "result-meta", data.timeframe + " · Forward horizon " + data.horizon_bars + " bars · " + data.groups.length + " regime groups"));
+  root.append(summary);
+  data.groups.forEach(group => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", group.regime.replaceAll("_", " ")));
+    card.append(element("p", "result-meta", group.sample_count + " samples · " + group.aligned_prediction_count + " aligned framework predictions"));
+    card.append(element("p", "result-meta", "Directional accuracy: " +
+      (group.directional_accuracy === null ? "N/A" : (group.directional_accuracy * 100).toFixed(1) + "%") +
+      " · False directional rate: " +
+      (group.false_directional_rate === null ? "N/A" : (group.false_directional_rate * 100).toFixed(1) + "%")));
+    card.append(element("p", "result-meta", "Missed directional moves: " + group.missed_directional_move_count +
+      " · Conflicted snapshots: " + group.conflicted_count));
+    root.append(card);
+  });
+  data.methodology.forEach(note => root.append(element("p", "liquidity-footnote", note)));
+}
+
 function validateFrameworkSourceAuditPayload(payload) {
   if (!isRecord(payload)) return false;
   const data = isRecord(payload.framework_source_audit) ? payload.framework_source_audit : payload;
@@ -782,5 +854,5 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, validateFrameworkSourceAuditPayload, renderFrameworkSourceAudit, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, validateFrameworkSourceAuditPayload, renderFrameworkSourceAudit, validateRegimeConditionedFrameworkPayload, renderRegimeConditionedFramework, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
