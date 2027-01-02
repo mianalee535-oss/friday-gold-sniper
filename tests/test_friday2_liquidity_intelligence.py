@@ -106,10 +106,9 @@ class LiquidityStructureTests(unittest.TestCase):
     def test_timeframe_outputs_are_independent(self):
         result = analyze_liquidity_structure({
             "M5": sample_candles(48),
-            "M15": [Candle(c.time, c.open, c.high, c.low, c.close)
-                    for c in sample_candles(52, 15)],
+            "M15": sample_candles(52, 15),
         })
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "READY", result)
         self.assertEqual(set(result["timeframes"]), {"M5", "M15"})
 
     def test_invalid_timestamp_fails_closed(self):
