@@ -124,6 +124,17 @@ class MarketRadarTests(unittest.TestCase):
         out = apply_swing_level_lifecycle(data, mapped)
         self.assertTrue(out["levels"][0]["active"])
 
+    def test_previously_inactive_level_is_not_counted_as_newly_invalidated(self):
+        data = candles([(100,101,99,100)]*5)
+        mapped = [{"price": 100, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": data[0].time, "provenance": "test", "active": False,
+                   "invalidated_at": data[1].time}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertEqual(out["status"], "EVALUATED")
+        self.assertEqual(out["active_count"], 0)
+        self.assertEqual(out["invalidated_count"], 0)
+        self.assertFalse(out["levels"][0]["active"])
+
     def test_swing_lifecycle_rejects_empty_candle_snapshot(self):
         mapped = [{"price": 100, "kind": "BUY_SIDE", "source": "TEST_SWING",
                    "formed_at": "2026-12-31T00:00:00+00:00",
