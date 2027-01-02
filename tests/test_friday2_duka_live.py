@@ -127,5 +127,27 @@ class DukascopyLiveTests(unittest.TestCase):
         self.assertIn("weekend/holiday periods", source)
 
 
+    def test_rejects_extreme_integer_timestamp_without_overflow(self):
+        self.payload["M1"][0]["timestamp"] = 10 ** 1000
+        with self.assertRaisesRegex(RuntimeError, "invalid timestamp"):
+            fetch_dukascopy_payloads(
+                datetime(2027, 1, 1, tzinfo=timezone.utc), runner=self.runner()
+            )
+
+    def test_rejects_extreme_integer_price_without_overflow(self):
+        self.payload["M1"][0]["open"] = 10 ** 1000
+        with self.assertRaisesRegex(RuntimeError, "invalid open"):
+            fetch_dukascopy_payloads(
+                datetime(2027, 1, 1, tzinfo=timezone.utc), runner=self.runner()
+            )
+
+    def test_rejects_now_that_cannot_normalize_to_utc(self):
+        extreme_now = datetime.min.replace(
+            tzinfo=timezone(timedelta(hours=14))
+        )
+        with self.assertRaisesRegex(ValueError, "cannot be normalized to UTC"):
+            fetch_dukascopy_payloads(extreme_now, runner=self.runner())
+
+
 if __name__ == "__main__":
     unittest.main()
