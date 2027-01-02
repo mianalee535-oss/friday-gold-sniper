@@ -201,7 +201,7 @@ class AURALedgerStoreTests(unittest.TestCase):
 
     def test_record_count_limit_is_enforced_during_load(self):
         self.path.parent.mkdir(parents=True)
-        self.path.write_text("{}\\n" * (MAX_LEDGER_RECORDS + 1), encoding="utf-8")
+        self.path.write_text("{}\n" * (MAX_LEDGER_RECORDS + 1), encoding="utf-8")
         result = load_ledger_file(self.path)
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertIn("record safety limit", result.issues[0])
