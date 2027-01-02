@@ -244,7 +244,9 @@ def _protected_swing_levels(highs: list[tuple[int, float]],
     latest_high_index = highs[-1][0]
     latest_low_index = lows[-1][0]
     if prior_direction == "BULLISH":
-        candidates = [(index, price) for index, price in lows if index < latest_high_index]
+        previous_high_index = highs[-2][0] if len(highs) >= 2 else -1
+        candidates = [(index, price) for index, price in lows
+                      if previous_high_index < index < latest_high_index]
         if not candidates:
             return {"direction": prior_direction, "protected_high": None,
                     "protected_low": None, "status": "UNAVAILABLE"}
@@ -255,7 +257,9 @@ def _protected_swing_levels(highs: list[tuple[int, float]],
                                   "formed_at": candles[index].time,
                                   "confirmed_at": candles[confirmed_index].time},
                 "status": "READY"}
-    candidates = [(index, price) for index, price in highs if index < latest_low_index]
+    previous_low_index = lows[-2][0] if len(lows) >= 2 else -1
+    candidates = [(index, price) for index, price in highs
+                  if previous_low_index < index < latest_low_index]
     if not candidates:
         return {"direction": prior_direction, "protected_high": None,
                 "protected_low": None, "status": "UNAVAILABLE"}
