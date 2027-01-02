@@ -81,7 +81,7 @@ class RegimeValidationTests(unittest.TestCase):
         rows = bars()
         for i in range(90, 100):
             old = rows[i]
-            rows[i] = Candle(old.time, old.open, 1e308, 1e307, old.close)
+            rows[i] = Candle(old.time, old.open, 1e308, 1.0, old.close)
         result = validate_market_regime(rows, "M5", horizon=10, warmup=60)
         self.assertEqual(result["status"], "READY")
         self.assertLess(result["sample_count"], 31)
