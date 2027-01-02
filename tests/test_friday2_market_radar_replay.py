@@ -91,6 +91,29 @@ class MarketRadarReplayTests(unittest.TestCase):
         self.assertEqual([event["decision_index"] for event in sweeps], [4])
         self.assertEqual([event["decision_index"] for event in breaks], [5])
 
+    def test_two_close_confirmation_resets_after_intervening_close(self):
+        rows = [(100, 101, 99, 100)] * 5
+        rows += [
+            (100.4, 101.1, 100.2, 100.8),  # first close above
+            (100, 100.4, 99.5, 100),       # reset: close back below
+            (100.4, 101.1, 100.2, 100.8),  # first close above again
+            (100.6, 101.2, 100.4, 101),    # second consecutive close: retire
+            (101, 101.5, 100.8, 101.1),
+            (101, 101.3, 99.8, 100),       # would sweep the old level if active
+        ]
+        data = make_candles(rows)
+        level = make_level()
+        level["price"] = 100.5
+        result = replay_market_radar(
+            data, [level], horizon=1, confirmation_closes=2)
+        self.assertEqual(result["status"], "REPLAYED")
+        breaks = [event["decision_index"] for event in result["events"]
+                  if event["event_type"] == "BUY_SIDE_BREAK_ACCEPTANCE_CANDIDATE"]
+        sweeps = [event["decision_index"] for event in result["events"]
+                  if event["event_type"] == "BUY_SIDE_SWEEP_REJECTION"]
+        self.assertEqual(breaks, [5, 7])
+        self.assertNotIn(9, sweeps)
+
     def test_replay_confirmation_closes_must_be_positive_integer(self):
         rows = make_candles([(100, 101, 99, 100)] * 12)
         for value in (0, -1, True, 1.5):
