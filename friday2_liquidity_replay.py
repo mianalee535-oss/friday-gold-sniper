@@ -5,9 +5,6 @@ solely for descriptive excursion labels and never enter the decision snapshot.
 """
 from __future__ import annotations
 
-from math import isfinite
-from typing import Any
-
 from friday2_core import Candle
 from friday2_liquidity_intelligence import _valid_candles, analyze_liquidity_structure
 
@@ -52,9 +49,9 @@ def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 30,
             future_label = {
                 "status": "AVAILABLE" if future else "HORIZON_UNAVAILABLE",
                 "bars": len(future),
-                "max_up_points": round(max((c.high - close for c in future), default=0.0), 5)
+                "max_up_points": round(max(0.0, max((c.high - close for c in future), default=0.0)), 5)
                     if future else None,
-                "max_down_points": round(max((close - c.low for c in future), default=0.0), 5)
+                "max_down_points": round(max(0.0, max((close - c.low for c in future), default=0.0)), 5)
                     if future else None,
                 "label_only_not_used_for_snapshot": True,
             }
