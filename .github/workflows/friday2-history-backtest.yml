@@ -8,6 +8,12 @@ on:
     paths:
       - ".github/workflows/friday2-history-backtest.yml"
       - "friday2_core.py"
+      - "friday2_regime.py"
+      - "friday2_regime_validation.py"
+      - "friday2_regime_validation_cli.py"
+      - "tests/test_friday2_regime.py"
+      - "tests/test_friday2_regime_validation.py"
+      - "tests/test_friday2_regime_validation_cli.py"
       - "friday2_backtest.py"
       - "friday2_duka_import.py"
       - "friday2_replay_data.py"
@@ -154,6 +160,28 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Run causal market regime validation lab
+        run: |
+          python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12
+          python - <<'PY'
+          import json
+          report = json.load(open("regime-validation-report.json", encoding="utf-8"))
+          summary = {}
+          for timeframe, result in report["results"].items():
+              summary[timeframe] = {
+                  "status": result["status"],
+                  "sample_count": result.get("sample_count", 0),
+                  "metrics": result.get("summary", {}),
+              }
+          print(json.dumps({
+              "status": "RESEARCH_ONLY",
+              "method": "causal walk-forward; future bars used only for labels",
+              "timeframes": summary,
+              "probabilities_available": False,
+              "trade_metrics_available": False,
+          }, indent=2))
+          PY
+
       - name: Run walk-forward baseline backtest
         run: |
           python friday2_backtest.py historical_xauusd.json --cost-points "$COST_POINTS" --quarterly-report quarterly-stress-report.json --fold-year 2026 > backtest-report.json
@@ -185,6 +213,7 @@ jobs:
             historical_xauusd.json
             replay_xauusd.json
             backtest-report.json
+            regime-validation-report.json
             quarterly-stress-report.json
             integrated-replay-diagnostic.json
             plan-separated-replay.json
