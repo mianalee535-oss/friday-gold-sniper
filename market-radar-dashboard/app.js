@@ -808,6 +808,7 @@ if (typeof document !== "undefined") {
   const lifecycleInput = document.getElementById("lifecycle-file");
   const frameworkInput = document.getElementById("framework-file");
   const sourceAuditInput = document.getElementById("source-audit-file");
+  const regimeFrameworkInput = document.getElementById("regime-framework-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -835,6 +836,12 @@ if (typeof document !== "undefined") {
       sourceAuditInput.files && sourceAuditInput.files[0],
       document.getElementById("source-audit-status"), validateFrameworkSourceAuditPayload,
       renderFrameworkSourceAudit, document.getElementById("source-audit-summary"), "framework source audit"));
+  }
+  if (regimeFrameworkInput) {
+    regimeFrameworkInput.addEventListener("change", () => importJsonFile(
+      regimeFrameworkInput.files && regimeFrameworkInput.files[0],
+      document.getElementById("regime-framework-status"), validateRegimeConditionedFrameworkPayload,
+      renderRegimeConditionedFramework, document.getElementById("regime-framework-summary"), "regime-conditioned framework validation"));
   }
   if (lifecycleInput) {
     lifecycleInput.addEventListener("change", () => importJsonFile(
