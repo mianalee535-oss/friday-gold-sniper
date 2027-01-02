@@ -199,6 +199,20 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Capture Jarvis dashboard with historical liquidity snapshot
+        run: |
+          cp liquidity-intelligence-report.json market-radar-dashboard/liquidity-intelligence-report.json
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+          python -m http.server 8765 --directory market-radar-dashboard > /tmp/friday-dashboard-http.log 2>&1 &
+          echo $! > /tmp/friday-dashboard-http.pid
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8765/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/capture_market_radar_screenshot.mjs
+          test -s friday-jarvis-dashboard.png
+
       - name: Run causal market regime validation lab
         run: |
           python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12 --holdout-from 2026-10-01T00:00:00Z --holdout-to 2027-01-01T00:00:00Z
@@ -267,5 +281,6 @@ jobs:
             integrated-replay-diagnostic.json
             plan-separated-replay.json
             liquidity-intelligence-report.json
+            friday-jarvis-dashboard.png
           if-no-files-found: error
           retention-days: 14
