@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import math
+from itertools import islice
 from typing import Iterable, Mapping
 
 
@@ -54,7 +55,8 @@ def _parse_time(value):
 def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
                          interval: str, price_side: str, as_of: str,
                          volume_provenance: str = "UNAVAILABLE",
-                         max_gap_seconds: int | None = None) -> MarketDataReport:
+                         max_gap_seconds: int | None = None,
+                         max_candles: int = 10000) -> MarketDataReport:
     """Fail closed on malformed, inconsistent, future, or non-chronological data.
 
     Candle schema: open_time, close_time (timezone-aware ISO-8601), open,
@@ -71,6 +73,10 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
     if (not isinstance(volume_provenance, str) or
             volume_provenance not in {"TICK", "REAL", "BROKER", "UNAVAILABLE"}):
         issues.append("Volume provenance is not recognised.")
+    if (isinstance(max_candles, bool) or not isinstance(max_candles, int)
+            or max_candles < 1):
+        issues.append("max_candles must be a positive integer.")
+        max_candles = 10000
     if (max_gap_seconds is not None and
             (isinstance(max_gap_seconds, bool) or not isinstance(max_gap_seconds, int)
              or max_gap_seconds < 1)):
@@ -80,7 +86,10 @@ def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
         issues.append("as_of must be a timezone-aware ISO-8601 timestamp.")
 
     try:
-        rows = list(candles)
+        rows = list(islice(iter(candles), max_candles + 1))
+        if len(rows) > max_candles:
+            issues.append(f"Candle collection exceeds the {max_candles}-candle limit.")
+            rows = rows[:max_candles]
     except Exception:
         rows = []
         issues.append("Candle collection is not readable.")
