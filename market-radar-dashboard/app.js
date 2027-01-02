@@ -116,6 +116,8 @@ function validateLiquidityPayload(payload) {
         || typeof item.last_closed_candle !== "string"
         || !isRecord(item.liquidity) || !Array.isArray(item.liquidity.levels)
         || item.liquidity.levels.length > 500
+        || !["active_count", "swept_count", "accepted_break_count"].every(name =>
+          Number.isInteger(item.liquidity[name]) && item.liquidity[name] >= 0)
         || !isRecord(item.structure) || !Array.isArray(item.structure.events)
         || !Array.isArray(item.zones) || item.zones.length > 100
         || !Array.isArray(item.trap_hypotheses) || item.trap_hypotheses.length > 500) return false;
