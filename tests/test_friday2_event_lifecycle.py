@@ -53,6 +53,19 @@ class EventLifecycleTests(unittest.TestCase):
         del item["level_provenance"]
         self.assertEqual(build_event_lifecycles([item])["status"], "UNAVAILABLE")
 
+    def test_invalid_capacity_and_non_record_events_fail_closed(self):
+        self.assertEqual(build_event_lifecycles([], max_events=0)["status"], "UNAVAILABLE")
+        self.assertEqual(build_event_lifecycles([], max_events=True)["status"], "UNAVAILABLE")
+        self.assertEqual(build_event_lifecycles([None])["status"], "UNAVAILABLE")
+        self.assertEqual(build_event_lifecycles([event("2027-01-01T00:00:00Z")],
+                                                max_events=0)["status"], "UNAVAILABLE")
+
+    def test_empty_history_is_valid_but_not_a_signal(self):
+        result = build_event_lifecycles([])
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["lifecycle_count"], 0)
+        self.assertFalse(result["actionable"])
+
 
 if __name__ == "__main__":
     unittest.main()
