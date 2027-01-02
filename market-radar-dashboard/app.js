@@ -590,6 +590,88 @@ function validateFrameworkIntelligencePayload(payload) {
   return data.alignment === expectedAlignment && data.direction === expectedDirection;
 }
 
+function validateFrameworkSourceAuditPayload(payload) {
+  if (!isRecord(payload)) return false;
+  const data = isRecord(payload.framework_source_audit) ? payload.framework_source_audit : payload;
+  if (data.research_only !== true || data.actionable !== false
+      || !["READY", "UNAVAILABLE"].includes(data.status)) return false;
+  if (data.status === "UNAVAILABLE") {
+    return typeof data.reason === "string" && data.reason.length > 0
+      && data.independent_source_groups === null;
+  }
+  if (!Array.isArray(data.groups) || !Array.isArray(data.frameworks)
+      || !Array.isArray(data.unknown_frameworks)
+      || !Array.isArray(data.shared_source_families)
+      || !Array.isArray(data.overlap_pairs) || !Array.isArray(data.limitations)
+      || !Number.isInteger(data.independent_source_groups)
+      || data.independent_source_groups !== data.groups.length
+      || data.groups.length > 5 || data.frameworks.length > 5) return false;
+  const allowed = ["AUCTION", "WYCKOFF", "STRUCTURE", "VOLATILITY", "LIQUIDITY"];
+  const familyIds = new Set();
+  for (const group of data.groups) {
+    if (!isRecord(group) || !Number.isInteger(group.group_id)
+        || !Array.isArray(group.source_families) || !group.source_families.length
+        || !Array.isArray(group.frameworks) || !Array.isArray(group.shared_input_ids)
+        || group.source_families.some(x => typeof x !== "string" || !x)
+        || group.frameworks.some(x => !allowed.includes(x))
+        || group.shared_input_ids.some(x => typeof x !== "string" || !x)) return false;
+    for (const family of group.source_families) {
+      if (familyIds.has(family)) return false;
+      familyIds.add(family);
+    }
+  }
+  const seenFrameworks = new Set();
+  for (const item of data.frameworks) {
+    if (!isRecord(item) || !allowed.includes(item.framework)
+        || seenFrameworks.has(item.framework)
+        || !["UNKNOWN", "SHARED_INPUTS", "NO_SHARED_INPUTS_DETECTED"].includes(item.independence_state)
+        || !Array.isArray(item.source_families)
+        || item.source_families.some(x => typeof x !== "string" || !x)) return false;
+    seenFrameworks.add(item.framework);
+  }
+  if (data.unknown_frameworks.some(x => !allowed.includes(x))
+      || data.shared_source_families.some(x => typeof x !== "string" || !x)) return false;
+  for (const pair of data.overlap_pairs) {
+    if (!isRecord(pair) || !Array.isArray(pair.source_families)
+        || pair.source_families.length !== 2
+        || pair.source_families.some(x => !familyIds.has(x))
+        || !Array.isArray(pair.shared_input_ids) || !pair.shared_input_ids.length
+        || pair.shared_input_ids.some(x => typeof x !== "string" || !x)) return false;
+  }
+  return data.limitations.length >= 1
+    && data.limitations.every(note => typeof note === "string" && note.length > 0);
+}
+
+function renderFrameworkSourceAudit(payload, root) {
+  root.replaceChildren();
+  const data = isRecord(payload.framework_source_audit) ? payload.framework_source_audit : payload;
+  if (data.status === "UNAVAILABLE") {
+    root.append(element("p", "empty-hint", "Source independence audit unavailable: " + data.reason));
+    return;
+  }
+  const hero = element("article", "liquidity-timeframe");
+  hero.append(element("strong", "", "SOURCE DEPENDENCE · " + data.independent_source_groups + " connected source groups"));
+  hero.append(element("p", "result-meta", data.unknown_frameworks.length
+    ? "Unknown source relationships: " + data.unknown_frameworks.join(", ")
+    : "All supplied framework sources have attested registry entries."));
+  root.append(hero);
+  data.groups.forEach(group => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", "GROUP " + group.group_id + " · " + group.source_families.join(" / ")));
+    card.append(element("p", "result-meta", "Frameworks: " + group.frameworks.join(", ")));
+    card.append(element("p", "result-meta", "Input IDs in dependency component: " + group.shared_input_ids.join(", ")));
+    root.append(card);
+  });
+  data.frameworks.forEach(item => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", item.framework + " · " + item.independence_state.replaceAll("_", " ")));
+    card.append(element("p", "result-meta", "Attested source families: "
+      + (item.source_families.length ? item.source_families.join(", ") : "none")));
+    root.append(card);
+  });
+  data.limitations.forEach(note => root.append(element("p", "liquidity-footnote", note)));
+}
+
 function renderFrameworkIntelligence(payload, root) {
   root.replaceChildren();
   const data = isRecord(payload.framework_intelligence) ? payload.framework_intelligence : payload;
@@ -693,5 +775,5 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, validateFrameworkSourceAuditPayload, renderFrameworkSourceAudit, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
