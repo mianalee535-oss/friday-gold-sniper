@@ -224,6 +224,13 @@ class AURALedgerStoreTests(unittest.TestCase):
         self.assertEqual(second.state, "UNAVAILABLE")
         self.assertEqual(load_ledger_file(self.path).entries, first.entries)
 
+    def test_deeply_nested_json_fails_closed(self):
+        self.path.parent.mkdir(parents=True)
+        nested = "{" + '"x":' * 1100 + "0" + "}" * 1100
+        self.path.write_text(nested + "\\n", encoding="utf-8")
+        result = load_ledger_file(self.path)
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertIn("excessively nested", result.issues[0])
 
 if __name__ == "__main__":
     unittest.main()
