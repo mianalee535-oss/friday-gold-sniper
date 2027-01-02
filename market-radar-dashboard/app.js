@@ -607,7 +607,7 @@ function validateRegimeConditionedFrameworkPayload(payload) {
       || data.groups.length > 5) return false;
   const seen = new Set();
   for (const group of data.groups) {
-    if (!isRecord(group) || !["TRENDING", "TRENDING_UP", "TRENDING_DOWN", "RANGING", "MIXED", "TRANSITION", "COMPRESSED", "EXPANSION"].includes(group.regime)
+    if (!isRecord(group) || !["TRENDING_UP", "TRENDING_DOWN", "RANGING", "MIXED", "TRANSITION", "COMPRESSION"].includes(group.regime)
         || seen.has(group.regime)
         || !["sample_count", "completed_sample_count", "aligned_prediction_count",
           "direction_match_count", "direction_mismatch_count", "no_follow_through_count",
