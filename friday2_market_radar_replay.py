@@ -260,8 +260,16 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
             as_of=candles[-1].time)
     framework_source_audit = None
     if framework_source_registry is not None:
-        framework_source_audit = audit_framework_source_independence(
-            framework_intelligence.get("observations", []), framework_source_registry)
+        if framework_intelligence.get("status") == "READY":
+            framework_source_audit = audit_framework_source_independence(
+                framework_intelligence.get("observations", []), framework_source_registry)
+        else:
+            framework_source_audit = {
+                "status": "UNAVAILABLE", "groups": [], "frameworks": [],
+                "independent_source_groups": None,
+                "reason": "Framework evidence is unavailable; source independence cannot be audited.",
+                "research_only": True, "actionable": False,
+            }
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
