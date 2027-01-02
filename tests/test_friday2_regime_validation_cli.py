@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from friday2_regime_validation_cli import parse_archives
+from friday2_regime_validation_cli import parse_archives, summarize_multitimeframe_alignment
 
 
 def rows(n=65):
@@ -45,6 +45,38 @@ class RegimeValidationCLITests(unittest.TestCase):
         payload["M5"][0]["open"] = True
         with self.assertRaises(ValueError):
             parse_archives(payload)
+
+    def test_multitimeframe_conflict_is_reported(self):
+        stamp = "2027-01-01T00:00:00+00:00"
+        result = summarize_multitimeframe_alignment({
+            "M5": {"status": "READY", "samples": [
+                {"decision_time": stamp, "predicted_direction": "BULLISH"}]},
+            "H1": {"status": "READY", "samples": [
+                {"decision_time": stamp, "predicted_direction": "BEARISH"}]},
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["conflict_count"], 1)
+        self.assertEqual(result["conflict_rate"], 1.0)
+
+    def test_multitimeframe_missing_archive_fails_closed(self):
+        result = summarize_multitimeframe_alignment({
+            "M5": {"status": "READY", "samples": []},
+            "H1": {"status": "UNAVAILABLE", "samples": []},
+        })
+        self.assertEqual(result["status"], "UNAVAILABLE")
+        self.assertEqual(result["unavailable_timeframes"], ["H1"])
+
+    def test_multitimeframe_no_shared_timestamps_is_not_scored(self):
+        result = summarize_multitimeframe_alignment({
+            "M5": {"status": "READY", "samples": [
+                {"decision_time": "2027-01-01T00:00:00+00:00",
+                 "predicted_direction": "BULLISH"}]},
+            "H1": {"status": "READY", "samples": [
+                {"decision_time": "2027-01-01T01:00:00+00:00",
+                 "predicted_direction": "BEARISH"}]},
+        })
+        self.assertEqual(result["status"], "INSUFFICIENT_OVERLAP")
+        self.assertIsNone(result["conflict_rate"])
 
 
 if __name__ == "__main__":
