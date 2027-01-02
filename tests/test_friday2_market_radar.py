@@ -314,6 +314,16 @@ class MarketRadarTests(unittest.TestCase):
         self.assertEqual(out["status"], "UNAVAILABLE")
         self.assertIn("timestamp", out["reason"].lower())
 
+    def test_numeric_level_representations_deduplicate(self):
+        rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
+        integer_level = level(100)
+        float_level = dict(integer_level, price=100.0)
+        out = scan_market_events(candles(rows), [integer_level, float_level])
+        self.assertEqual(out["valid_level_count"], 1)
+        proximity = [event for event in out["events"]
+                     if event["event_type"] == "LEVEL_PROXIMITY"]
+        self.assertEqual(len(proximity), 1)
+
     def test_duplicate_levels_emit_one_event(self):
         rows = [(100,101,99,100)]*4 + [(100,101,99.9,100.1)]
         item = level()
