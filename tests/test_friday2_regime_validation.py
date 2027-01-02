@@ -77,6 +77,15 @@ class RegimeValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_market_regime(bars(), "M5", step=0)
 
+    def test_overflowed_future_label_is_skipped_safely(self):
+        rows = bars()
+        for i in range(90, 100):
+            old = rows[i]
+            rows[i] = Candle(old.time, old.open, 1e308, 1e307, old.close)
+        result = validate_market_regime(rows, "M5", horizon=10, warmup=60)
+        self.assertEqual(result["status"], "READY")
+        self.assertLess(result["sample_count"], 31)
+
 
 if __name__ == "__main__":
     unittest.main()
