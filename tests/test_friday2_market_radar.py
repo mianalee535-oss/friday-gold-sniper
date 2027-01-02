@@ -38,6 +38,13 @@ class MarketRadarTests(unittest.TestCase):
         out = map_confirmed_swing_levels(rows)
         self.assertEqual(out["status"], "UNAVAILABLE")
 
+    def test_swing_mapper_rejects_timestamp_outside_utc_range(self):
+        rows = candles([(100,101,99,100)]*5)
+        rows[0] = Candle("0001-01-01T00:00:00+14:00", 100,101,99,100)
+        out = map_confirmed_swing_levels(rows)
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertEqual(out["levels"], [])
+
     def test_swing_mapper_is_non_actionable(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
                 (102,103,100,101), (101,102,99,100)]
@@ -125,6 +132,15 @@ class MarketRadarTests(unittest.TestCase):
         self.assertEqual(out["status"], "UNAVAILABLE")
         self.assertEqual(out["levels"], [])
 
+    def test_swing_lifecycle_rejects_level_timestamp_outside_utc_range(self):
+        data = candles([(100,101,99,100)]*5)
+        mapped = [{"price": 100, "kind": "BUY_SIDE", "source": "TEST_SWING",
+                   "formed_at": "0001-01-01T00:00:00+14:00",
+                   "provenance": "test", "active": True}]
+        out = apply_swing_level_lifecycle(data, mapped)
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertEqual(out["levels"], [])
+
     def test_swing_lifecycle_rejects_future_formed_level(self):
         data = candles([(100,101,99,100)]*5)
         mapped = [{"price": 100, "kind": "BUY_SIDE", "source": "TEST_SWING",
@@ -209,7 +225,7 @@ class MarketRadarTests(unittest.TestCase):
         item = level(formed_at="0001-01-01T00:00:00+14:00")
         out = scan_market_events(candles([(100,101,99,100)]*5), [item])
         self.assertEqual(out["status"], "UNAVAILABLE")
-        self.assertIn("normalized to UTC", out["reason"])
+        self.assertIn("timestamp", out["reason"].lower())
         self.assertEqual(out["events"], [])
 
     def test_invalid_chronology_fails_closed(self):
