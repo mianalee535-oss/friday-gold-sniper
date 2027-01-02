@@ -4,6 +4,7 @@ Fetches recent XAUUSD BID candles from Dukascopy, evaluates a deterministic
 setup, and persists candidate IDs. It never sends messages or places orders.
 """
 import json
+from dataclasses import asdict
 import os
 import sys
 from datetime import datetime, timezone
@@ -108,7 +109,7 @@ def main() -> int:
             raw, scan_time, seen_signal_ids=seen_ids
         )
         result["market_data"] = market_data
-        result["market_regime_intelligence"] = market_regime.__dict__
+        result["market_regime_intelligence"] = asdict(market_regime)
         result["chaos_shield"] = chaos_shield
         result["trap_diagnostics"] = trap_diagnostics
         result["higher_timeframe_context"] = {"H4": h4_context}
