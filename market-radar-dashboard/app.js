@@ -662,6 +662,73 @@ function renderRegimeConditionedFramework(payload, root) {
   data.methodology.forEach(note => root.append(element("p", "liquidity-footnote", note)));
 }
 
+function validateAdaptiveEvidenceWeightingPayload(payload) {
+  if (!isRecord(payload)) return false;
+  const data = isRecord(payload.adaptive_evidence_weights)
+    ? payload.adaptive_evidence_weights : payload;
+  if (data.research_only !== true || data.actionable !== false
+      || data.probabilities_available !== false
+      || !["READY", "UNAVAILABLE", "INSUFFICIENT_HISTORY"].includes(data.status)
+      || !Array.isArray(data.weights)) return false;
+  if (data.status !== "READY") {
+    return typeof data.reason === "string" && data.reason.length > 0
+      && data.weights.length === 0 && data.sample_count === 0;
+  }
+  if (typeof data.as_of !== "string"
+      || !["TRENDING_UP", "TRENDING_DOWN", "RANGING", "MIXED", "TRANSITION", "COMPRESSION"].includes(data.regime)
+      || !Number.isInteger(data.sample_count) || data.sample_count < 1
+      || !Number.isInteger(data.eligible_source_group_count)
+      || data.eligible_source_group_count !== data.weights.length
+      || !Number.isInteger(data.excluded_source_group_count)
+      || !Array.isArray(data.methodology) || !data.weights.length) return false;
+  const seen = new Set();
+  let total = 0;
+  for (const item of data.weights) {
+    if (!isRecord(item) || !Number.isInteger(item.source_group_id)
+        || seen.has(item.source_group_id) || !Array.isArray(item.frameworks)
+        || !item.frameworks.length || item.frameworks.some(x => typeof x !== "string" || !x)
+        || typeof item.weight !== "number" || !Number.isFinite(item.weight)
+        || item.weight <= 0 || item.weight > 1
+        || !Number.isInteger(item.completed_independent_blocks)
+        || item.completed_independent_blocks < 1
+        || !Number.isInteger(item.direction_match_count)
+        || item.direction_match_count < 0
+        || !Number.isInteger(item.unsuccessful_count)
+        || item.unsuccessful_count < 0
+        || item.direction_match_count + item.unsuccessful_count !== item.completed_independent_blocks
+        || typeof item.smoothed_reliability !== "number"
+        || item.smoothed_reliability < 0.5 || item.smoothed_reliability > 1) return false;
+    seen.add(item.source_group_id);
+    total += item.weight;
+  }
+  return Math.abs(total - 1) < 0.00001
+    && data.sample_count === data.weights.reduce((n, x) => n + x.completed_independent_blocks, 0)
+    && data.methodology.every(note => typeof note === "string" && note.length > 0);
+}
+
+function renderAdaptiveEvidenceWeighting(payload, root) {
+  root.replaceChildren();
+  const data = isRecord(payload.adaptive_evidence_weights)
+    ? payload.adaptive_evidence_weights : payload;
+  if (data.status !== "READY") {
+    root.append(element("p", "empty-hint", "Adaptive evidence weights unavailable: " + data.reason));
+    return;
+  }
+  const hero = element("article", "liquidity-timeframe");
+  hero.append(element("strong", "", "EVIDENCE WEIGHTS · " + data.regime.replaceAll("_", " ")));
+  hero.append(element("p", "result-meta", data.sample_count + " independent completed blocks · as of " + data.as_of));
+  root.append(hero);
+  data.weights.forEach(item => {
+    const card = element("article", "liquidity-timeframe");
+    card.append(element("strong", "", "SOURCE GROUP " + item.source_group_id + " · " + (item.weight * 100).toFixed(1) + "%"));
+    card.append(element("p", "result-meta", "Frameworks: " + item.frameworks.join(", ")));
+    card.append(element("p", "result-meta", item.completed_independent_blocks + " blocks · " +
+      item.direction_match_count + " matches · " + item.unsuccessful_count + " unsuccessful"));
+    root.append(card);
+  });
+  data.methodology.forEach(note => root.append(element("p", "liquidity-footnote", note)));
+}
+
 function validateFrameworkSourceAuditPayload(payload) {
   if (!isRecord(payload)) return false;
   const data = isRecord(payload.framework_source_audit) ? payload.framework_source_audit : payload;
@@ -809,6 +876,7 @@ if (typeof document !== "undefined") {
   const frameworkInput = document.getElementById("framework-file");
   const sourceAuditInput = document.getElementById("source-audit-file");
   const regimeFrameworkInput = document.getElementById("regime-framework-file");
+  const adaptiveEvidenceInput = document.getElementById("adaptive-evidence-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -843,6 +911,12 @@ if (typeof document !== "undefined") {
       document.getElementById("regime-framework-status"), validateRegimeConditionedFrameworkPayload,
       renderRegimeConditionedFramework, document.getElementById("regime-framework-summary"), "regime-conditioned framework validation"));
   }
+  if (adaptiveEvidenceInput) {
+    adaptiveEvidenceInput.addEventListener("change", () => importJsonFile(
+      adaptiveEvidenceInput.files && adaptiveEvidenceInput.files[0],
+      document.getElementById("adaptive-evidence-status"), validateAdaptiveEvidenceWeightingPayload,
+      renderAdaptiveEvidenceWeighting, document.getElementById("adaptive-evidence-summary"), "adaptive evidence weights"));
+  }
   if (lifecycleInput) {
     lifecycleInput.addEventListener("change", () => importJsonFile(
       lifecycleInput.files && lifecycleInput.files[0],
@@ -861,5 +935,5 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, validateFrameworkSourceAuditPayload, renderFrameworkSourceAudit, validateRegimeConditionedFrameworkPayload, renderRegimeConditionedFramework, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, renderTransitionReplay, validateEventLifecyclePayload, renderEventLifecycle, validateFrameworkIntelligencePayload, renderFrameworkIntelligence, validateFrameworkSourceAuditPayload, renderFrameworkSourceAudit, validateRegimeConditionedFrameworkPayload, renderRegimeConditionedFramework, validateAdaptiveEvidenceWeightingPayload, renderAdaptiveEvidenceWeighting, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
