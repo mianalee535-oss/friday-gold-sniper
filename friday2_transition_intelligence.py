@@ -140,7 +140,9 @@ def analyze_transition_sequences(candles, levels, displacement_ratio=1.5,
             touched = c.low <= structure_price+tolerance and c.high >= structure_price-tolerance
             if retest is None and touched:
                 retest = i
-            if retest is not None:
+            # A touch candle only establishes the retest. Require a later
+            # closed candle to confirm rejection or failure as a distinct stage.
+            if retest is not None and i > retest:
                 rejected = c.close < structure_price-tolerance if direction == "BEARISH" else c.close > structure_price+tolerance
                 failed = c.close > structure_price+tolerance if direction == "BEARISH" else c.close < structure_price-tolerance
                 if rejected:
