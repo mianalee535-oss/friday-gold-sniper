@@ -92,7 +92,7 @@ def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
         raise ValueError("previous_hash must be a 64-character lowercase SHA-256 hex digest")
     try:
         safe_snapshot = _bounded_snapshot_copy(snapshot)
-    except (TypeError, ValueError, OverflowError, RecursionError) as exc:
+    except Exception as exc:
         raise ValueError("snapshot must be bounded finite JSON-compatible data") from exc
     entry = {
         "sequence": sequence, "event_id": event_id, "occurred_at": occurred_at,
