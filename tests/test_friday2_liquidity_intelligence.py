@@ -326,5 +326,31 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(full["fill_status"], "FULLY_PENETRATED")
         self.assertEqual(invalid["fill_status"], "INVALIDATED")
 
+
+    def test_zone_relationships_detect_directional_confluence_and_conflict(self):
+        from friday2_liquidity_intelligence import _zone_relationships
+        zones = [
+            {"kind": "DEMAND", "low": 10.0, "high": 12.0, "state": "ACTIVE"},
+            {"kind": "BULL_FVG", "low": 11.0, "high": 13.0, "state": "MITIGATED"},
+            {"kind": "SUPPLY", "low": 11.5, "high": 14.0, "state": "ACTIVE"},
+            {"kind": "BULL_OB", "low": 20.0, "high": 21.0, "state": "INVALIDATED"},
+        ]
+        result = _zone_relationships(zones)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]["relationship"], "BULLISH_CONFLUENCE")
+        self.assertEqual(result[0]["overlap_low"], 11.0)
+        self.assertEqual(result[0]["overlap_high"], 12.0)
+        self.assertEqual(result[1]["relationship"], "DIRECTIONAL_CONFLICT")
+        self.assertGreater(result[0]["overlap_ratio"], 0)
+        self.assertTrue(all(item["right_zone_index"] != 3 for item in result))
+
+    def test_zone_relationships_ignore_touching_edges_without_price_overlap(self):
+        from friday2_liquidity_intelligence import _zone_relationships
+        zones = [
+            {"kind": "DEMAND", "low": 10.0, "high": 11.0, "state": "ACTIVE"},
+            {"kind": "BULL_OB", "low": 11.0, "high": 12.0, "state": "ACTIVE"},
+        ]
+        self.assertEqual(_zone_relationships(zones), [])
+
 if __name__ == "__main__":
     unittest.main()
