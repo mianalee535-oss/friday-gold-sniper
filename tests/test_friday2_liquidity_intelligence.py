@@ -1,8 +1,8 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from friday2_core import Candle
-from friday2_liquidity_intelligence import analyze_liquidity_structure, _level_lifecycle
+from friday2_core import Candle, Zone
+from friday2_liquidity_intelligence import analyze_liquidity_structure, _level_lifecycle, _zone_lifecycle
 
 
 def sample_candles(count=48, interval_minutes=5):
@@ -176,6 +176,30 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertTrue(eqh)
         self.assertEqual(eqh[0]["confirmed_at"], rows[12].time)
         self.assertEqual(eqh[0]["state"], "SWEPT_RECLAIMED")
+
+    def test_zone_lifecycle_tracks_mitigation_then_invalidation(self):
+        rows = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 9.5, 11, 9.4, 10.5),
+            Candle("2026-10-01T00:10:00+00:00", 9.5, 10, 8.5, 8.8),
+        ]
+        zone = Zone("BULL_FVG", 9.0, 10.0, "M5", rows[0].time,
+                    confirmed_at=rows[0].time)
+        result = _zone_lifecycle(rows, zone)
+        self.assertEqual(result["state"], "INVALIDATED")
+        self.assertEqual(result["first_mitigation"], rows[1].time)
+
+    def test_close_beyond_latest_confirmed_swing_emits_choch_hypothesis(self):
+        start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        rows = []
+        for i in range(15):
+            high = 15.0 if i == 8 else (16.0 if i == 14 else 11.0)
+            close = 15.5 if i == 14 else 10.0
+            rows.append(Candle((start + timedelta(minutes=5 * i)).isoformat(),
+                               10.0, high, 9.0, close))
+        result = analyze_liquidity_structure({"M5": rows})
+        events = result["timeframes"]["M5"]["structure"]["events"]
+        self.assertTrue(any(event["kind"] == "BULLISH_CHOCH" for event in events))
 
 
 if __name__ == "__main__":
