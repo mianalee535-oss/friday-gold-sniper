@@ -14,7 +14,7 @@ from friday2_market_radar import scan_market_events
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
-                        max_gap_seconds=None):
+                        max_gap_seconds=None, confirmation_closes=1):
     """Replay every eligible candle prefix and label event excursions.
 
     levels must contain provenance and formed_at. Each event is generated
@@ -25,6 +25,10 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         raise ValueError("horizon must be a positive integer")
     if not isinstance(candles, list) or not isinstance(levels, list):
         raise ValueError("candles and levels must be lists")
+    if (isinstance(confirmation_closes, bool)
+            or not isinstance(confirmation_closes, int)
+            or confirmation_closes < 1):
+        raise ValueError("confirmation_closes must be a positive integer")
     if max_gap_seconds is not None:
         try:
             valid_gap = (not isinstance(max_gap_seconds, bool)
@@ -61,20 +65,63 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                         "gap_check": {"max_gap_seconds": max_gap_seconds,
                                       "observed_gap_seconds": gap, "index": index}}
 
+    # Keep a causal lifecycle state for each supplied level. A level is
+    # evaluated only after its formation candle; the current decision candle
+    # is scanned first so a close-through can still be recorded as a break
+    # candidate, then the level is retired for subsequent decisions.
+    level_states = []
+    for raw in levels:
+        try:
+            price = raw.get("price")
+            if (isinstance(price, bool) or not isinstance(price, (int, float))
+                    or not math.isfinite(price) or price <= 0):
+                continue
+            formed_at = datetime.fromisoformat(
+                str(raw["formed_at"]).replace("Z", "+00:00"))
+            if formed_at.tzinfo is None or formed_at.utcoffset() is None:
+                continue
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+            continue
+        level_states.append({
+            "raw": raw, "price": float(price), "kind": raw["kind"],
+            "formed_at": formed_at, "active": raw.get("active", True) is True,
+            "consecutive": 0,
+        })
+
+    def advance_lifecycle(candle):
+        stamp = datetime.fromisoformat(str(candle.time).replace("Z", "+00:00"))
+        for state in level_states:
+            if not state["active"] or stamp <= state["formed_at"]:
+                continue
+            beyond = (candle.close > state["price"]
+                      if state["kind"] == "BUY_SIDE"
+                      else candle.close < state["price"])
+            state["consecutive"] = state["consecutive"] + 1 if beyond else 0
+            if state["consecutive"] >= confirmation_closes:
+                state["active"] = False
+
     seen = set()
     records = []
+    # Seed lifecycle only with bars strictly before the first decision candle.
+    for prior_candle in candles[:4]:
+        advance_lifecycle(prior_candle)
     for index in range(4, len(candles) - horizon):
         # The detector reads only the latest candle, its predecessor, and
         # the four-bar local baseline. The complete archive was validated
         # above, so replay can pass this exact five-candle causal window
         # instead of repeatedly rescanning every historical prefix.
+        snapshot_levels = [
+            {**state["raw"], "active": state["active"]}
+            for state in level_states
+        ]
         snapshot = scan_market_events(
-            candles[index - 4:index + 1], levels,
+            candles[index - 4:index + 1], snapshot_levels,
             proximity_range_fraction=proximity_range_fraction)
         if snapshot["status"] == "UNAVAILABLE":
             return {"status": "UNAVAILABLE", "reason": snapshot["reason"],
                     "events": [], "summary": {}, "research_only": True,
                     "trade_metrics_available": False}
+        advance_lifecycle(candles[index])
         future = candles[index + 1:index + 1 + horizon]
         entry = float(candles[index].close)
         future_high = max(float(c.high) for c in future)
