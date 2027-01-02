@@ -29,7 +29,7 @@ The deterministic analysis core lives in `friday2_core.py`. It is being develope
 - Provider-neutral M5/M15/H1 OHLC analysis adapter; it parses completed candles only.
 - Free Dukascopy latest-candle adapter for XAUUSD BID prices using the documented `getRealTimeRates` API; the core independently rejects still-forming candles and malformed prices.
 
-### Safety boundaries
+### Liquidity & market-structure intelligence (research-only)\n\n`friday2_liquidity_intelligence.py` integrates confirmed swing liquidity, EQH/EQL clusters, prior-session extremes when present, level lifecycle (active / swept-reclaimed / accepted break), BOS/CHoCH hypotheses, supply/demand, order-block and FVG lifecycle, and wick-sweep trap hypotheses across supplied M5/M15/H1/H4 archives. It accepts only validated chronological timezone-aware closed candles and fails closed on malformed or insufficient inputs. Outputs are research-only and never authorize entries or execution. The OHLC-derived labels are technical hypotheses, not proof of institutional order flow. See [MARKET_RADAR_JARVIS_DESIGN.md](MARKET_RADAR_JARVIS_DESIGN.md) for the command-centre visual and UX specification.\n\n### Safety boundaries
 
 - This branch produces analysis candidates and alerts only. It does not place broker orders.
 - Partial-profit and reversal monitoring never executes trades or silently moves stops/targets.
