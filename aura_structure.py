@@ -3,7 +3,7 @@ OHLC patterns do not prove resting liquidity, stop orders, or institutional acti
 """
 from __future__ import annotations
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Mapping, Sequence
 
