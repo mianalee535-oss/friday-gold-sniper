@@ -6,6 +6,7 @@ No future bars, external feeds, order-flow claims, or trade signals are used.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Mapping, Sequence
 
@@ -60,9 +61,16 @@ def _valid_bars(bars: Sequence[Mapping]) -> bool:
         stamp = bar.get("close_time")
         if not isinstance(stamp, str) or not stamp:
             return False
-        if previous is not None and stamp <= previous:
+        try:
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                return False
+            parsed = parsed.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
             return False
-        previous = stamp
+        if previous is not None and parsed <= previous:
+            return False
+        previous = parsed
     return True
 
 
