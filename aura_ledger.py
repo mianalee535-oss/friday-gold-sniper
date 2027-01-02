@@ -13,6 +13,8 @@ from typing import Mapping, Sequence
 
 
 GENESIS_HASH = "0" * 64
+MAX_LEDGER_RECORDS = 100_000
+MAX_SNAPSHOT_BYTES = 256 * 1024
 ALLOWED_STATES = {"UNAVAILABLE", "NO_TRADE", "CONFLICT", "RESEARCH_CANDIDATE"}
 _ENTRY_FIELDS = {
     "sequence", "event_id", "occurred_at", "instrument", "state",
@@ -77,6 +79,9 @@ def build_ledger_entry(*, sequence: int, event_id: str, occurred_at: str,
                                               ensure_ascii=False, allow_nan=False))
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("snapshot must contain finite JSON-compatible values") from exc
+    snapshot_size = len(json.dumps(safe_snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8"))
+    if snapshot_size > MAX_SNAPSHOT_BYTES:
+        raise ValueError(f"snapshot exceeds the {MAX_SNAPSHOT_BYTES}-byte safety limit")
     entry = {
         "sequence": sequence, "event_id": event_id, "occurred_at": occurred_at,
         "instrument": instrument, "state": state, "snapshot": safe_snapshot,
@@ -90,6 +95,8 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
     """Verify schema, order, unique IDs, chain links and record digests."""
     if not isinstance(entries, (list, tuple)):
         return False, ("Ledger must be a list or tuple.",)
+    if len(entries) > MAX_LEDGER_RECORDS:
+        return False, (f"Ledger exceeds the {MAX_LEDGER_RECORDS}-record safety limit.",)
     issues = []
     previous_hash = GENESIS_HASH
     seen_ids = set()
