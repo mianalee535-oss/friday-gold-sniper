@@ -45,8 +45,10 @@ class AdaptiveEvidenceWeightingTests(unittest.TestCase):
                         end="2027-01-03T00:00:00Z") for i in range(40)]
         result = derive_adaptive_evidence_weights(
             history, audit(), "2027-01-02T00:00:00Z", "TRENDING_UP")
-        self.assertEqual(result["status"], "INSUFFICIENT_HISTORY")
-        self.assertEqual([x["frameworks"] for x in result["weights"]], [])
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(len(result["weights"]), 1)
+        self.assertEqual(result["weights"][0]["frameworks"], ["AUCTION", "STRUCTURE"])
+        self.assertEqual(result["sample_count"], 20)
 
     def test_insufficient_samples_fail_closed(self):
         history = [row("AUCTION", f"a{i}", "DIRECTION_MATCH") for i in range(19)]
