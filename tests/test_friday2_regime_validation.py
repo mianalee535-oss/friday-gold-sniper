@@ -86,6 +86,21 @@ class RegimeValidationTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertLess(result["sample_count"], 31)
 
+    def test_temporal_holdout_keeps_prior_warmup_but_scores_only_window(self):
+        rows = bars(110)
+        result = validate_market_regime(
+            rows, "M5", horizon=5, warmup=60,
+            start_after=rows[80].time, end_before=rows[90].time)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["sample_count"], 10)
+        self.assertGreaterEqual(result["samples"][0]["decision_time"], rows[80].time)
+        self.assertLess(result["samples"][-1]["decision_time"], rows[90].time)
+
+    def test_naive_holdout_bound_is_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_market_regime(
+                bars(), "M5", start_after="2027-01-01T00:00:00")
+
 
 if __name__ == "__main__":
     unittest.main()
