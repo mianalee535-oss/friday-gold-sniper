@@ -98,6 +98,18 @@ class AURAGateAdapterTests(unittest.TestCase):
             execution_state="verified")
         self.assertEqual(result["execution"], "UNAVAILABLE")
 
+    def test_report_property_exception_fails_closed(self):
+        class BrokenReport:
+            @property
+            def state(self):
+                raise RuntimeError("untrusted report property")
+
+        result = assemble_gate_statuses(
+            BrokenReport(),
+            SimpleNamespace(state="VERIFIED", is_open=True),
+            SimpleNamespace(state="VERIFIED", blocked=False))
+        self.assertEqual(result["market_data"], "UNAVAILABLE")
+
 
 if __name__ == "__main__":
     unittest.main()
