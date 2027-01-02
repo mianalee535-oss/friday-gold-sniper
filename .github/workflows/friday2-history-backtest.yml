@@ -7,6 +7,7 @@ on:
     branches: [friday-2.0-dev]
     paths:
       - ".github/workflows/friday2-history-backtest.yml"
+      - "market-radar-dashboard/app.js"
       - "friday2_core.py"
       - "friday2_regime.py"
       - "friday2_regime_validation.py"
