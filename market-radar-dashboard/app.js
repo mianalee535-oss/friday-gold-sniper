@@ -516,7 +516,8 @@ function validateFrameworkIntelligencePayload(payload) {
       || !Array.isArray(data.frameworks) || data.frameworks.length !== data.framework_count
       || data.frameworks.length > 5 || !Array.isArray(data.observations)
       || data.observations.length > 5000 || !Array.isArray(data.limitations)
-      || data.limitations.length < 1) return false;
+      || data.limitations.length < 1
+      || data.limitations.some(note => typeof note !== "string" || !note.length)) return false;
   const seenIds = new Set();
   const groups = new Map();
   for (const item of data.observations) {
@@ -570,7 +571,8 @@ function validateFrameworkIntelligencePayload(payload) {
         || item.state !== state || item.direction !== direction
         || JSON.stringify(item.directions) !== JSON.stringify(expectedDirections)
         || item.observation_ids.length !== records.length
-        || item.observation_ids.some(id => !records.some(record => record.observation_id === id))) return false;
+        || new Set(item.observation_ids).size !== records.length
+        || records.some(record => !item.observation_ids.includes(record.observation_id))) return false;
     if (state === "DIRECTIONAL") { directionalCount += 1; directions.add(direction); }
     if (state === "CONFLICTED") hasConflict = true;
     if (state === "NEUTRAL") hasNeutral = true;
