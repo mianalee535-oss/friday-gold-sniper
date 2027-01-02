@@ -275,9 +275,10 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
                             "A close beyond a level is not proof of sustained acceptance.",
                             "Research-only; no entry, probability, or execution authorization."]
         }
-    if not output or all(item.get("status") != "READY" for item in output.values()):
-        return {"status": "UNAVAILABLE", "research_only": True,
-                "timeframes": output, "reason": "No timeframe produced valid intelligence."}
+    if not output or any(item.get("status") != "READY" for item in output.values()):
+        return {"status": "UNAVAILABLE", "research_only": True, "actionable": False,
+                "timeframes": output,
+                "reason": "At least one supplied timeframe lacks sufficient valid ATR-ready history; partial alignment is not asserted."}
     return {"status": "READY", "research_only": True, "actionable": False,
             "timeframes": output,
             "multi_timeframe_alignment": _multi_timeframe_alignment(output),
