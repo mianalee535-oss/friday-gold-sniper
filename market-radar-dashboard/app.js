@@ -139,7 +139,17 @@ function validateLiquidityPayload(payload) {
       && typeof zone.kind === "string" && typeof zone.low === "number"
       && Number.isFinite(zone.low) && typeof zone.high === "number"
       && Number.isFinite(zone.high) && zone.low <= zone.high
-      && ["ACTIVE", "MITIGATED", "INVALIDATED"].includes(zone.state));
+      && ["ACTIVE", "MITIGATED", "INVALIDATED"].includes(zone.state)
+      && Number.isInteger(zone.touches) && zone.touches >= 0
+      && typeof zone.max_fill_ratio === "number" && Number.isFinite(zone.max_fill_ratio)
+      && zone.max_fill_ratio >= 0 && zone.max_fill_ratio <= 1
+      && (zone.first_mitigation === null || typeof zone.first_mitigation === "string")
+      && (zone.last_mitigation === null || typeof zone.last_mitigation === "string")
+      && (zone.invalidation_time === null || typeof zone.invalidation_time === "string")
+      && Array.isArray(zone.lifecycle)
+      && zone.lifecycle.every(event => isRecord(event)
+        && ["FIRST_TOUCH", "INVALIDATED"].includes(event.event)
+        && typeof event.time === "string"));
     const validStructure = item.structure.events.every(event => isRecord(event)
       && typeof event.kind === "string" && typeof event.time === "string"
       && typeof event.level === "number" && Number.isFinite(event.level));
@@ -197,6 +207,13 @@ function renderLiquidity(payload, root) {
       const row = element("div", "liquidity-row");
       row.append(element("strong", "", event.kind));
       row.append(element("span", "", event.level.toFixed(2) + " · " + event.time));
+      events.append(row);
+    });
+    item.zones.slice(-12).reverse().forEach(zone => {
+      const row = element("div", "liquidity-row");
+      row.append(element("strong", "", zone.kind + " · " + zone.state));
+      row.append(element("span", "", zone.low.toFixed(2) + "–" + zone.high.toFixed(2)
+        + " · " + (zone.max_fill_ratio * 100).toFixed(0) + "% fill · " + zone.touches + " touches"));
       events.append(row);
     });
     if (!events.childNodes.length) events.append(element("p", "empty-hint", "No additional confirmed events in this snapshot."));
