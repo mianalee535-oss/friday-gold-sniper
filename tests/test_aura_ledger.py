@@ -1,5 +1,6 @@
 """Tests for AURA's tamper-evident research ledger primitives."""
 import copy
+from collections.abc import Mapping
 import unittest
 from unittest import mock
 
@@ -124,6 +125,33 @@ class AURALedgerTests(unittest.TestCase):
         self.assertFalse(valid)
         self.assertIn("record safety limit", issues[0])
 
+    def test_unreadable_mapping_entry_fails_closed_without_raising(self):
+        class BrokenEntry(Mapping):
+            def __iter__(self):
+                raise RuntimeError("cannot enumerate")
+            def __len__(self):
+                return 1
+            def __getitem__(self, key):
+                raise RuntimeError("cannot read")
+        valid, issues = verify_ledger([BrokenEntry()])
+        self.assertFalse(valid)
+        self.assertIn("could not be inspected safely", issues[0])
+
+    def test_deeply_nested_snapshot_is_rejected(self):
+        snapshot = {}
+        cursor = snapshot
+        for _ in range(1100):
+            cursor["child"] = {}
+            cursor = cursor["child"]
+        with self.assertRaises(ValueError):
+            build_ledger_entry(sequence=1, event_id="deep",
+                occurred_at="2027-01-01T10:00:00Z", instrument="XAUUSD",
+                state="NO_TRADE", snapshot=snapshot)
+
+    def test_oversized_existing_snapshot_fails_verification(self):
+        entry = self.first()
+        entry["snapshot"] = {"payload": "x" * (256 * 1024)}
+        self.assertFalse(verify_ledger([entry])[0])
 
 if __name__ == "__main__":
     unittest.main()
