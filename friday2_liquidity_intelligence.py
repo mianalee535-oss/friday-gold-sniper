@@ -216,6 +216,47 @@ def _zone_relationships(zones: list[dict]) -> list[dict]:
     return relationships
 
 
+def _protected_swing_levels(highs: list[tuple[int, float]],
+                            lows: list[tuple[int, float]],
+                            candles: list[Candle],
+                            prior_direction: str) -> dict:
+    """Return causally confirmed protected pivots for an established trend.
+
+    In an uptrend, the protected low is the latest confirmed swing low formed
+    before the latest confirmed swing high. In a downtrend, the protected high
+    is the latest confirmed swing high formed before the latest swing low.
+    Neutral/ambiguous structure deliberately has no protected level.
+    """
+    if prior_direction not in ("BULLISH", "BEARISH") or not highs or not lows:
+        return {"direction": prior_direction, "protected_high": None,
+                "protected_low": None, "status": "UNAVAILABLE"}
+    latest_high_index = highs[-1][0]
+    latest_low_index = lows[-1][0]
+    if prior_direction == "BULLISH":
+        candidates = [(index, price) for index, price in lows if index < latest_high_index]
+        if not candidates:
+            return {"direction": prior_direction, "protected_high": None,
+                    "protected_low": None, "status": "UNAVAILABLE"}
+        index, price = candidates[-1]
+        confirmed_index = index + 2
+        return {"direction": prior_direction, "protected_high": None,
+                "protected_low": {"price": round(price, 2),
+                                  "formed_at": candles[index].time,
+                                  "confirmed_at": candles[confirmed_index].time},
+                "status": "READY"}
+    candidates = [(index, price) for index, price in highs if index < latest_low_index]
+    if not candidates:
+        return {"direction": prior_direction, "protected_high": None,
+                "protected_low": None, "status": "UNAVAILABLE"}
+    index, price = candidates[-1]
+    confirmed_index = index + 2
+    return {"direction": prior_direction,
+            "protected_high": {"price": round(price, 2),
+                               "formed_at": candles[index].time,
+                               "confirmed_at": candles[confirmed_index].time},
+            "protected_low": None, "status": "READY"}
+
+
 def _structure_break_kind(break_direction: str, prior_direction: str) -> str:
     if break_direction == "BULLISH":
         return ("BULLISH_BOS" if prior_direction == "BULLISH" else
@@ -323,15 +364,30 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
                                   and lows[-1][1] > lows[-2][1] else
                                   "BEARISH" if highs[-1][1] < highs[-2][1]
                                   and lows[-1][1] < lows[-2][1] else "NEUTRAL")
+        protected_swings = _protected_swing_levels(highs, lows, candles, previous_direction)
         structure_events = []
         if latest_high and last.close > latest_high[1]:
             structure_events.append({"kind": _structure_break_kind("BULLISH", previous_direction),
                                      "level": round(latest_high[1], 2),
-                                     "time": last.time, "close_confirmed": True})
+                                     "time": last.time, "close_confirmed": True,
+                                     "reference": "LATEST_CONFIRMED_SWING_HIGH"})
         if latest_low and last.close < latest_low[1]:
             structure_events.append({"kind": _structure_break_kind("BEARISH", previous_direction),
                                      "level": round(latest_low[1], 2),
-                                     "time": last.time, "close_confirmed": True})
+                                     "time": last.time, "close_confirmed": True,
+                                     "reference": "LATEST_CONFIRMED_SWING_LOW"})
+        protected_low = protected_swings.get("protected_low")
+        protected_high = protected_swings.get("protected_high")
+        if protected_low and last.close < protected_low["price"]:
+            structure_events.append({"kind": "BULLISH_PROTECTED_LOW_BREACHED",
+                                     "level": protected_low["price"], "time": last.time,
+                                     "close_confirmed": True,
+                                     "protected_level_confirmed_at": protected_low["confirmed_at"]})
+        if protected_high and last.close > protected_high["price"]:
+            structure_events.append({"kind": "BEARISH_PROTECTED_HIGH_BREACHED",
+                                     "level": protected_high["price"], "time": last.time,
+                                     "close_confirmed": True,
+                                     "protected_level_confirmed_at": protected_high["confirmed_at"]})
 
         zones = detect_supply_demand_zones(candles, timeframe, current_atr)
         zones += detect_order_blocks(candles, timeframe, current_atr)
@@ -356,6 +412,7 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
             "structure": {"prior_direction": previous_direction,
                           "latest_confirmed_swing_high": round(latest_high[1], 2) if latest_high else None,
                           "latest_confirmed_swing_low": round(latest_low[1], 2) if latest_low else None,
+                          "protected_swings": protected_swings,
                           "events": structure_events},
             "zones": zone_states, "zone_relationships": zone_relationships,
             "trap_hypotheses": traps,
