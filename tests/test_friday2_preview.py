@@ -25,6 +25,7 @@ def fresh_payload():
         latest = {"datetime": latest_stamp, "open": 2000, "high": 2002,
                   "low": 1999, "close": 2001}
         payload[timeframe] = [older, latest]
+    return payload
 
 
 class PreviewRunnerTests(unittest.TestCase):
