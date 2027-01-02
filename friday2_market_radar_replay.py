@@ -13,10 +13,12 @@ import math
 from friday2_market_radar import scan_market_events
 from friday2_transition_intelligence import analyze_transition_sequences
 from friday2_event_lifecycle import build_event_lifecycles
+from friday2_framework_intelligence import aggregate_framework_evidence
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
-                        max_gap_seconds=None, confirmation_closes=1):
+                        max_gap_seconds=None, confirmation_closes=1,
+                        framework_observations=None):
     """Replay every eligible candle prefix and label event excursions.
 
     levels must contain provenance and formed_at. Each event is generated
@@ -224,6 +226,9 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
     level_events = [event for event in records if all(
         key in event for key in ("level_price", "level_kind", "level_source", "level_provenance"))]
     event_lifecycle = build_event_lifecycles(level_events, as_of=candles[-1].time)
+    framework_intelligence = aggregate_framework_evidence(
+        [] if framework_observations is None else framework_observations,
+        as_of=candles[-1].time)
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
@@ -236,6 +241,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         "transition_sequences": transition_replay,
         "transition_summary": transition_summary,
         "event_lifecycle": event_lifecycle,
+        "framework_intelligence": framework_intelligence,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
@@ -254,6 +260,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
             "overlapping event horizons are retained and are not independent samples",
             "no fills, spread, slippage, commission, swap, or execution constraints",
             "OHLC-only data cannot establish order flow or hidden institutional activity",
+            "Framework agreement is unavailable until provenance-tagged framework observations are supplied",
         ],
         "research_only": True, "trade_metrics_available": False,
     }
