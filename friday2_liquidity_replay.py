@@ -8,9 +8,13 @@ from __future__ import annotations
 from friday2_liquidity_intelligence import _valid_timeframe_candles, analyze_liquidity_structure
 
 
-def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 30,
-                               step: int = 12, future_horizon: int = 12,
-                               max_snapshots: int = 2000) -> dict:
+MAX_REPLAY_CANDLES_PER_TIMEFRAME = 500
+MAX_REPLAY_SNAPSHOTS = 200
+
+
+def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 60,
+                               step: int = 24, future_horizon: int = 12,
+                               max_snapshots: int = MAX_REPLAY_SNAPSHOTS) -> dict:
     if not isinstance(candles_by_timeframe, dict) or not candles_by_timeframe:
         return {"status": "UNAVAILABLE", "research_only": True,
                 "reason": "No candle archive supplied.", "snapshots": []}
