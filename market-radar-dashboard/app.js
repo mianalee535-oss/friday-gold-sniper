@@ -185,6 +185,34 @@ function renderLiquidity(payload, root) {
   });
 }
 
+function isSafeLiquidityPreviewFilename(value) {
+  return typeof value === "string" && /^[a-z0-9-]{1,80}\\.json$/.test(value);
+}
+
+async function loadLiquidityPreview() {
+  const statusNode = document.getElementById("liquidity-status");
+  const resultNode = document.getElementById("liquidity-summary");
+  const filename = new URLSearchParams(window.location.search).get("liquiditySnapshot");
+  if (!filename) return;
+  if (!isSafeLiquidityPreviewFilename(filename)) {
+    statusNode.textContent = "Preview rejected: invalid snapshot filename.";
+    return;
+  }
+  try {
+    const response = await fetch("./" + filename, { cache: "no-store" });
+    if (!response.ok) throw new Error("Snapshot file is unavailable.");
+    const text = await response.text();
+    if (new Blob([text]).size > MAX_IMPORT_BYTES) throw new Error("Snapshot exceeds 10 MB.");
+    const payload = JSON.parse(text);
+    if (!validateLiquidityPayload(payload)) throw new Error("Snapshot does not match the research-only schema.");
+    renderLiquidity(payload, resultNode);
+    statusNode.textContent = "Loaded read-only historical preview: " + filename;
+  } catch (error) {
+    resultNode.replaceChildren();
+    statusNode.textContent = "Preview unavailable: " + (error instanceof Error ? error.message : "Invalid snapshot.");
+  }
+}
+
 if (typeof document !== "undefined") {
   const scanInput = document.getElementById("scan-file");
   const auditInput = document.getElementById("audit-file");
@@ -205,8 +233,11 @@ if (typeof document !== "undefined") {
       document.getElementById("liquidity-status"), validateLiquidityPayload,
       renderLiquidity, document.getElementById("liquidity-summary"), "liquidity"));
   }
+  if (window.location.search.includes("liquiditySnapshot=")) {
+    loadLiquidityPreview();
+  }
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, MAX_IMPORT_BYTES };
+  module.exports = { validateScanPayload, validateAuditPayload, validateLiquidityPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES };
 }
