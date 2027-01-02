@@ -93,6 +93,13 @@
           <p id="regime-framework-status" class="import-status" role="status" aria-live="polite">No regime-conditioned validation imported.</p>
           <div id="regime-framework-summary" class="import-results" aria-live="polite"><p class="empty-hint">Import a regime_conditioned_framework_validation replay to inspect results.</p></div>
         </article>
+        <article class="panel import-panel adaptive-evidence-import-panel">
+          <div class="panel-head"><div><p class="eyebrow">ADAPTIVE EVIDENCE WEIGHTING</p><h2>Inspect regime-specific source weights</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Weights come only from completed, timestamped outcomes and attested independent source groups. Insufficient history stays unavailable; weights are not probabilities.</p>
+          <label class="file-label" for="adaptive-evidence-file">Choose adaptive evidence JSON</label><input id="adaptive-evidence-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="adaptive-evidence-status" class="import-status" role="status" aria-live="polite">No adaptive evidence report imported.</p>
+          <div id="adaptive-evidence-summary" class="import-results" aria-live="polite"><p class="empty-hint">Import a replay containing adaptive_evidence_weights to inspect evidence weights.</p></div>
+        </article>
         <article class="panel import-panel source-audit-import-panel">
           <div class="panel-head"><div><p class="eyebrow">SOURCE INDEPENDENCE AUDIT</p><h2>Inspect shared evidence inputs</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
           <p class="import-copy">Audit caller-attested source registry links. Shared input IDs are grouped as dependent; missing registry evidence remains UNKNOWN and is never assumed independent.</p>
