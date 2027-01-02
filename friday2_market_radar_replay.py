@@ -228,7 +228,9 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
 
     return {
         "status": "REPLAYED", "decision_count": len(candles) - horizon - 4,
-        "event_count": len(records), "events": records, "summary": summary,\n        "transition_sequences": transition_replay,\n        "transition_summary": transition_summary,
+        "event_count": len(records), "events": records, "summary": summary,
+        "transition_sequences": transition_replay,
+        "transition_summary": transition_summary,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
