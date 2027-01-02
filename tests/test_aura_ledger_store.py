@@ -139,6 +139,43 @@ class AURALedgerStoreTests(unittest.TestCase):
     def test_non_list_batch_fails_closed(self):
         self.assertEqual(append_ledger_batch(self.path, None).state, "UNAVAILABLE")
 
+    def test_replace_failure_preserves_previous_ledger_and_cleans_temp_file(self):
+        first = self.append("event-1")
+        original = self.path.read_bytes()
+        with patch("aura_ledger_store.os.replace",
+                   side_effect=OSError("simulated atomic replace failure")):
+            failed = append_ledger_file(
+                self.path, event_id="event-2", occurred_at="2027-01-01T10:15:00Z",
+                instrument="XAUUSD", state="NO_TRADE", snapshot={"source": "retry"})
+        self.assertEqual(failed.state, "UNAVAILABLE")
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(load_ledger_file(self.path).entries, first.entries)
+        self.assertEqual(list(self.path.parent.glob(".aura-ledger.jsonl.*.tmp")), [])
+
+    def test_retry_after_replace_failure_commits_once(self):
+        self.append("event-1")
+        with patch("aura_ledger_store.os.replace",
+                   side_effect=OSError("simulated replace failure")):
+            failed = append_ledger_file(
+                self.path, event_id="event-2", occurred_at="2027-01-01T10:15:00Z",
+                instrument="XAUUSD", state="NO_TRADE", snapshot={})
+        self.assertEqual(failed.state, "UNAVAILABLE")
+        retried = append_ledger_file(
+            self.path, event_id="event-2", occurred_at="2027-01-01T10:15:00Z",
+            instrument="XAUUSD", state="NO_TRADE", snapshot={})
+        self.assertEqual(retried.state, "VERIFIED")
+        self.assertEqual([x["event_id"] for x in retried.entries],
+                         ["event-1", "event-2"])
+
+    def test_orphaned_temp_file_does_not_block_verified_recovery(self):
+        self.path.parent.mkdir(parents=True)
+        orphan = self.path.parent / ".aura-ledger.jsonl.abandoned.tmp"
+        orphan.write_text('{"incomplete": true}', encoding="utf-8")
+        result = self.append("event-after-restart")
+        self.assertEqual(result.state, "VERIFIED")
+        self.assertEqual(len(load_ledger_file(self.path).entries), 1)
+        self.assertTrue(orphan.exists())
+
     def test_failed_append_does_not_change_existing_valid_file(self):
         first = self.append()
         result = self.append("event-2", state="ACTIONABLE")
