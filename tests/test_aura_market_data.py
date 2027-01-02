@@ -141,6 +141,27 @@ class AURAMarketDataTests(unittest.TestCase):
         self.assertEqual(result.state, "UNAVAILABLE")
         self.assertTrue(any("max_candles" in issue for issue in result.issues))
 
+    def test_mapping_field_read_error_fails_closed_without_crashing(self):
+        from collections.abc import Mapping
+
+        class BrokenCandle(Mapping):
+            def __iter__(self):
+                return iter(("open_time", "close_time", "open", "high", "low", "close"))
+
+            def __len__(self):
+                return 6
+
+            def __getitem__(self, key):
+                raise RuntimeError("untrusted mapping failure")
+
+            def get(self, key, default=None):
+                raise RuntimeError("untrusted mapping failure")
+
+        result = validate([BrokenCandle()])
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertTrue(any("fields are not readable" in issue
+                            for issue in result.issues))
+
 
 if __name__ == "__main__":
     unittest.main()
