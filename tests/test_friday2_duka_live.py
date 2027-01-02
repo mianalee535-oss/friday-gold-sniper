@@ -124,11 +124,13 @@ class DukascopyLiveTests(unittest.TestCase):
         self.assertNotIn("last: spec.", source)
         self.assertIn("dates: { from, to }", source)
 
-    def test_node_adapter_retries_empty_provider_windows(self):
+    def test_node_adapter_allows_empty_holiday_buckets_but_retries_failures(self):
         script = Path(__file__).resolve().parents[1] / "friday2_duka_live.mjs"
         source = script.read_text(encoding="utf-8")
         self.assertIn("retryCount: 3", source)
-        self.assertIn("retryOnEmpty: true", source)
+        self.assertIn("retryOnEmpty: false", source)
+        self.assertIn("retryCount: 3", source)
+        self.assertIn("Empty daily buckets are normal", source)
         self.assertIn("failAfterRetryCount: true", source)
 
 
