@@ -148,3 +148,11 @@ A free USD high-impact economic-news adapter is now connected through `friday2_n
 ### Integrated historical replay foundations (development)
 
 The first reusable replay increment is in `friday2_replay.py`: it admits only fully closed candles at a timezone-aware decision time and reports observed timeframe gaps without assuming that a gap is a market closure or data fault. Boundary, future-data isolation, chronology and gap-reporting tests are in `tests/test_friday2_replay.py`. This is not yet the integrated Plan A/B/C replay. See [FRIDAY2_INTEGRATED_REPLAY.md](FRIDAY2_INTEGRATED_REPLAY.md) for the full design, historical-input blockers and acceptance tests. Historical news/session evidence remains unavailable, so replay eligibility must remain fail-closed.
+
+
+### Market regime validation lab (research-only)
+
+`friday2_regime_validation.py` performs a causal walk-forward audit of the deterministic regime heuristic. At each decision candle it calls the classifier with only the closed-candle prefix available at that timestamp; the following `horizon` candles are isolated for outcome labels. The report includes regime agreement counts, directional accuracy and coverage, volatility agreement, transition precision/recall, compression persistence precision/recall, and a confusion-count matrix. Overlapping forward windows are explicitly dependent and must not be treated as independent samples.
+
+The forward labels are transparent heuristic outcome definitions based on displacement/path efficiency and realized range relative to prior ATR. They are not objective ground truth, calibrated probabilities, or trade outcomes. This tool does not simulate entries, fills, spread, slippage, stops, targets, or PnL. Run it locally from a Python caller by importing `validate_market_regime` from `friday2_regime_validation`; provide a validated chronological `list[Candle]`, a timeframe label, and optionally a maximum inter-candle gap. Invalid archives fail closed. Results remain `research_only`.
+
