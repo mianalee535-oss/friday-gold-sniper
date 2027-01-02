@@ -34,7 +34,7 @@ def _parse_time(value):
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         return None
