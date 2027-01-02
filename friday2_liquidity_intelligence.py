@@ -181,6 +181,41 @@ def _zone_lifecycle(candles: list[Candle], zone: Zone) -> dict:
     }
 
 
+
+def _zone_relationships(zones: list[dict]) -> list[dict]:
+    """Describe overlapping live zones without inventing a probability score."""
+    bullish_kinds = {"DEMAND", "BULL_OB", "BULL_FVG"}
+    bearish_kinds = {"SUPPLY", "BEAR_OB", "BEAR_FVG"}
+    relationships = []
+    eligible = [(index, zone) for index, zone in enumerate(zones)
+                if zone.get("state") != "INVALIDATED"]
+    for offset, (left_index, left) in enumerate(eligible):
+        for right_index, right in eligible[offset + 1:]:
+            overlap_low = max(left["low"], right["low"])
+            overlap_high = min(left["high"], right["high"])
+            overlap = overlap_high - overlap_low
+            if overlap <= 0:
+                continue
+            left_kind, right_kind = left["kind"], right["kind"]
+            if left_kind in bullish_kinds and right_kind in bullish_kinds:
+                relationship = "BULLISH_CONFLUENCE"
+            elif left_kind in bearish_kinds and right_kind in bearish_kinds:
+                relationship = "BEARISH_CONFLUENCE"
+            else:
+                relationship = "DIRECTIONAL_CONFLICT"
+            narrower = min(left["high"] - left["low"], right["high"] - right["low"])
+            overlap_ratio = overlap / narrower if narrower > 0 else 0.0
+            relationships.append({
+                "left_zone_index": left_index,
+                "right_zone_index": right_index,
+                "relationship": relationship,
+                "overlap_low": round(overlap_low, 2),
+                "overlap_high": round(overlap_high, 2),
+                "overlap_ratio": round(min(1.0, overlap_ratio), 4),
+            })
+    return relationships
+
+
 def _structure_break_kind(break_direction: str, prior_direction: str) -> str:
     if break_direction == "BULLISH":
         return ("BULLISH_BOS" if prior_direction == "BULLISH" else
@@ -302,6 +337,7 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
         zones += detect_order_blocks(candles, timeframe, current_atr)
         zones += detect_fvg(candles, timeframe)
         zone_states = [_zone_lifecycle(candles, zone) for zone in zones[-60:]]
+        zone_relationships = _zone_relationships(zone_states)
         traps = []
         for event in sweeps:
             side = "BEARISH_TRAP" if event["kind"] == "BUY_SIDE" else "BULLISH_TRAP"
@@ -321,7 +357,8 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
                           "latest_confirmed_swing_high": round(latest_high[1], 2) if latest_high else None,
                           "latest_confirmed_swing_low": round(latest_low[1], 2) if latest_low else None,
                           "events": structure_events},
-            "zones": zone_states, "trap_hypotheses": traps,
+            "zones": zone_states, "zone_relationships": zone_relationships,
+            "trap_hypotheses": traps,
             "limitations": ["OHLC-derived hypotheses only; no order-book or broker positioning data.",
                             "Swing levels become known only after the right-side confirmation bars close.",
                             "A close beyond a level is not proof of sustained acceptance.",
