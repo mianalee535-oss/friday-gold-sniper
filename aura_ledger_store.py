@@ -141,11 +141,50 @@ def _append_ledger_batch(path: str | os.PathLike,
         if not records:
             return current
         if len(current.entries) + len(records) > MAX_LEDGER_RECORDS:
-            return LedgerStoreReport("UNAVAILABLE", current.entries, (f"Append would exceed the {MAX_LEDGER_RECORDS}-record safety limit.",))
+            return LedgerStoreReport("UNAVAILABLE", current.entries,
+                                     (f"Append would exceed the {MAX_LEDGER_RECORDS}-record safety limit.",))
         combined = list(current.entries)
         previous_hash = (combined[-1]["record_hash"] if combined else "0" * 64)
+        try:
+            encoded_size = sum(
+                len(json.dumps(entry, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf-8")) + 1
+                for entry in combined)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return LedgerStoreReport("UNAVAILABLE", current.entries,
+                                     ("Existing ledger size cannot be measured safely.",))
+        if encoded_size > MAX_LEDGER_BYTES:
+            return LedgerStoreReport("UNAVAILABLE", current.entries,
+                                     (f"Existing ledger exceeds the {MAX_LEDGER_BYTES}-byte safety limit.",))
+        for offset, record in enumerate(records, start=1):
+            if not isinstance(record, Mapping) or set(record) != _RECORD_FIELDS:
+                return LedgerStoreReport("UNAVAILABLE", current.entries,
+                                         (f"Batch record {offset} has malformed schema.",))
+            try:
+                entry = build_ledger_entry(
+                    sequence=len(combined) + 1, event_id=record["event_id"],
+                    occurred_at=record["occurred_at"], instrument=record["instrument"],
+                    state=record["state"], snapshot=record["snapshot"],
+                    previous_hash=previous_hash)
+            except Exception as exc:
+                return LedgerStoreReport("UNAVAILABLE", current.entries,
+                                         (f"Batch record {offset} rejected: {exc}",))
+            try:
+                entry_size = len(json.dumps(
+                    entry, sort_keys=True, ensure_ascii=False,
+                    allow_nan=False).encode("utf-8")) + 1
+            except (TypeError, ValueError, OverflowError, RecursionError):
+                return LedgerStoreReport("UNAVAILABLE", current.entries,
+                                         ("New ledger record size cannot be measured safely.",))
+            encoded_size += entry_size
+            if encoded_size > MAX_LEDGER_BYTES:
+                return LedgerStoreReport("UNAVAILABLE", current.entries,
+                                         (f"Append would exceed the {MAX_LEDGER_BYTES}-byte safety limit.",))
+            combined.append(entry)
+            previous_hash = entry["record_hash"]
+        valid, issues = verify_ledger(combined)
+        if not valid:
+            return LedgerStoreReport("UNAVAILABLE", current.entries, issues)
         return _atomic_commit(target, combined, current.entries)
-
 
 def append_ledger_batch(path: str | os.PathLike,
                         records: list[Mapping] | tuple[Mapping, ...]) -> LedgerStoreReport:
