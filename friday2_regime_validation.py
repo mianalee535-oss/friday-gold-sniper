@@ -15,7 +15,16 @@ from friday2_regime import classify_market_regime
 
 
 def _stamp(candle):
+    if not isinstance(candle.time, str):
+        raise ValueError("Candle time must be a string.")
     return datetime.fromisoformat(candle.time.replace("Z", "+00:00"))
+
+
+def _finite(value):
+    try:
+        return math.isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 def _valid_archive(candles, max_gap_seconds=None):
@@ -31,7 +40,7 @@ def _valid_archive(candles, max_gap_seconds=None):
                 return False, "Naive candle timestamp."
             values = (candle.open, candle.high, candle.low, candle.close)
             if any(isinstance(v, bool) or not isinstance(v, (int, float))
-                   or not math.isfinite(v) or v <= 0 for v in values):
+                   or not _finite(v) or v <= 0 for v in values):
                 return False, "Invalid OHLC numeric value."
             if candle.low > min(candle.open, candle.close) or candle.high < max(candle.open, candle.close) or candle.low > candle.high:
                 return False, "Inconsistent OHLC candle."
@@ -119,7 +128,7 @@ def validate_market_regime(candles, timeframe, horizon=12, warmup=60,
     if max_gap_seconds is not None:
         if (isinstance(max_gap_seconds, bool)
                 or not isinstance(max_gap_seconds, (int, float))
-                or not math.isfinite(max_gap_seconds) or max_gap_seconds <= 0):
+                or not _finite(max_gap_seconds) or max_gap_seconds <= 0):
             raise ValueError("max_gap_seconds must be finite and positive")
     valid, reason = _valid_archive(candles, max_gap_seconds)
     if not valid:
