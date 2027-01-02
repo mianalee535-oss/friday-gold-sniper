@@ -141,6 +141,30 @@ def _zone_lifecycle(candles: list[Candle], zone: Zone) -> dict:
             "touches": touches, "state": state, "first_mitigation": mitigation}
 
 
+def _multi_timeframe_alignment(timeframes: dict) -> dict:
+    directions = {
+        timeframe: item.get("structure", {}).get("prior_direction", "NEUTRAL")
+        for timeframe, item in sorted(timeframes.items())
+        if item.get("status") == "READY"
+    }
+    values = list(directions.values())
+    if len(values) < 2 or any(value == "NEUTRAL" for value in values):
+        status, bias = "INSUFFICIENT", "UNAVAILABLE"
+    elif all(value == "BULLISH" for value in values):
+        status, bias = "ALIGNED", "BULLISH"
+    elif all(value == "BEARISH" for value in values):
+        status, bias = "ALIGNED", "BEARISH"
+    else:
+        status, bias = "DISAGREEMENT", "MIXED"
+    return {
+        "status": status,
+        "bias": bias,
+        "timeframe_directions": directions,
+        "timeframes_observed": len(directions),
+        "rule": "Requires at least two non-neutral supplied timeframes; no missing timeframe is inferred.",
+    }
+
+
 def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
     """Build multi-timeframe liquidity, structure, zone lifecycle and trap context."""
     if not isinstance(candles_by_timeframe, dict) or not candles_by_timeframe:
@@ -256,4 +280,5 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
                 "timeframes": output, "reason": "No timeframe produced valid intelligence."}
     return {"status": "READY", "research_only": True, "actionable": False,
             "timeframes": output,
+            "multi_timeframe_alignment": _multi_timeframe_alignment(output),
             "summary": "Liquidity and structure hypotheses generated from validated closed candles only."}
