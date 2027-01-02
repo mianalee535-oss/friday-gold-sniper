@@ -127,7 +127,11 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
             return {**unavailable, "reason": str(exc)}
         if stamp not in index_for_time or stamp in seen:
             return {**unavailable, "reason": "Snapshots must map uniquely to exact candle closes."}
-        rebuilt = aggregate_framework_evidence(raw["observations"], raw["as_of"])
+        thresholds = {item.get("stale_after_seconds") for item in raw["observations"] if isinstance(item, dict)}
+        if len(thresholds) > 1:
+            return {**unavailable, "reason": "Snapshot contains inconsistent staleness thresholds."}
+        stale_after = next(iter(thresholds), 1800)
+        rebuilt = aggregate_framework_evidence(raw["observations"], raw["as_of"], stale_after_seconds=stale_after)
         if (rebuilt["status"] != "READY"
                 or raw.get("alignment") != rebuilt["alignment"]
                 or raw.get("direction") != rebuilt["direction"]
@@ -159,8 +163,11 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
         baseline = _baseline_atr(candles[:index + 1])
         if baseline is None:
             continue
-        label, displacement, efficiency = _forward_label(
+        forward = _forward_label(
             candles[index], future, baseline, label_atr_threshold, min_efficiency)
+        if forward is None:
+            continue
+        label, displacement, efficiency = forward
         if predicted == "UNRESOLVED":
             outcome = "MISSED_DIRECTIONAL_MOVE" if label in ("BULLISH", "BEARISH") else "NO_DIRECTIONAL_PREDICTION"
             mfe = mae = None
@@ -176,6 +183,8 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
             outcome = "DIRECTION_MISMATCH"
             mfe = max(0.0, max(c.high for c in future) - candles[index].close) if predicted == "BULLISH" else max(0.0, candles[index].close - min(c.low for c in future))
             mae = max(0.0, candles[index].close - min(c.low for c in future)) if predicted == "BULLISH" else max(0.0, max(c.high for c in future) - candles[index].close)
+        if mfe is not None and (not _finite(mfe) or not _finite(mae)):
+            continue
         samples.append({
             "decision_time": candles[index].time,
             "label_start_time": future[0].time, "label_end_time": future[-1].time,
@@ -192,8 +201,9 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
         return {**unavailable, "status": "INSUFFICIENT_HISTORY",
                 "reason": "No complete or incomplete snapshots fall inside the validation window."}
 
-    aligned = [item for item in samples if item["predicted_direction"] in ("BULLISH", "BEARISH")
-               and item["outcome"] != "INCOMPLETE"]
+    complete_samples = [item for item in samples if item["outcome"] != "INCOMPLETE"]
+    aligned = [item for item in complete_samples
+               if item["predicted_direction"] in ("BULLISH", "BEARISH")]
     matches = sum(item["outcome"] == "DIRECTION_MATCH" for item in aligned)
     mismatches = sum(item["outcome"] == "DIRECTION_MISMATCH" for item in aligned)
     no_follow = sum(item["outcome"] == "NO_DIRECTIONAL_FOLLOW_THROUGH" for item in aligned)
@@ -220,6 +230,7 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
         "status": "READY", "sample_count": len(samples), "horizon_bars": horizon,
         "label_atr_threshold": label_atr_threshold, "min_efficiency": min_efficiency,
         "summary": {
+            "completed_sample_count": len(complete_samples),
             "aligned_prediction_count": len(aligned),
             "direction_match_count": matches,
             "direction_mismatch_count": mismatches,
@@ -228,8 +239,10 @@ def validate_framework_alignment(candles, snapshots, horizon=12,
             "false_directional_rate": no_follow / len(aligned) if aligned else None,
             "missed_directional_moves": misses,
             "directional_label_count": directional_labels,
-            "alignment_coverage": len(aligned) / len(samples),
-            "framework_disagreement_count": outcome_counts.get("MISSED_DIRECTIONAL_MOVE", 0),
+            "alignment_coverage": len(aligned) / len(complete_samples) if complete_samples else None,
+            "framework_disagreement_count": sum(item["alignment"] in
+                ("FRAMEWORK_CONFLICT", "CROSS_FRAMEWORK_DISAGREEMENT") for item in samples),
+            "missed_directional_move_count": misses,
             "single_framework_count": sum(item["alignment"] == "SINGLE_FRAMEWORK" for item in samples),
             "conflicted_count": sum(item["alignment"] in
                                     ("FRAMEWORK_CONFLICT", "CROSS_FRAMEWORK_DISAGREEMENT")
