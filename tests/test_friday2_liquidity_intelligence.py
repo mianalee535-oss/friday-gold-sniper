@@ -133,6 +133,31 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(analyze_liquidity_structure({"M5": rows})["status"],
                          "UNAVAILABLE")
 
+    def test_prior_day_high_and_low_are_mapped_only_when_prior_day_exists(self):
+        from datetime import datetime, timedelta, timezone
+        start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        rows = []
+        for i in range(40):
+            stamp = start + timedelta(minutes=5 * i + (24 * 60 if i >= 20 else 0))
+            center = 2000 + (i % 6 - 3) * 1.2
+            rows.append(Candle(stamp.isoformat(), center - 0.2,
+                               center + 1.0, center - 1.0, center + 0.1))
+        result = analyze_liquidity_structure({"M5": rows})
+        sources = {level["source"] for level in result["timeframes"]["M5"]["liquidity"]["levels"]}
+        self.assertIn("PDH", sources)
+        self.assertIn("PDL", sources)
+
+    def test_all_supported_timeframes_are_kept_separate(self):
+        result = analyze_liquidity_structure({
+            "M5": sample_candles(48),
+            "M15": sample_candles(48, ),
+            "H1": sample_candles(48),
+            "H4": sample_candles(48),
+        })
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(set(result["timeframes"]), {"M5", "M15", "H1", "H4"})
+        self.assertTrue(all(x["status"] == "READY" for x in result["timeframes"].values()))
+
 
 if __name__ == "__main__":
     unittest.main()
