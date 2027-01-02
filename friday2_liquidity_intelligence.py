@@ -117,7 +117,11 @@ def _level_lifecycle(candles: list[Candle], level: dict, tolerance: float) -> di
 
 def _zone_lifecycle(candles: list[Candle], zone: Zone) -> dict:
     known = zone.confirmed_at or zone.formed_at
-    state = "INVALIDATED" if zone.invalidated else "ACTIVE"
+    # A zone already invalidated by the upstream detector is terminal. Do not
+    # let a later overlap resurrect it as MITIGATED.
+    if zone.invalidated:
+        return {**asdict(zone), "state": "INVALIDATED", "first_mitigation": None}
+    state = "ACTIVE"
     mitigation = None
     for candle in candles:
         if _time(candle.time) <= _time(known):
