@@ -6,7 +6,7 @@ distribution, composite-operator activity, hidden liquidity, or future direction
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Mapping, Sequence
 
@@ -34,14 +34,26 @@ class WyckoffReport:
     )
 
 
-def _valid_time(value: object) -> bool:
+def _finite_number(value: object) -> bool:
+    try:
+        return isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _valid_time(value: object) -> datetime | None:
     if not isinstance(value, str) or not value:
         return False
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return parsed.tzinfo is not None and parsed.utcoffset() is not None
+    except (ValueError, OverflowError):
+        return None
+    try:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def detect_wyckoff_events(
@@ -64,8 +76,8 @@ def detect_wyckoff_events(
         values = tuple(bar.get(key) for key in ("open", "high", "low", "close"))
         stamp = bar.get("close_time")
         if (any(isinstance(v, bool) or not isinstance(v, (int, float))
-                or not isfinite(v) for v in values)
-                or not _valid_time(stamp)
+                or not _finite_number(v) for v in values)
+                or (stamp := _valid_time(stamp)) is None
                 or (previous_time is not None and stamp <= previous_time)):
             return WyckoffReport("UNAVAILABLE", (), len(clean), lookback)
         opened, high, low, closed = values
