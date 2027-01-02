@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
+const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
 
 test("accepts a valid research-only Radar scan", () => {
   assert.equal(validateScanPayload({
@@ -218,4 +218,60 @@ test("validates zone relationship references and overlap evidence", () => {
   const badOverlap = structuredClone(base);
   badOverlap.timeframes.M5.zone_relationships[0].overlap_low = 13;
   assert.equal(validateLiquidityPayload(badOverlap), false);
+});
+
+
+function transitionFixture() {
+  return {
+    status: "REPLAYED", research_only: true, trade_metrics_available: false,
+    transition_sequences: {
+      status: "READY", research_only: true, actionable: false,
+      sequences: [{
+        level_index: 0, level_price: 2000, direction: "BEARISH",
+        status: "RETEST_REJECTION_CONFIRMED", sweep_at: "2027-01-01T00:00:00Z",
+        structure_reference: { price: 1995, pivot_time: "2026-12-31T23:40:00Z",
+          confirmed_at: "2026-12-31T23:50:00Z" },
+        displacement_at: "2027-01-01T00:05:00Z",
+        structure_shift: { kind: "BEARISH_STRUCTURE_SHIFT", level: 1995,
+          time: "2027-01-01T00:10:00Z", close_confirmed: true },
+        retest_at: "2027-01-01T00:15:00Z",
+        rejection_at: "2027-01-01T00:20:00Z"
+      }]
+    },
+    transition_summary: { RETEST_REJECTION_CONFIRMED: 1 }
+  };
+}
+
+test("accepts a causal research-only transition replay", () => {
+  assert.equal(validateTransitionReplayPayload(transitionFixture()), true);
+});
+
+test("rejects actionable, malformed or summary-mismatched transition replay", () => {
+  const base = transitionFixture();
+  assert.equal(validateTransitionReplayPayload({ ...base, trade_metrics_available: true }), false);
+  const actionable = structuredClone(base);
+  actionable.transition_sequences.actionable = true;
+  assert.equal(validateTransitionReplayPayload(actionable), false);
+  const wrongCount = structuredClone(base);
+  wrongCount.transition_summary.RETEST_REJECTION_CONFIRMED = 2;
+  assert.equal(validateTransitionReplayPayload(wrongCount), false);
+  const invalidStage = structuredClone(base);
+  invalidStage.transition_sequences.sequences[0].status = "TRADE_WIN";
+  assert.equal(validateTransitionReplayPayload(invalidStage), false);
+  const invalidShift = structuredClone(base);
+  invalidShift.transition_sequences.sequences[0].structure_shift.close_confirmed = false;
+  assert.equal(validateTransitionReplayPayload(invalidShift), false);
+});
+
+test("rejects transition records with invalid direction, index or timestamps", () => {
+  for (const mutate of [
+    x => { x.transition_sequences.sequences[0].direction = "SIDEWAYS"; },
+    x => { x.transition_sequences.sequences[0].level_index = -1; },
+    x => { x.transition_sequences.sequences[0].sweep_at = ""; },
+    x => { x.transition_sequences.sequences[0].structure_reference.price = NaN; }
+  ]) {
+    const value = structuredClone(transitionFixture());
+    mutate(value);
+    assert.equal(validateTransitionReplayPayload(value), false);
+  }
 });
