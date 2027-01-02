@@ -129,6 +129,12 @@ def detect_momentum_expansion(
     move_atr = abs(net_move) / atr if atr > 0 else 0.0
     expansion = latest_tr / baseline if baseline > 0 else 0.0
 
+    # Finite OHLC inputs may overflow during range, sum or ratio calculations.
+    if not all(_finite_number(value) for value in
+               (baseline, latest_tr, atr, net_move, body_fraction, move_atr, expansion)):
+        return MomentumReport("UNAVAILABLE", None, len(clean), lookback, baseline_period,
+                              ("Derived momentum metrics are non-finite.",))
+
     if (direction == "NEUTRAL" or move_atr < min_move_atr
             or expansion < expansion_multiple or body_fraction < min_body_fraction):
         return MomentumReport("VERIFIED", None, len(clean), lookback, baseline_period,
