@@ -15,12 +15,14 @@ from friday2_transition_intelligence import analyze_transition_sequences
 from friday2_event_lifecycle import build_event_lifecycles
 from friday2_framework_intelligence import aggregate_framework_evidence
 from friday2_framework_adapters import adapt_framework_reports
+from friday2_source_independence import audit_framework_source_independence
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
                         max_gap_seconds=None, confirmation_closes=1,
                         framework_observations=None, framework_reports=None,
-                        framework_metadata=None, framework_bars=None):
+                        framework_metadata=None, framework_bars=None,
+                        framework_source_registry=None):
     """Replay every eligible candle prefix and label event excursions.
 
     levels must contain provenance and formed_at. Each event is generated
@@ -256,6 +258,10 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         framework_intelligence = aggregate_framework_evidence(
             [] if framework_observations is None else framework_observations,
             as_of=candles[-1].time)
+    framework_source_audit = None
+    if framework_source_registry is not None:
+        framework_source_audit = audit_framework_source_independence(
+            framework_intelligence.get("observations", []), framework_source_registry)
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
@@ -270,6 +276,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         "event_lifecycle": event_lifecycle,
         "framework_intelligence": framework_intelligence,
         "framework_adapter": framework_adapter,
+        "framework_source_audit": framework_source_audit,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
