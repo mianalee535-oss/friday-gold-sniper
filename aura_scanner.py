@@ -140,7 +140,11 @@ def scan_research_batch(cycles: Iterable[Mapping], *, ledger_path=None,
             instrument, occurred_at, report.verdict.state, report))
         processed += 1
 
-    if rejected:
+    ledger_write_failed = (
+        ledger_path is not None
+        and any(report.ledger_state != "VERIFIED" for report in ledger_reports)
+    )
+    if rejected or ledger_write_failed:
         state = "PARTIAL" if processed else "UNAVAILABLE"
     else:
         state = "VERIFIED"
