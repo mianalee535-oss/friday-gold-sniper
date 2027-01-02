@@ -24,6 +24,11 @@ class AURAScenarioTests(unittest.TestCase):
         result=build_scenarios(self.context())
         self.assertEqual(result.bullish.reference_target_zone,(107.0,108.0))
         self.assertEqual(result.bearish.reference_target_zone,(92.0,93.0))
+    def test_extremely_large_integer_context_fails_closed(self):
+        context = SimpleNamespace(close=100, atr=10 ** 1000, range_high=105,
+                                  range_low=95, bars_used=40)
+        self.assertEqual(build_scenarios(context).state, "UNAVAILABLE")
+
     def test_invalid_context_fails_closed(self):
         result=build_scenarios(SimpleNamespace(close=100,atr=0,range_high=105,
                                                range_low=95,bars_used=40))
