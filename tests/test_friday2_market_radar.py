@@ -82,11 +82,12 @@ class MarketRadarTests(unittest.TestCase):
         self.assertTrue(out["research_only"])
         self.assertFalse(out["actionable"])
 
-    def test_integrated_scan_maps_levels_and_scans_same_snapshot(self):
+    def test_integrated_scan_uses_confirmed_level_only_on_later_candle(self):
         rows = [(100,101,99,100), (100,102,99,101), (101,105,100,104),
-                (102,103,100,101), (101,102,99,100)]
+                (102,103,100,101), (101,102,99,100), (100,101,99,100)]
         out = scan_market_events_with_mapped_levels(candles(rows))
         self.assertEqual(out["level_mapping"]["status"], "MAPPED")
+        self.assertEqual(out["level_mapping"]["level_count"], 1)
         self.assertEqual(out["valid_level_count"], 1)
         self.assertEqual(out["as_of"], candles(rows)[-1].time)
         self.assertTrue(out["research_only"])
@@ -222,6 +223,13 @@ class MarketRadarTests(unittest.TestCase):
         rows = [(101,102,100,101)]*4 + [(101,101.2,99,100.8)]
         out = scan_market_events(candles(rows), [level(100, "SELL_SIDE")])
         self.assertIn("SELL_SIDE_SWEEP_REJECTION", [e["event_type"] for e in out["events"]])
+
+    def test_level_formed_at_current_close_is_not_used_on_same_candle(self):
+        data = candles([(100,101,99,100)] * 5)
+        current_close_level = level(100.5, formed_at=data[-1].time)
+        out = scan_market_events(data, [current_close_level])
+        self.assertEqual(out["valid_level_count"], 0)
+        self.assertEqual(out["events"], [])
 
     def test_future_formed_level_is_rejected(self):
         future = "2027-01-01T00:25:00+00:00"
