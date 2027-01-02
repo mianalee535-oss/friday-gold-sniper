@@ -30,6 +30,9 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertIn("liquidity", item)
         self.assertIn("structure", item)
         self.assertIn("zones", item)
+        self.assertIn("zone_relationships", item)
+        self.assertTrue(all("fill_status" in zone and "max_fill_ratio" in zone
+                            for zone in item["zones"]))
         self.assertIn("trap_hypotheses", item)
 
     def test_missing_or_empty_archive_fails_closed(self):
