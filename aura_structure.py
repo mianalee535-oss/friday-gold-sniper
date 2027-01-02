@@ -8,6 +8,13 @@ from math import isfinite
 from typing import Mapping, Sequence
 
 
+def _finite_number(value) -> bool:
+    try:
+        return isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 @dataclass(frozen=True)
 class PriceEvent:
     index: int
@@ -53,7 +60,7 @@ def detect_price_events(bars: Sequence[Mapping], lookback: int = 20) -> Structur
             return StructureReport("UNAVAILABLE", (), len(clean), lookback)
         vals = [bar.get(k) for k in ("open", "high", "low", "close")]
         stamp = _parse_close_time(bar.get("close_time"))
-        if (any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) for v in vals)
+        if (any(isinstance(v, bool) or not isinstance(v, (int, float)) or not _finite_number(v) for v in vals)
                 or stamp is None
                 or (previous_time is not None and stamp <= previous_time)):
             return StructureReport("UNAVAILABLE", (), len(clean), lookback)
