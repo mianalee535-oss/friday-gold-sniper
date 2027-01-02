@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
+const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, validateFrameworkIntelligencePayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
 
 test("accepts a valid research-only Radar scan", () => {
   assert.equal(validateScanPayload({
