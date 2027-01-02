@@ -56,6 +56,7 @@ def main() -> int:
         intervals = {"M5": 5, "M15": 15, "H1": 60, "H4": 240}
         market_data = {}
         stale = []
+        unavailable = []
         max_age_minutes = {"M5": 20, "M15": 45, "H1": 180, "H4": 600}
         for timeframe, minutes in intervals.items():
             closed = parse_closed_candles(raw[timeframe], scan_time, minutes)
@@ -72,15 +73,25 @@ def main() -> int:
                 "latest_provider_candle": latest.isoformat() if latest else None,
                 "latest_age_minutes": round(age, 1) if age is not None else None,
             }
-            if age is None or age < 0 or age > max_age_minutes[timeframe]:
+            if age is None or age < 0 or not closed:
+                unavailable.append(timeframe)
+            elif age > max_age_minutes[timeframe]:
                 stale.append(timeframe)
+        if unavailable:
+            return _emit_result({
+                "status": "DATA_UNAVAILABLE",
+                "reason": "No valid closed candles available for: " + ", ".join(unavailable),
+                "market_data": market_data,
+                "freshness_limits_minutes": max_age_minutes,
+            }, 1)
         if stale:
             return _emit_result({
                 "status": "DATA_STALE",
                 "reason": "Latest candle exceeds freshness limit for: " + ", ".join(stale),
                 "market_data": market_data,
                 "freshness_limits_minutes": max_age_minutes,
-            }, 1)
+                "entry_blocked": True,
+            }, 0)
         m5_closed_for_chaos = parse_closed_candles(raw["M5"], scan_time, intervals["M5"])
         chaos_shield = assess_market_chaos(m5_closed_for_chaos)
         trap_diagnostics = detect_trap(m5_closed_for_chaos, atr(m5_closed_for_chaos) or 0)
