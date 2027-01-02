@@ -1,15 +1,86 @@
-"""Free read-only XAUUSD real-time candle adapter using Dukascopy-node."""
+"""Free read-only XAUUSD BID candle adapter using Dukascopy-node M1 data."""
 from __future__ import annotations
 
 import json
+import math
 import subprocess
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
+def _normalize_minute_rows(rows: list, now: datetime) -> list[dict]:
+    """Validate ordered M1 source rows before any timeframe aggregation."""
+    if not isinstance(rows, list) or not rows:
+        raise RuntimeError("Dukascopy M1 returned no candles")
+    normalized = []
+    previous_ms = None
+    for row in rows:
+        if not isinstance(row, dict):
+            raise RuntimeError("Dukascopy M1 contains a malformed candle")
+        stamp = row.get("timestamp")
+        if (isinstance(stamp, bool) or not isinstance(stamp, (int, float))
+                or not math.isfinite(float(stamp)) or not float(stamp).is_integer()):
+            raise RuntimeError("Dukascopy M1 contains an invalid timestamp")
+        stamp_ms = int(stamp)
+        if stamp_ms % 60_000:
+            raise RuntimeError("Dukascopy M1 timestamp is not aligned to a minute")
+        if previous_ms is not None and stamp_ms <= previous_ms:
+            reason = "duplicate" if stamp_ms == previous_ms else "out-of-order"
+            raise RuntimeError(f"Dukascopy M1 contains {reason} candle timestamps")
+        previous_ms = stamp_ms
+        try:
+            candle_time = datetime.fromtimestamp(stamp_ms / 1000.0, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise RuntimeError("Dukascopy M1 contains an out-of-range timestamp") from exc
+        if candle_time > now.astimezone(timezone.utc) + timedelta(minutes=1):
+            raise RuntimeError("Dukascopy M1 contains a future candle timestamp")
+        candle = {"timestamp_ms": stamp_ms, "datetime": candle_time.isoformat()}
+        for key in ("open", "high", "low", "close"):
+            value = row.get(key)
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(float(value)) or value <= 0):
+                raise RuntimeError(f"Dukascopy M1 contains invalid {key}")
+            candle[key] = float(value)
+        if (candle["low"] > min(candle["open"], candle["close"])
+                or candle["high"] < max(candle["open"], candle["close"])
+                or candle["low"] > candle["high"]):
+            raise RuntimeError("Dukascopy M1 contains inconsistent OHLC values")
+        normalized.append(candle)
+    return normalized
+
+
+def _aggregate_minutes(rows: list[dict], minutes: int, label: str) -> list[dict]:
+    """Build only complete, UTC-aligned bars; never fill missing minutes."""
+    span_ms = minutes * 60_000
+    groups = defaultdict(list)
+    for row in rows:
+        bucket_ms = (row["timestamp_ms"] // span_ms) * span_ms
+        groups[bucket_ms].append(row)
+    result = []
+    for bucket_ms in sorted(groups):
+        group = groups[bucket_ms]
+        expected = [bucket_ms + offset * 60_000 for offset in range(minutes)]
+        if len(group) != minutes or [item["timestamp_ms"] for item in group] != expected:
+            continue
+        candle_time = datetime.fromtimestamp(bucket_ms / 1000.0, tz=timezone.utc)
+        result.append({
+            "datetime": candle_time.isoformat(),
+            "open": group[0]["open"],
+            "high": max(item["high"] for item in group),
+            "low": min(item["low"] for item in group),
+            "close": group[-1]["close"],
+        })
+    if not result:
+        raise RuntimeError(
+            f"Dukascopy {label} has no complete candles from validated M1 data"
+        )
+    return result
+
+
 def fetch_dukascopy_payloads(now: datetime | None = None,
                              runner=subprocess.run) -> dict[str, list[dict]]:
-    """Fetch latest BID candles; core independently excludes forming candles."""
+    """Fetch M1 BID history and causally aggregate complete M5/M15/H1/H4 bars."""
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
@@ -20,8 +91,6 @@ def fetch_dukascopy_payloads(now: datetime | None = None,
             text=True, timeout=240,
         )
     except subprocess.CalledProcessError as exc:
-        # Preserve the provider's diagnostic instead of hiding it behind
-        # CalledProcessError's generic "returned non-zero exit status" text.
         detail = (exc.stderr or exc.stdout or "").strip()
         detail = detail[-1200:] if detail else "No stderr/stdout was provided"
         raise RuntimeError(
@@ -33,40 +102,10 @@ def fetch_dukascopy_payloads(now: datetime | None = None,
         raise RuntimeError("Dukascopy returned invalid JSON") from exc
     if not isinstance(payload, dict):
         raise RuntimeError("Dukascopy response must be an object")
-    result = {}
-    for label in ("M5", "M15", "H1", "H4"):
-        rows = payload.get(label)
-        if not isinstance(rows, list) or not rows:
-            raise RuntimeError(f"Dukascopy {label} returned no candles")
-        normalized = []
-        for row in rows:
-            if not isinstance(row, dict):
-                raise RuntimeError(f"Dukascopy {label} contains a malformed candle")
-            stamp = row.get("timestamp")
-            if isinstance(stamp, bool) or not isinstance(stamp, (int, float)):
-                raise RuntimeError(f"Dukascopy {label} contains an invalid timestamp")
-            try:
-                candle_time = datetime.fromtimestamp(
-                    float(stamp) / 1000.0, tz=timezone.utc
-                )
-            except (OverflowError, OSError, ValueError) as exc:
-                raise RuntimeError(f"Dukascopy {label} contains an out-of-range timestamp") from exc
-            if candle_time > now.astimezone(timezone.utc) + timedelta(minutes=1):
-                raise RuntimeError(f"Dukascopy {label} contains a future candle timestamp")
-            candle = {"datetime": candle_time.isoformat()}
-            for key in ("open", "high", "low", "close"):
-                value = row.get(key)
-                if (isinstance(value, bool) or not isinstance(value, (int, float))
-                        or not float("-inf") < value < float("inf") or value <= 0):
-                    raise RuntimeError(f"Dukascopy {label} contains invalid {key}")
-                candle[key] = value
-            if (candle["low"] > min(candle["open"], candle["close"])
-                    or candle["high"] < max(candle["open"], candle["close"])
-                    or candle["low"] > candle["high"]):
-                raise RuntimeError(f"Dukascopy {label} contains inconsistent OHLC values")
-            normalized.append(candle)
-        stamps = [row["datetime"] for row in normalized]
-        if len(stamps) != len(set(stamps)):
-            raise RuntimeError(f"Dukascopy {label} contains duplicate candle timestamps")
-        result[label] = normalized
-    return result
+    minute_rows = _normalize_minute_rows(payload.get("M1"), now)
+    return {
+        "M5": _aggregate_minutes(minute_rows, 5, "M5"),
+        "M15": _aggregate_minutes(minute_rows, 15, "M15"),
+        "H1": _aggregate_minutes(minute_rows, 60, "H1"),
+        "H4": _aggregate_minutes(minute_rows, 240, "H4"),
+    }
