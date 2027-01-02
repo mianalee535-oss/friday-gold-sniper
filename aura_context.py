@@ -8,7 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
-from datetime import datetime, timezone
 from typing import Mapping, Sequence
 
 
@@ -44,12 +43,6 @@ def _finite_number(value) -> bool:
     except (TypeError, ValueError, OverflowError):
         return False
 
-
-def _finite_number(value) -> bool:
-    try:
-        return isfinite(value)
-    except (TypeError, ValueError, OverflowError):
-        return False
 
 
 def _parse_close_time(value):
