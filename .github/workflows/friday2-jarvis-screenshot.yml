@@ -45,7 +45,7 @@ jobs:
           install-dependencies: true
 
       - name: Download previously verified historical archive
-        uses: actions/download-artifact@v7.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           name: friday2-xauusd-backtest-${{ env.SOURCE_RUN_ID }}
           run-id: ${{ env.SOURCE_RUN_ID }}
