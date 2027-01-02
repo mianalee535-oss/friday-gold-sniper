@@ -144,12 +144,15 @@ def scan_research_batch(cycles: Iterable[Mapping], *, ledger_path=None,
         state = "PARTIAL" if processed else "UNAVAILABLE"
     else:
         state = "VERIFIED"
-    ledger_state = ("NOT_CONFIGURED" if ledger_path is None else
-                    "VERIFIED" if all(
-                        item.report is None or item.report.ledger_state == "VERIFIED"
-                        for item in items if item.report is not None)
-                    and any(item.report is not None for item in items)
-                    else "UNAVAILABLE")
+    ledger_reports = [item.report for item in items if item.report is not None]
+    if ledger_path is None:
+        ledger_state = "NOT_CONFIGURED"
+    elif not ledger_reports or any(report.ledger_state != "VERIFIED" for report in ledger_reports):
+        ledger_state = "UNAVAILABLE"
+    elif any(not report.ledger_durable for report in ledger_reports):
+        ledger_state = "DURABILITY_DEGRADED"
+    else:
+        ledger_state = "VERIFIED"
     if ledger_path is not None and processed == 0:
         ledger_state = "NOT_WRITTEN"
     reasons = (
