@@ -263,6 +263,20 @@ test("rejects actionable, malformed or summary-mismatched transition replay", ()
   assert.equal(validateTransitionReplayPayload(invalidShift), false);
 });
 
+test("rejects transition sequences with missing stages or non-causal stage chronology", () => {
+  const mutations = [
+    x => { delete x.transition_sequences.sequences[0].rejection_at; },
+    x => { x.transition_sequences.sequences[0].rejection_at = x.transition_sequences.sequences[0].retest_at; },
+    x => { x.transition_sequences.sequences[0].displacement_at = x.transition_sequences.sequences[0].sweep_at; },
+    x => { x.transition_sequences.sequences[0].structure_reference.confirmed_at = "2027-01-01T00:01:00Z"; }
+  ];
+  for (const mutate of mutations) {
+    const value = structuredClone(transitionFixture());
+    mutate(value);
+    assert.equal(validateTransitionReplayPayload(value), false);
+  }
+});
+
 test("rejects transition records with invalid direction, index or timestamps", () => {
   for (const mutate of [
     x => { x.transition_sequences.sequences[0].direction = "SIDEWAYS"; },
