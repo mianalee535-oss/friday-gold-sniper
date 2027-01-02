@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, validateFrameworkIntelligencePayload, validateFrameworkSourceAuditPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
+const { validateScanPayload, validateAuditPayload, validateLiquidityPayload, validateTransitionReplayPayload, validateEventLifecyclePayload, validateFrameworkIntelligencePayload, validateFrameworkSourceAuditPayload, validateRegimeConditionedFrameworkPayload, isSafeLiquidityPreviewFilename, MAX_IMPORT_BYTES } = require("../market-radar-dashboard/app.js");
 
 test("accepts a valid research-only Radar scan", () => {
   assert.equal(validateScanPayload({
@@ -443,4 +443,38 @@ test("keeps unavailable source independence explicitly unknown", () => {
   assert.equal(validateFrameworkSourceAuditPayload({ status: "UNAVAILABLE",
     reason: "Registry missing.", independent_source_groups: null,
     research_only: true, actionable: false }), true);
+});
+
+function regimeConditionedFixture() {
+  return { status: "READY", timeframe: "M5", horizon_bars: 12,
+    research_only: true, probabilities_available: false, trade_metrics_available: false,
+    summary: { base_sample_count: 20, regime_conditioned_sample_count: 20,
+      skipped_regime_warmup_count: 0, regime_count: 1, directional_predictions: 12,
+      missed_directional_moves: 2 },
+    groups: [{ regime: "TRENDING_UP", sample_count: 20, completed_sample_count: 20,
+      aligned_prediction_count: 12, direction_match_count: 8, direction_mismatch_count: 2,
+      no_follow_through_count: 2, missed_directional_move_count: 2,
+      directional_accuracy: 0.8, false_directional_rate: 0.166667,
+      alignment_coverage: 0.6, conflicted_count: 1 }],
+    methodology: ["Decision-time regime uses closed candles only."] };
+}
+test("accepts regime-conditioned framework validation and replay envelope", () => {
+  const fixture = regimeConditionedFixture();
+  assert.equal(validateRegimeConditionedFrameworkPayload(fixture), true);
+  assert.equal(validateRegimeConditionedFrameworkPayload({
+    regime_conditioned_framework_validation: fixture }), true);
+});
+test("rejects regime metrics with impossible counts or actionable flags", () => {
+  const badCount = structuredClone(regimeConditionedFixture());
+  badCount.groups[0].direction_match_count = 13;
+  assert.equal(validateRegimeConditionedFrameworkPayload(badCount), false);
+  const actionable = structuredClone(regimeConditionedFixture());
+  actionable.trade_metrics_available = true;
+  assert.equal(validateRegimeConditionedFrameworkPayload(actionable), false);
+});
+test("accepts explicit insufficient-history state without inventing metrics", () => {
+  assert.equal(validateRegimeConditionedFrameworkPayload({
+    status: "INSUFFICIENT_HISTORY", reason: "No valid decision-time regimes.",
+    groups: [], research_only: true, probabilities_available: false,
+    trade_metrics_available: false }), true);
 });
