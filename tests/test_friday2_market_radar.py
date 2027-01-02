@@ -205,6 +205,13 @@ class MarketRadarTests(unittest.TestCase):
         self.assertEqual(out["status"], "UNAVAILABLE")
         self.assertIn("timestamp", out["reason"])
 
+    def test_level_timestamp_utc_normalization_overflow_fails_closed(self):
+        item = level(formed_at="0001-01-01T00:00:00+14:00")
+        out = scan_market_events(candles([(100,101,99,100)]*5), [item])
+        self.assertEqual(out["status"], "UNAVAILABLE")
+        self.assertIn("normalize to UTC", out["reason"])
+        self.assertEqual(out["events"], [])
+
     def test_invalid_chronology_fails_closed(self):
         rows = candles([(100,101,99,100)]*5)
         rows[-1] = Candle(rows[-2].time, 100,101,99,100)
