@@ -72,5 +72,27 @@ class AURAResearchRecorderTests(unittest.TestCase):
         self.assertEqual(result.state, "UNAVAILABLE")
 
 
+    def test_broken_verdict_property_fails_closed(self):
+        class BrokenVerdict:
+            @property
+            def research_only(self):
+                raise RuntimeError("property unavailable")
+        result = self.record(BrokenVerdict())
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
+
+    def test_broken_provenance_mapping_fails_closed(self):
+        class BrokenMapping(dict):
+            def keys(self):
+                raise RuntimeError("mapping unavailable")
+        verdict = reason_over_market([], {})
+        result = record_research_verdict(
+            self.path, verdict, event_id="v3",
+            occurred_at="2027-01-01T11:00:00Z", instrument="XAUUSD",
+            detector_versions=BrokenMapping(), market_snapshot={})
+        self.assertEqual(result.state, "UNAVAILABLE")
+        self.assertFalse(self.path.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
