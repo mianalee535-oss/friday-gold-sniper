@@ -57,10 +57,10 @@ def aggregate_framework_evidence(observations, as_of, stale_after_seconds=1800,
         source_id = raw.get("source_id")
         provenance = raw.get("provenance")
         timeframe = raw.get("timeframe")
-        if (framework not in FRAMEWORKS
+        if (not isinstance(framework, str) or framework not in FRAMEWORKS
                 or not isinstance(observation_id, str) or not observation_id.strip()
                 or observation_id in seen
-                or direction not in DIRECTIONS
+                or not isinstance(direction, str) or direction not in DIRECTIONS
                 or not isinstance(classification, str) or not classification.strip()
                 or not isinstance(source_id, str) or not source_id.strip()
                 or not isinstance(provenance, str) or not provenance.strip()
