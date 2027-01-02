@@ -33,9 +33,13 @@ def _valid_timestamp(value: object) -> bool:
         return False
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return False
+        # Canonical UTC conversion can overflow for extreme offset/year pairs.
+        parsed.astimezone(timezone.utc)
+        return True
+    except (ValueError, OverflowError):
         return False
-    return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
 def canonical_event_id(instrument: str, occurred_at: str) -> str:
