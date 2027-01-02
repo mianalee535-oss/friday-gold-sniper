@@ -38,7 +38,10 @@ def _parse_time(value):
         return None
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         return None
-    return parsed.astimezone(timezone.utc)
+    try:
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def validate_market_data(candles: Iterable[Mapping], *, instrument: str,
