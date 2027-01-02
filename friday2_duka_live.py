@@ -9,6 +9,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
+def _finite_number(value) -> bool:
+    """Return whether a JSON numeric value is finite without int overflow."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def _normalize_minute_rows(rows: list, now: datetime) -> list[dict]:
     """Validate ordered M1 source rows before any timeframe aggregation."""
     if not isinstance(rows, list) or not rows:
@@ -19,8 +29,7 @@ def _normalize_minute_rows(rows: list, now: datetime) -> list[dict]:
         if not isinstance(row, dict):
             raise RuntimeError("Dukascopy M1 contains a malformed candle")
         stamp = row.get("timestamp")
-        if (isinstance(stamp, bool) or not isinstance(stamp, (int, float))
-                or not math.isfinite(float(stamp)) or not float(stamp).is_integer()):
+        if not _finite_number(stamp) or not float(stamp).is_integer():
             raise RuntimeError("Dukascopy M1 contains an invalid timestamp")
         stamp_ms = int(stamp)
         if stamp_ms % 60_000:
@@ -33,13 +42,16 @@ def _normalize_minute_rows(rows: list, now: datetime) -> list[dict]:
             candle_time = datetime.fromtimestamp(stamp_ms / 1000.0, tz=timezone.utc)
         except (OverflowError, OSError, ValueError) as exc:
             raise RuntimeError("Dukascopy M1 contains an out-of-range timestamp") from exc
-        if candle_time > now.astimezone(timezone.utc) + timedelta(minutes=1):
+        try:
+            utc_now = now.astimezone(timezone.utc)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError("now cannot be normalized to UTC") from exc
+        if candle_time > utc_now + timedelta(minutes=1):
             raise RuntimeError("Dukascopy M1 contains a future candle timestamp")
         candle = {"timestamp_ms": stamp_ms, "datetime": candle_time.isoformat()}
         for key in ("open", "high", "low", "close"):
             value = row.get(key)
-            if (isinstance(value, bool) or not isinstance(value, (int, float))
-                    or not math.isfinite(float(value)) or value <= 0):
+            if not _finite_number(value) or value <= 0:
                 raise RuntimeError(f"Dukascopy M1 contains invalid {key}")
             candle[key] = float(value)
         if (candle["low"] > min(candle["open"], candle["close"])
