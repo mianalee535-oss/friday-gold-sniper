@@ -301,5 +301,30 @@ class LiquidityStructureTests(unittest.TestCase):
         self.assertEqual(result["invalidation_time"], rows[1].time)
         self.assertTrue(result["invalidated"])
 
+
+    def test_zone_fill_status_distinguishes_untouched_partial_full_and_invalidated(self):
+        base = [
+            Candle("2026-10-01T00:00:00+00:00", 10, 11, 9, 10),
+            Candle("2026-10-01T00:05:00+00:00", 10, 10.5, 9.5, 10.2),
+        ]
+        zone = Zone("BULL_FVG", 9.0, 11.0, "M5", base[0].time,
+                    confirmed_at=base[0].time)
+        untouched = _zone_lifecycle(base[:1], zone)
+        partial = _zone_lifecycle(base, zone)
+        full_rows = base + [
+            Candle("2026-10-01T00:10:00+00:00", 9.0, 11.0, 8.9, 10.0)
+        ]
+        full = _zone_lifecycle(full_rows, zone)
+        invalid_rows = base + [
+            Candle("2026-10-01T00:10:00+00:00", 8.8, 9.0, 8.5, 8.7)
+        ]
+        invalid = _zone_lifecycle(invalid_rows, zone)
+        self.assertEqual(untouched["fill_status"], "UNTOUCHED")
+        self.assertEqual(untouched["bars_since_confirmation"], 0)
+        self.assertEqual(partial["fill_status"], "PARTIALLY_FILLED")
+        self.assertEqual(partial["bars_since_confirmation"], 1)
+        self.assertEqual(full["fill_status"], "FULLY_PENETRATED")
+        self.assertEqual(invalid["fill_status"], "INVALIDATED")
+
 if __name__ == "__main__":
     unittest.main()
