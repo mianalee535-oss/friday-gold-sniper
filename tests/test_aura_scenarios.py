@@ -29,6 +29,11 @@ class AURAScenarioTests(unittest.TestCase):
                                   range_low=95, bars_used=40)
         self.assertEqual(build_scenarios(context).state, "UNAVAILABLE")
 
+    def test_finite_inputs_that_overflow_target_levels_fail_closed(self):
+        context = SimpleNamespace(close=0.0, atr=1e308, range_high=1e308,
+                                  range_low=-1e308, bars_used=40)
+        self.assertEqual(build_scenarios(context).state, "UNAVAILABLE")
+
     def test_invalid_context_fails_closed(self):
         result=build_scenarios(SimpleNamespace(close=100,atr=0,range_high=105,
                                                range_low=95,bars_used=40))
