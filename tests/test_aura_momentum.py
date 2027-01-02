@@ -41,6 +41,12 @@ class AURAMomentumTests(unittest.TestCase):
     def test_short_history_fails_closed(self):
         self.assertEqual(detect_momentum_expansion(make_bars(10)).state, "UNAVAILABLE")
 
+    def test_finite_prices_that_overflow_derived_metrics_fail_closed(self):
+        bars = make_bars()
+        for bar in bars:
+            bar.update(open=0.0, high=1e308, low=-1e308, close=0.0)
+        self.assertEqual(detect_momentum_expansion(bars).state, "UNAVAILABLE")
+
     def test_bad_ohlc_fails_closed(self):
         bars = make_bars()
         bars[-1]["low"] = 105.0
