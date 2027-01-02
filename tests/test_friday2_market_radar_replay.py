@@ -194,6 +194,26 @@ class MarketRadarReplayTests(unittest.TestCase):
                     replay_market_radar(rows, [], horizon=3,
                                         max_gap_seconds=threshold)
 
+    def test_gap_guard_accepts_exact_threshold(self):
+        rows = make_candles([(100, 101, 99, 100)] * 14)
+        result = replay_market_radar(rows, [], horizon=3, max_gap_seconds=300)
+        self.assertEqual(result["status"], "REPLAYED")
+        self.assertEqual(result["gap_check"]["max_gap_seconds"], 300)
+
+    def test_gap_guard_measures_elapsed_time_across_mixed_timezone_offsets(self):
+        rows = make_candles([(100, 101, 99, 100)] * 14)
+        shifted = []
+        plus_five = timezone(timedelta(hours=5))
+        for index, candle in enumerate(rows):
+            stamp = datetime.fromisoformat(candle.time)
+            if index % 2:
+                stamp = stamp.astimezone(plus_five)
+            shifted.append(type(candle)(stamp.isoformat(), candle.open,
+                                        candle.high, candle.low, candle.close))
+        result = replay_market_radar(shifted, [], horizon=3, max_gap_seconds=300)
+        self.assertEqual(result["status"], "REPLAYED")
+        self.assertEqual(result["event_count"], 0)
+
     def test_overlapping_forward_horizons_are_clustered(self):
         rows = [(99, 100, 98, 99)] * 8 + [(99, 101, 98, 99.2)] * 8
         result = replay_market_radar(make_candles(rows), [make_level()], horizon=3)
