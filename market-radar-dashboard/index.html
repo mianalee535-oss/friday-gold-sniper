@@ -79,6 +79,13 @@
           <p id="transition-status" class="import-status" role="status" aria-live="polite">No transition replay imported.</p>
           <div id="transition-summary" class="import-results" aria-live="polite"><p class="empty-hint">Your causal transition sequence will appear here.</p></div>
         </article>
+        <article class="panel import-panel lifecycle-import-panel">
+          <div class="panel-head"><div><p class="eyebrow">EVENT LIFECYCLE INTELLIGENCE</p><h2>Inspect mapped-level evidence lifecycle</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Track detected, developing, repeated, conflicted and stale observations. Stale does not mean invalidated; repeated evidence is not a trade confirmation.</p>
+          <label class="file-label" for="lifecycle-file">Choose replay JSON</label><input id="lifecycle-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="lifecycle-status" class="import-status" role="status" aria-live="polite">No lifecycle report imported.</p>
+          <div id="lifecycle-summary" class="import-results" aria-live="polite"><p class="empty-hint">Import a replay containing event_lifecycle to inspect evidence states.</p></div>
+        </article>
         <article class="panel import-panel liquidity-import-panel">
           <div class="panel-head"><div><p class="eyebrow">LIQUIDITY & STRUCTURE</p><h2>Import intelligence snapshot</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
           <p class="import-copy">Inspect confirmed liquidity levels, sweeps, accepted breaks, BOS / CHoCH, OB / FVG zones and trap hypotheses from a validated research run.</p>
