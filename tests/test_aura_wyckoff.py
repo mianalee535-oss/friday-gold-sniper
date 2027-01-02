@@ -51,6 +51,17 @@ class AURAWyckoffTests(unittest.TestCase):
         after = detect_wyckoff_events(extended, 10)
         self.assertEqual(before.events, after.events[:len(before.events)])
 
+    def test_extremely_large_integer_price_fails_closed(self):
+        bars = make_bars()
+        bars[-1]["close"] = 10 ** 1000
+        self.assertEqual(detect_wyckoff_events(bars, 10).state, "UNAVAILABLE")
+
+    def test_timezone_offsets_are_compared_as_instants(self):
+        bars = make_bars()
+        bars[-2]["close_time"] = "2027-01-01T01:24:00+01:00"
+        bars[-1]["close_time"] = "2027-01-01T00:23:00+00:00"
+        self.assertEqual(detect_wyckoff_events(bars, 10).state, "UNAVAILABLE")
+
     def test_invalid_ohlc_fails_closed(self):
         bars = make_bars()
         bars[-1]["low"] = 102.0
