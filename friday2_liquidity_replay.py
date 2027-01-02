@@ -5,7 +5,6 @@ solely for descriptive excursion labels and never enter the decision snapshot.
 """
 from __future__ import annotations
 
-from friday2_core import Candle
 from friday2_liquidity_intelligence import _valid_candles, analyze_liquidity_structure
 
 
@@ -21,10 +20,14 @@ def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 30,
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             return {"status": "UNAVAILABLE", "research_only": True,
                     "reason": name + " must be a positive integer.", "snapshots": []}
-    if max_snapshots > 10_000:
+    if max_snapshots > MAX_REPLAY_SNAPSHOTS:
         return {"status": "UNAVAILABLE", "research_only": True,
-                "reason": "Snapshot limit exceeds 10,000.", "snapshots": []}
+                "reason": "Snapshot limit exceeds configured safe maximum.", "snapshots": []}
     for timeframe, candles in candles_by_timeframe.items():
+        if isinstance(candles, list) and len(candles) > MAX_REPLAY_CANDLES_PER_TIMEFRAME:
+            return {"status": "UNAVAILABLE", "research_only": True,
+                    "reason": "Replay candle limit exceeded for " + str(timeframe),
+                    "snapshots": []}
         if not _valid_candles(candles):
             return {"status": "UNAVAILABLE", "research_only": True,
                     "reason": "Invalid closed-candle archive for " + str(timeframe),
