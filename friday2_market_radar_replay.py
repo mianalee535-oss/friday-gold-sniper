@@ -260,7 +260,8 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
             as_of=candles[-1].time)
     framework_source_audit = None
     if framework_source_registry is not None:
-        if framework_intelligence.get("status") == "READY":
+        if (framework_intelligence.get("status") == "READY"
+                and framework_intelligence.get("observations")):
             framework_source_audit = audit_framework_source_independence(
                 framework_intelligence.get("observations", []), framework_source_registry)
         else:
