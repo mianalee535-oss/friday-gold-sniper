@@ -186,7 +186,7 @@ function renderLiquidity(payload, root) {
 }
 
 function isSafeLiquidityPreviewFilename(value) {
-  return typeof value === "string" && /^[a-z0-9-]{1,80}\\.json$/.test(value);
+  return typeof value === "string" && /^[a-z0-9-]{1,80}\.json$/.test(value);
 }
 
 async function loadLiquidityPreview() {
