@@ -164,3 +164,11 @@ python friday2_regime_validation_cli.py --input historical_xauusd.json --output 
 ```
 
 The historical workflow runs this report for each supplied M5/M15/H1/H4 archive and stores `regime-validation-report.json` in the same 14-day artifact as the raw data. A 12-bar step avoids overlapping forward-label windows within each timeframe; the report still describes label rules as heuristics rather than ground truth.
+
+For a temporal holdout, preserve the pre-holdout candles as warm-up history and score only decisions inside the requested window:
+
+```bash
+python friday2_regime_validation_cli.py --input historical_xauusd.json --output regime-validation-report.json --horizon 12 --warmup 60 --step 12 --holdout-from 2026-10-01T00:00:00Z --holdout-to 2027-01-01T00:00:00Z
+```
+
+The report separately includes exact-timestamp multi-timeframe directional conflict counts. Missing timeframe validation or no common decision timestamps is reported as unavailable/insufficient overlap, not silently treated as agreement. The October-December 2026 window is a temporal holdout diagnostic, not a pristine untouched scientific holdout if its results are subsequently used to tune thresholds.
