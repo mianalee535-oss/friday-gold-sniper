@@ -158,6 +158,7 @@ test("rejects invalid zone freshness classifications and negative age", () => {
         touches: 1, max_fill_ratio: 0.5, first_mitigation: "t",
         last_mitigation: "t", invalidation_time: null,
         lifecycle: [{ event: "FIRST_TOUCH", time: "t" }] }],
+      zone_relationships: [],
       trap_hypotheses: [] } } };
   assert.equal(validateLiquidityPayload(base), true);
   const badStatus = structuredClone(base);
