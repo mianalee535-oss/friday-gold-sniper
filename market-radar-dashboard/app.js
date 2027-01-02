@@ -735,6 +735,7 @@ if (typeof document !== "undefined") {
   const transitionInput = document.getElementById("transition-file");
   const lifecycleInput = document.getElementById("lifecycle-file");
   const frameworkInput = document.getElementById("framework-file");
+  const sourceAuditInput = document.getElementById("source-audit-file");
   if (scanInput && auditInput) {
     scanInput.addEventListener("change", () => importJsonFile(
       scanInput.files && scanInput.files[0],
@@ -756,6 +757,12 @@ if (typeof document !== "undefined") {
       frameworkInput.files && frameworkInput.files[0],
       document.getElementById("framework-status"), validateFrameworkIntelligencePayload,
       renderFrameworkIntelligence, document.getElementById("framework-summary"), "framework intelligence"));
+  }
+  if (sourceAuditInput) {
+    sourceAuditInput.addEventListener("change", () => importJsonFile(
+      sourceAuditInput.files && sourceAuditInput.files[0],
+      document.getElementById("source-audit-status"), validateFrameworkSourceAuditPayload,
+      renderFrameworkSourceAudit, document.getElementById("source-audit-summary"), "framework source audit"));
   }
   if (lifecycleInput) {
     lifecycleInput.addEventListener("change", () => importJsonFile(
