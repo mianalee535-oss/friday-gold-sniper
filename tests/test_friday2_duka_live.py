@@ -36,7 +36,37 @@ class DukascopyLiveTests(unittest.TestCase):
                          [48, 16, 4, 1])
         self.assertEqual(result["M5"][0]["datetime"], "2026-12-31T00:00:00+00:00")
         self.assertEqual(result["H4"][0]["datetime"], "2026-12-31T00:00:00+00:00")
+        self.assertAlmostEqual(result["M5"][0]["open"], 2000.0)
+        self.assertAlmostEqual(result["M5"][0]["high"], 2002.04)
+        self.assertAlmostEqual(result["M5"][0]["low"], 1998.0)
+        self.assertAlmostEqual(result["M5"][0]["close"], 2001.04)
         self.assertEqual(runner.call_args.kwargs["timeout"], 240)
+
+
+    def test_missing_minute_drops_only_affected_buckets_and_keeps_later_complete_bars(self):
+        start_ms = 1798675200000
+        rows = [{
+            "timestamp": start_ms + i * 60_000,
+            "open": 2000.0 + i * 0.01,
+            "high": 2002.0 + i * 0.01,
+            "low": 1998.0 + i * 0.01,
+            "close": 2001.0 + i * 0.01,
+        } for i in range(480)]
+        rows.pop(6)
+        payload = {"M1": rows}
+        runner = Mock(return_value=subprocess.CompletedProcess(
+            ["node"], 0, json.dumps(payload), ""
+        ))
+        result = fetch_dukascopy_payloads(
+            datetime(2027, 1, 1, tzinfo=timezone.utc), runner=runner
+        )
+        self.assertEqual(len(result["M5"]), 95)
+        self.assertEqual(len(result["M15"]), 31)
+        self.assertEqual(len(result["H1"]), 7)
+        self.assertEqual(len(result["H4"]), 1)
+        self.assertEqual(
+            result["H4"][0]["datetime"], "2026-12-31T04:00:00+00:00"
+        )
 
     def test_rejects_naive_now(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
