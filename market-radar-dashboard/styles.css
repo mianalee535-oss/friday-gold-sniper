@@ -5,3 +5,36 @@
 .liquidity-timeframe{padding:12px 0;border-bottom:1px solid var(--line)}.liquidity-timeframe:last-child{border-bottom:0}.liquidity-timeframe-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}.liquidity-timeframe-head strong{font-size:12px;letter-spacing:.12em;color:#a8d6ff}.liquidity-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.liquidity-metric{padding:8px;border:1px solid #2a3d58;border-radius:7px;background:linear-gradient(145deg,#12243a,#0d1726)}.liquidity-metric span{display:block;font-size:8px;color:var(--muted)}.liquidity-metric b{display:block;font-size:16px;color:#dceaff;margin-top:2px}.liquidity-events{margin-top:9px}.liquidity-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #263750;font-size:9px}.liquidity-row:last-child{border-bottom:0}.liquidity-row strong{color:#a9c9ef;font-weight:700}.liquidity-row span{color:var(--muted);text-align:right}.liquidity-footnote{font-size:8px;color:var(--amber);margin:9px 0 0}@media(max-width:680px){.liquidity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.liquidity-row{flex-direction:column;gap:2px}.liquidity-row span{text-align:left}}
 
 .liquidity-import-panel{grid-column:1/-1}.liquidity-import-panel .import-results{max-height:none;overflow:visible}
+
+
+/* Causal transition sequence viewer */
+.transition-stage-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+.transition-stage {
+  min-width: 0;
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.8rem;
+  border: 1px solid var(--line, rgba(130,160,190,.2));
+  border-radius: 10px;
+  background: rgba(9, 17, 29, .62);
+}
+.transition-stage b {
+  color: var(--muted, #91a4ba);
+  font-size: .68rem;
+  letter-spacing: .08em;
+}
+.transition-stage span {
+  color: var(--muted, #91a4ba);
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+.transition-stage.is-observed {
+  border-color: rgba(64, 190, 168, .42);
+  background: rgba(24, 112, 105, .12);
+}
+.transition-stage.is-observed span { color: var(--text, #e6edf5); }
