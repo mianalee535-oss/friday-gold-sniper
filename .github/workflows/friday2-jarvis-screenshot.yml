@@ -83,7 +83,7 @@ jobs:
           }
           with open(path, "w", encoding="utf-8") as stream:
               json.dump(report, stream, indent=2, allow_nan=False)
-              stream.write("\\n")
+              stream.write("\n")
           PY
 
       - name: Serve local dashboard
