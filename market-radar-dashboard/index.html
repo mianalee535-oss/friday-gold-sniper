@@ -100,6 +100,13 @@
           <p id="adaptive-evidence-status" class="import-status" role="status" aria-live="polite">No adaptive evidence report imported.</p>
           <div id="adaptive-evidence-summary" class="import-results" aria-live="polite"><p class="empty-hint">Import a replay containing adaptive_evidence_weights to inspect evidence weights.</p></div>
         </article>
+        <article class="panel import-panel adaptive-stability-import-panel">
+          <div class="panel-head"><div><p class="eyebrow">WALK-FORWARD STABILITY</p><h2>Inspect adaptive weight drift</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
+          <p class="import-copy">Compare chronological weight snapshots within the same regime and source groups. No stability verdict is invented without a caller-defined drift tolerance.</p>
+          <label class="file-label" for="adaptive-stability-file">Choose weight stability JSON</label><input id="adaptive-stability-file" class="file-input" type="file" accept=".json,application/json">
+          <p id="adaptive-stability-status" class="import-status" role="status" aria-live="polite">No weight stability report imported.</p>
+          <div id="adaptive-stability-summary" class="import-results" aria-live="polite"><p class="empty-hint">Import a replay containing adaptive_weight_stability to inspect drift.</p></div>
+        </article>
         <article class="panel import-panel source-audit-import-panel">
           <div class="panel-head"><div><p class="eyebrow">SOURCE INDEPENDENCE AUDIT</p><h2>Inspect shared evidence inputs</h2></div><span class="tag">JSON · MAX 10 MB</span></div>
           <p class="import-copy">Audit caller-attested source registry links. Shared input IDs are grouped as dependent; missing registry evidence remains UNKNOWN and is never assumed independent.</p>
