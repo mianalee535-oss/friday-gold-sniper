@@ -21,6 +21,7 @@ class AURAPipelineReport:
     gates: tuple[tuple[str, str], ...]
     ledger_state: str
     ledger_issues: tuple[str, ...] = ()
+    ledger_durable: bool = True
     research_only: bool = True
     actionable: bool = False
 
@@ -51,4 +52,5 @@ def evaluate_research_cycle(*, findings: Iterable,
         detector_versions=detector_versions, market_snapshot=market_snapshot)
     return AURAPipelineReport(
         verdict, tuple(sorted(gates.items())), recorded.state,
-        recorded.issues, research_only=True, actionable=False)
+        recorded.issues, ledger_durable=recorded.durable,
+        research_only=True, actionable=False)
