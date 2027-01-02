@@ -12,6 +12,7 @@ import math
 
 from friday2_market_radar import scan_market_events
 from friday2_transition_intelligence import analyze_transition_sequences
+from friday2_event_lifecycle import build_event_lifecycles
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
@@ -220,6 +221,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                 if measured else None),
         }
     transition_replay = analyze_transition_sequences(candles, levels)
+    event_lifecycle = build_event_lifecycles(records, as_of=candles[-1].time)
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
@@ -231,6 +233,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         "event_count": len(records), "events": records, "summary": summary,
         "transition_sequences": transition_replay,
         "transition_summary": transition_summary,
+        "event_lifecycle": event_lifecycle,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
