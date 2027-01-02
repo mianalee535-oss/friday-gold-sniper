@@ -18,6 +18,7 @@ from friday2_framework_adapters import adapt_framework_reports
 from friday2_source_independence import audit_framework_source_independence
 from friday2_regime_conditioned_framework_validation import validate_frameworks_by_regime
 from friday2_adaptive_evidence_weighting import derive_adaptive_evidence_weights
+from friday2_adaptive_weight_stability import audit_adaptive_weight_stability
 
 
 def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.50,
@@ -26,7 +27,8 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                         framework_metadata=None, framework_bars=None,
                         framework_source_registry=None, framework_snapshots=None,
                         framework_timeframe=None, adaptive_evidence_history=None,
-                        adaptive_evidence_regime=None, adaptive_evidence_as_of=None):
+                        adaptive_evidence_regime=None, adaptive_evidence_as_of=None,
+                        adaptive_weight_snapshots=None, adaptive_weight_drift_tolerance=None):
     """Replay every eligible candle prefix and label event excursions.
 
     levels must contain provenance and formed_at. Each event is generated
@@ -305,6 +307,20 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
                 adaptive_evidence_history, framework_source_audit,
                 adaptive_evidence_as_of, adaptive_evidence_regime)
 
+    adaptive_weight_stability = None
+    if adaptive_weight_snapshots is not None or adaptive_weight_drift_tolerance is not None:
+        if adaptive_weight_snapshots is None:
+            adaptive_weight_stability = {
+                "status": "UNAVAILABLE",
+                "reason": "Chronological adaptive_weight_snapshots are required.",
+                "snapshot_count": 0, "comparisons": [], "research_only": True,
+                "actionable": False, "probabilities_available": False,
+            }
+        else:
+            adaptive_weight_stability = audit_adaptive_weight_stability(
+                adaptive_weight_snapshots,
+                max_abs_weight_drift=adaptive_weight_drift_tolerance)
+
     transition_summary = {}
     if transition_replay.get("status") == "READY":
         for sequence in transition_replay.get("sequences", []):
@@ -322,6 +338,7 @@ def replay_market_radar(candles, levels, horizon=12, proximity_range_fraction=0.
         "framework_source_audit": framework_source_audit,
         "regime_conditioned_framework_validation": regime_conditioned_validation,
         "adaptive_evidence_weights": adaptive_evidence_weights,
+        "adaptive_weight_stability": adaptive_weight_stability,
         "overlap_diagnostics": {
             "cluster_count": len(cluster_sizes),
             "max_events_in_cluster": max(cluster_sizes.values(), default=0),
