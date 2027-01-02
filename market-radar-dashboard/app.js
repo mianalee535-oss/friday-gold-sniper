@@ -110,6 +110,12 @@ function validateLiquidityPayload(payload) {
       || !isRecord(payload.timeframes)) return false;
   const keys = Object.keys(payload.timeframes);
   if (!keys.length || keys.length > 4 || keys.some(key => !["M5", "M15", "H1", "H4"].includes(key))) return false;
+  const alignment = payload.multi_timeframe_alignment;
+  if (!isRecord(alignment) || !["ALIGNED", "DISAGREEMENT", "INSUFFICIENT"].includes(alignment.status)
+      || !["BULLISH", "BEARISH", "MIXED", "UNAVAILABLE"].includes(alignment.bias)
+      || !isRecord(alignment.timeframe_directions)
+      || Object.keys(alignment.timeframe_directions).length !== keys.length
+      || keys.some(key => !["BULLISH", "BEARISH", "NEUTRAL"].includes(alignment.timeframe_directions[key]))) return false;
   return keys.every(key => {
     const item = payload.timeframes[key];
     if (!isRecord(item) || item.status !== "READY"
@@ -151,6 +157,12 @@ function validateLiquidityPayload(payload) {
 
 function renderLiquidity(payload, root) {
   root.replaceChildren();
+  const alignment = payload.multi_timeframe_alignment;
+  const alignmentCard = element("article", "liquidity-timeframe");
+  alignmentCard.append(element("strong", "", "MULTI-TIMEFRAME STRUCTURE · " + alignment.status));
+  alignmentCard.append(element("p", "result-meta",
+    "Bias: " + alignment.bias + " · " + alignment.timeframes_observed + " timeframes observed"));
+  root.append(alignmentCard);
   Object.keys(payload.timeframes).sort().forEach(timeframe => {
     const item = payload.timeframes[timeframe];
     const card = element("article", "liquidity-timeframe");
