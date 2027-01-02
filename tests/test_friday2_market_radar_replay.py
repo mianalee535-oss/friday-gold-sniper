@@ -67,9 +67,9 @@ class MarketRadarReplayTests(unittest.TestCase):
         sweep_events = [event for event in result["events"]
                         if event["event_type"] == "BUY_SIDE_SWEEP_REJECTION"]
         self.assertTrue(sweep_events)
-        self.assertTrue(all(event["decision_index"] >= 8
+        self.assertTrue(all(event["decision_index"] > 8
                             for event in sweep_events))
-        self.assertTrue(all(event["time"] >= data[8].time
+        self.assertTrue(all(event["time"] > data[8].time
                             for event in sweep_events))
 
     def test_replay_retires_level_after_confirmed_close_through(self):
