@@ -144,30 +144,6 @@ def _append_ledger_batch(path: str | os.PathLike,
             return LedgerStoreReport("UNAVAILABLE", current.entries, (f"Append would exceed the {MAX_LEDGER_RECORDS}-record safety limit.",))
         combined = list(current.entries)
         previous_hash = (combined[-1]["record_hash"] if combined else "0" * 64)
-        for offset, record in enumerate(records, start=1):
-            if not isinstance(record, Mapping) or set(record) != _RECORD_FIELDS:
-                return LedgerStoreReport("UNAVAILABLE", current.entries,
-                                         (f"Batch record {offset} has malformed schema.",))
-            try:
-                entry = build_ledger_entry(
-                    sequence=len(combined) + 1, event_id=record["event_id"],
-                    occurred_at=record["occurred_at"], instrument=record["instrument"],
-                    state=record["state"], snapshot=record["snapshot"],
-                    previous_hash=previous_hash)
-            except (TypeError, ValueError, OverflowError) as exc:
-                return LedgerStoreReport("UNAVAILABLE", current.entries,
-                                         (f"Batch record {offset} rejected: {exc}",))
-            combined.append(entry)
-            previous_hash = entry["record_hash"]
-        valid, issues = verify_ledger(combined)
-        if not valid:
-            return LedgerStoreReport("UNAVAILABLE", current.entries, issues)
-        try:
-            encoded_size = sum(len(json.dumps(entry, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf-8")) + 1 for entry in combined)
-        except (TypeError, ValueError, OverflowError):
-            return LedgerStoreReport("UNAVAILABLE", current.entries, ("Ledger batch cannot be serialized safely.",))
-        if encoded_size > MAX_LEDGER_BYTES:
-            return LedgerStoreReport("UNAVAILABLE", current.entries, (f"Append would exceed the {MAX_LEDGER_BYTES}-byte safety limit.",))
         return _atomic_commit(target, combined, current.entries)
 
 
