@@ -27,6 +27,13 @@ class ScenarioMap:
     note: str = "Both paths are conditional; no probability or execution instruction is produced."
 
 
+def _finite_number(value) -> bool:
+    try:
+        return isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def build_scenarios(context: Any) -> ScenarioMap:
     """Create symmetric alternatives from a validated TimeframeContext-like object."""
     try:
@@ -38,7 +45,7 @@ def build_scenarios(context: Any) -> ScenarioMap:
     except (AttributeError, TypeError):
         return ScenarioMap("UNAVAILABLE", None, None, "Context fields are missing.")
     values = (close, atr, high, low)
-    if (any(isinstance(x, bool) or not isinstance(x, (int, float)) or not isfinite(x)
+    if (any(isinstance(x, bool) or not isinstance(x, (int, float)) or not _finite_number(x)
             for x in values)
             or not isinstance(bars_used, int) or isinstance(bars_used, bool)
             or bars_used < 30 or atr <= 0 or high <= low
