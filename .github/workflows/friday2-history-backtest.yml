@@ -266,5 +266,6 @@ jobs:
             quarterly-stress-report.json
             integrated-replay-diagnostic.json
             plan-separated-replay.json
+            liquidity-intelligence-report.json
           if-no-files-found: error
           retention-days: 14
