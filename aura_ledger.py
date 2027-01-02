@@ -14,6 +14,7 @@ from typing import Mapping, Sequence
 
 GENESIS_HASH = "0" * 64
 MAX_LEDGER_RECORDS = 100_000
+MAX_LEDGER_BYTES = 10 * 1024 * 1024
 MAX_SNAPSHOT_BYTES = 256 * 1024
 ALLOWED_STATES = {"UNAVAILABLE", "NO_TRADE", "CONFLICT", "RESEARCH_CANDIDATE"}
 _ENTRY_FIELDS = {
@@ -159,8 +160,8 @@ def verify_ledger(entries: Sequence[Mapping]) -> tuple[bool, tuple[str, ...]]:
             except (TypeError, ValueError, OverflowError, RecursionError):
                 issues.append(f"Entry {index}: encoded size cannot be measured.")
                 break
-            if total_bytes > 10 * 1024 * 1024:
-                issues.append("Ledger exceeds the 10485760-byte safety limit.")
+            if total_bytes > MAX_LEDGER_BYTES:
+                issues.append(f"Ledger exceeds the {MAX_LEDGER_BYTES}-byte safety limit.")
                 break
             previous_hash = entry.get("record_hash") if isinstance(entry.get("record_hash"), str) else ""
         except Exception:
