@@ -60,17 +60,16 @@ def main() -> int:
         max_age_minutes = {"M5": 20, "M15": 45, "H1": 180, "H4": 600}
         for timeframe, minutes in intervals.items():
             closed = parse_closed_candles(raw[timeframe], scan_time, minutes)
-            stamps = [
-                datetime.fromisoformat(row["datetime"].replace("Z", "+00:00"))
-                for row in raw[timeframe]
-            ]
-            latest = max(stamps) if stamps else None
+            latest = (
+                datetime.fromisoformat(closed[-1].time.replace("Z", "+00:00"))
+                if closed else None
+            )
             age = ((scan_time - latest).total_seconds() / 60.0
                    if latest is not None else None)
             market_data[timeframe] = {
                 "raw_candles": len(raw[timeframe]),
                 "closed_candles": len(closed),
-                "latest_provider_candle": latest.isoformat() if latest else None,
+                "latest_closed_candle": latest.isoformat() if latest else None,
                 "latest_age_minutes": round(age, 1) if age is not None else None,
             }
             if age is None or age < 0 or not closed:
