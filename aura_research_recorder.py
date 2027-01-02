@@ -8,7 +8,7 @@ from aura_ledger import ALLOWED_STATES
 from aura_ledger_store import LedgerStoreReport, append_ledger_file
 
 
-def record_research_verdict(path, verdict: Any, *, event_id: str,
+def _record_research_verdict(path, verdict: Any, *, event_id: str,
                            occurred_at: str, instrument: str,
                            detector_versions: Mapping,
                            market_snapshot: Mapping) -> LedgerStoreReport:
@@ -52,3 +52,20 @@ def record_research_verdict(path, verdict: Any, *, event_id: str,
     return append_ledger_file(
         path, event_id=event_id, occurred_at=occurred_at,
         instrument=instrument, state=state, snapshot=snapshot)
+
+
+
+def record_research_verdict(path, verdict: Any, *, event_id: str,
+                            occurred_at: str, instrument: str,
+                            detector_versions: Mapping,
+                            market_snapshot: Mapping) -> LedgerStoreReport:
+    """Record a verdict, converting hostile or broken inputs to UNAVAILABLE."""
+    try:
+        return _record_research_verdict(
+            path, verdict, event_id=event_id, occurred_at=occurred_at,
+            instrument=instrument, detector_versions=detector_versions,
+            market_snapshot=market_snapshot)
+    except Exception:
+        return LedgerStoreReport(
+            "UNAVAILABLE", (),
+            ("Verdict or provenance metadata could not be read safely.",))
