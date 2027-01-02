@@ -108,6 +108,22 @@ class AURAAuctionTests(unittest.TestCase):
             previous_bar=old, latest_bar=latest, profile=profile())
         self.assertEqual(result.state, "UNAVAILABLE")
 
+    def test_extremely_large_profile_number_fails_closed(self):
+        result = observe(value_area_low=10**10000)
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_extremely_large_candle_number_fails_closed(self):
+        result = observe(close=10**10000)
+        self.assertEqual(result.state, "UNAVAILABLE")
+
+    def test_timestamp_offset_overflow_fails_closed(self):
+        old, latest = bars()
+        old["close_time"] = "0001-01-01T00:00:00+14:00"
+        result = observe_auction_value(
+            as_of="2027-01-04T10:00:00Z", instrument="XAUUSD", price_side="MID",
+            previous_bar=old, latest_bar=latest, profile=profile())
+        self.assertEqual(result.state, "UNAVAILABLE")
+
     def test_future_candle_fails_closed(self):
         old, latest = bars()
         latest["close_time"] = "2027-01-04T10:01:00Z"
