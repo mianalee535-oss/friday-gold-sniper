@@ -175,17 +175,18 @@ def analyze_liquidity_structure(candles_by_timeframe: dict) -> dict:
             confirmed_time = candles[min(confirmed_index, len(candles) - 1)].time
             levels.append(_level("SELL_SIDE", price, "EQL_CLUSTER", timeframe,
                                  confirmed_time, confirmed_time))
-        # Prior session extremes are included only when a distinct prior UTC day
-        # exists in the supplied archive; no missing session is synthesized.
+        # Previous UTC calendar-day extremes are mapped only when a distinct
+        # prior date exists. Broker-session PDH/PDL semantics are not attested,
+        # so these are deliberately not labelled as trading-session highs/lows.
         latest_day = _time(candles[-1].time).date()
         prior_days = sorted({_time(c.time).date() for c in candles
                              if _time(c.time).date() < latest_day})
         if prior_days:
             prior = [c for c in candles if _time(c.time).date() == prior_days[-1]]
             levels.extend([
-                _level("BUY_SIDE", max(c.high for c in prior), "PDH", timeframe,
+                _level("BUY_SIDE", max(c.high for c in prior), "PREVIOUS_UTC_DAY_HIGH", timeframe,
                        prior[-1].time),
-                _level("SELL_SIDE", min(c.low for c in prior), "PDL", timeframe,
+                _level("SELL_SIDE", min(c.low for c in prior), "PREVIOUS_UTC_DAY_LOW", timeframe,
                        prior[-1].time),
             ])
         lifecycle = [_level_lifecycle(candles, item, tolerance) for item in levels]
