@@ -16,6 +16,7 @@ from friday2_state import load_state, record_signal
 from friday2_audit_ledger import append_scan_record, default_ledger_path
 from friday2_monitor import monitor_open_positions
 from friday2_timeframes import build_h4_context, coordinate_h4_with_setup
+from friday2_regime import classify_multi_timeframe_regime
 from friday2_plans import analyze_plan_a_setup, analyze_plan_b_setup, analyze_plan_c_setup
 from friday2_chaos import assess_market_chaos
 from friday2_traps import detect_trap
@@ -55,11 +56,13 @@ def main() -> int:
         scan_time = datetime.now(timezone.utc)
         intervals = {"M5": 5, "M15": 15, "H1": 60, "H4": 240}
         market_data = {}
+        closed_by_timeframe = {}
         stale = []
         unavailable = []
         max_age_minutes = {"M5": 20, "M15": 45, "H1": 180, "H4": 600}
         for timeframe, minutes in intervals.items():
             closed = parse_closed_candles(raw[timeframe], scan_time, minutes)
+            closed_by_timeframe[timeframe] = closed
             latest = (
                 datetime.fromisoformat(closed[-1].time.replace("Z", "+00:00"))
                 if closed else None
@@ -91,6 +94,7 @@ def main() -> int:
                 "freshness_limits_minutes": max_age_minutes,
                 "entry_blocked": True,
             }, 0)
+        market_regime = classify_multi_timeframe_regime(closed_by_timeframe)
         m5_closed_for_chaos = parse_closed_candles(raw["M5"], scan_time, intervals["M5"])
         chaos_shield = assess_market_chaos(m5_closed_for_chaos)
         trap_diagnostics = detect_trap(m5_closed_for_chaos, atr(m5_closed_for_chaos) or 0)
@@ -104,6 +108,7 @@ def main() -> int:
             raw, scan_time, seen_signal_ids=seen_ids
         )
         result["market_data"] = market_data
+        result["market_regime_intelligence"] = market_regime.__dict__
         result["chaos_shield"] = chaos_shield
         result["trap_diagnostics"] = trap_diagnostics
         result["higher_timeframe_context"] = {"H4": h4_context}
