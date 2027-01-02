@@ -332,3 +332,18 @@ test("rejects actionable, inconsistent or unsafe lifecycle evidence", () => {
     research_only: true, actionable: false };
   assert.equal(validateEventLifecyclePayload(unavailable), true);
 });
+
+test("rejects lifecycle timestamps, age and duplicate event-index inconsistencies", () => {
+  const future = structuredClone(lifecycleFixture());
+  future.lifecycles[0].last_seen = "2027-01-01T00:31:00Z";
+  assert.equal(validateEventLifecyclePayload(future), false);
+  const wrongAge = structuredClone(lifecycleFixture());
+  wrongAge.lifecycles[0].age_seconds = 2;
+  assert.equal(validateEventLifecyclePayload(wrongAge), false);
+  const duplicateIndex = structuredClone(lifecycleFixture());
+  duplicateIndex.lifecycles[0].event_indices = [0, 0];
+  assert.equal(validateEventLifecyclePayload(duplicateIndex), false);
+  const missingAsOf = structuredClone(lifecycleFixture());
+  delete missingAsOf.as_of;
+  assert.equal(validateEventLifecyclePayload(missingAsOf), false);
+});
