@@ -128,9 +128,17 @@ def analyse_timeframe(bars: Sequence[Mapping], timeframe: str) -> TimeframeConte
     prior_low = min(lows[-21:-1])
     structure = ("BREAK_ABOVE_PRIOR_RANGE" if last > prior_high else
                  "BREAK_BELOW_PRIOR_RANGE" if last < prior_low else "INSIDE_PRIOR_RANGE")
+    range_high = max(highs[-20:])
+    range_low = min(lows[-20:])
+    # Finite input prices can still overflow during subtraction, summation or
+    # EMA arithmetic. Never publish a VERIFIED context containing derived inf/NaN.
+    derived = (last, ema_fast, ema_slow, atr, range_high, range_low,
+               recent_range, baseline, baseline_atr)
+    if not all(_finite_number(value) for value in derived):
+        return None
     return TimeframeContext(timeframe, len(bars), last, ema_fast, ema_slow,
                             atr, trend, volatility, structure, compression,
-                            max(highs[-20:]), min(lows[-20:]))
+                            range_high, range_low)
 
 
 def build_multi_timeframe_context(data: Mapping[str, Sequence[Mapping]]) -> MultiTimeframeContext:
