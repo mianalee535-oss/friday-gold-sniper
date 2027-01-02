@@ -80,6 +80,8 @@ test("rejects actionable or malformed liquidity intelligence snapshots", () => {
       liquidity: { levels: [], active_count: 0, swept_count: 0, accepted_break_count: 0 },
       structure: { events: [] }, zones: [], trap_hypotheses: [] } } };
   assert.equal(validateLiquidityPayload({ ...base, actionable: true }), false);
+  assert.equal(validateLiquidityPayload({ ...base, multi_timeframe_alignment: {
+    ...base.multi_timeframe_alignment, timeframes_observed: 2 } }), false);
   assert.equal(validateLiquidityPayload({ ...base, timeframes: { M1: base.timeframes.M5 } }), false);
   assert.equal(validateLiquidityPayload({ ...base, timeframes: { M5: { ...base.timeframes.M5,
     liquidity: { levels: [{ kind: "BUY_SIDE", price: NaN }] } } } }), false);
