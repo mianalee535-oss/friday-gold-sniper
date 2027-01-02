@@ -37,7 +37,8 @@ def replay_liquidity_structure(candles_by_timeframe: dict, warmup: int = 30,
         for end in range(warmup, len(candles) + 1, step):
             if len(snapshots) >= max_snapshots:
                 return {"status": "LIMIT_REACHED", "research_only": True,
-                        "actionable": False, "snapshots": snapshots,
+                        "actionable": False, "snapshot_count": len(snapshots),
+                        "snapshots": snapshots,
                         "reason": "Replay stopped at configured snapshot limit."}
             prefix = candles[:end]
             result = analyze_liquidity_structure({timeframe: prefix})
